@@ -45,7 +45,7 @@ function mondo() {
     AG: { settimana: A.settimana(OGGI), spazi: [], cose: [], giorno: OGGI }, PN: { dati: null },
     esc: x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), iniziali: n => String(n || '?').slice(0, 2).toUpperCase(),
     classeCat: c => 'cat-' + String(c).toLowerCase(), coloreSpazio: () => '#1D4ED8', dataLunga: g => g, vediTutti: () => false,
-    nuovoAppuntamento: o => chiamate.push(o), nuovaCosaHtml: (sc, ph) => `<form class="ag-cosa-nuova" data-scala="${sc}"><input placeholder="${ph}"></form>` };
+    nuovoAppuntamento: o => chiamate.push(o), ic: n => `<svg class="ic" data-ic="${n}"></svg>`, nuovaCosaHtml: (sc, ph) => `<form class="ag-cosa-nuova" data-scala="${sc}"><input placeholder="${ph}"></form>` };
   vm.createContext(ctx);
   vm.runInContext("const giornoBreve = g => `${MB21Agenda.GIORNI_SETTIMANA[MB21Agenda.giornoSettimana(g) - 1]} ${Number(g.slice(8))}`;"
     + PAG.slice(PAG.indexOf('const pnCoseSenzaOra'), PAG.indexOf('function montaPianifica'))
@@ -63,7 +63,7 @@ prova('L\'elenco: «1 · Spazi», «2 · Persone» (persone e spazi vuoti) e «3
   W.ctx.AG.spazi[0].inizio = A.isoDaRoma(W.ctx.AG.settimana[2], '15:00');
   const d = A.daPianificare([r('a', '2026-11-25'), r('b', '2026-11-30')], OGGI, []);
   const h = W.ctx.html(d, ['2026-11-28', '2026-11-29'], false);
-  assert.match(h, /<button type="button" data-pn-spazi>1 · Spazi<\/button><button type="button" data-pn-passo="persone" class="scelto" aria-pressed="true">2 · Persone <i>2<\/i><\/button><button type="button" data-pn-passo="fare" aria-pressed="false">3 · Da fare <i>2<\/i><\/button>/);
+  assert.match(h, /<button type="button" data-pn-passo="spazi" aria-pressed="false">1 · Spazi<\/button><button type="button" data-pn-passo="persone" class="scelto" aria-pressed="true">2 · Persone <i>2<\/i><\/button><button type="button" data-pn-passo="fare" aria-pressed="false">3 · Da fare <i>2<\/i><\/button>/);
   assert.match(h, /Rientro scaduto<\/span><span>1</);
   assert.match(h, /Rientro nei prossimi giorni<\/span><span>1</);
   assert.match(h, /data-pn-spazio="s1"/);
@@ -150,6 +150,22 @@ prova('Tutto si trascina: la telefonata senza orario in cima al giorno va su un\
   assert.match(funzione(PAG, 'function pnBersaglio'), /closest\('\.ag-sett-so'\)/);
   assert.match(PAG, /update\(\{ giorno: b\.giorno, ora: b\.ora, scala: 'giorno' \}\)/);
   assert.match(PAG, /async function aggiungiCosa\(form\)/);   // il campo del Da fare: una funzione sola per le pagine e per «3 · Da fare»
+});
+
+prova('«1 · Spazi» è un passo come gli altri (bianco quando è scelto): gli spazi di questi giorni e «Programma questi giorni» con i giorni delle colonne', () => {
+  const W = mondo();
+  W.ctx.AG.settimana = A.settimana('2099-11-25');
+  W.ctx.AG.spazi = [{ id: 's1', tipo: 'Piano Marketing', inizio: A.isoDaRoma('2099-11-28', '15:00'), durata: 60 }, { id: 's2', tipo: 'SdS/OPEN', inizio: A.isoDaRoma('2099-11-30', '21:30'), durata: 90 }, { id: 'fuori', tipo: 'Piano Marketing', inizio: A.isoDaRoma('2099-12-05', '10:00'), durata: 60 }];
+  W.ctx.PN.passo = 'spazi';
+  const h = W.ctx.html({ scaduti: [], prossimi: [], totale: 0 }, ['2099-11-28', '2099-11-29', '2099-11-30'], false);
+  assert.match(h, /data-pn-passo="spazi" class="scelto" aria-pressed="true">1 · Spazi/);
+  assert.match(h, /data-pn-spazio="s1"/); assert.match(h, /data-pn-spazio="s2"/); assert.doesNotMatch(h, /data-pn-spazio="fuori"/);
+  assert.match(h, /data-pn-programma>[\s\S]*Programma questi giorni/);
+  assert.match(PAG, /su\('\[data-pn-programma\]', \(\) => \{ chiudi\(\); preparaSettimana\(giorni\.length === 7 \? undefined : giorni\); \}\)/);
+  const p = funzione(PAG, 'async function preparaSettimana');
+  assert.match(p, /const settimana = AG\.settimana\.slice\(\), giorni = \(scelti0 \|\| settimana\)\.filter\(g => g >= oggi\);/);
+  assert.match(p, /return preparaSettimana\(Array\.from\(\{ length: n \}, \(_, i\) => A\.spostaGiorno\(da, i\)\)\);/);
+  W.ctx.PN.passo = null;
 });
 
 console.log(`\n${ok} prove superate`);

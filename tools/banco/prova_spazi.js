@@ -153,7 +153,7 @@ prova('Nota Pagine 047: i partner non aggiungono più la SdS/OPEN; l\'Admin la c
   assert.equal(r.length, 1); assert.equal(r[0].condiviso_con, 'team');
   assert.equal(S.righeNuove('io', SETT, [], [], '2026-09-27')[0].condiviso_con, undefined);   // senza opz come prima
   const pag = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../pagina-agenda.js'), 'utf8');
-  assert.match(pag, /const sdsMia = eAdmin\(\) && visto\(\)\.id === ST\.utente\.id;/);
+  assert.match(pag, /const sdsAdmin = eAdmin\(\) && visto\(\)\.id === ST\.utente\.id, sdsMia = sdsAdmin && \(!scelti0 \|\| giorni\.includes\(settimana\[S\.SDS\.giorno\]\)\);/);   // 28/11/2026: dai Giorni, solo se il lunedì è tra i giorni
   assert.match(pag, /percheHtml\('sds_team'\)/);   // P6 (23/10): la frase di Ignazio per i partner, nel «Perché?» chiuso
 });
 

@@ -24,7 +24,7 @@ prova('P8: il campo è il testo e, accanto, «Tipo ▾»; senza tipo si salva (I
   P.scelta.tipo = 'Team';
   await P.app.clic('.ag-cosa-nuova [data-tipo-cosa]');
   assert.equal(P.scelta.elenco.titolo, 'Che tipo è?');
-  assert.deepEqual(P.scelta.elenco.voci.map(v => v.etichetta), ['Team', 'LdS', 'Network 21', 'Amway', 'Una persona…']);   // senza tipo scelto niente «Nessun tipo»
+  assert.deepEqual(P.scelta.elenco.voci.map(v => v.etichetta), ['Una persona…', 'Team', 'LdS', 'Network 21', 'Amway']);   // senza tipo scelto niente «Nessun tipo»; «Una persona…» prima (Ignazio 28/11/2026)
   assert.equal(P.AG.legame.tipo, 'Team');
   const pastiglia = P.app.querySelector('.ag-cosa-nuova [data-tipo-cosa]');   // la pastiglia cambia sul posto (il testo nel campo resta)
   assert.equal(pastiglia.className, 'lg-tipo scelto lg-Team'); assert.equal(pastiglia.innerHTML, 'Team ▾');

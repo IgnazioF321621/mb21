@@ -231,6 +231,19 @@ function codaDelGiorno() {
 // manda niente a nessuno); sulla riga c'è la sua pastiglia colorata, senza tipo niente. Via la fila di pastiglie e il filtro in cima.
 // Chi decide cosa si vede in che giorno è MB21Agenda.coseDelGiorno: una cosa non fatta ieri si vede oggi con «da <giorno>».
 // Una riga: la spunta tonda, il testo e sotto la pastiglia del legame con, se ci sono, l'ora e «da GG/MM».
+// Ignazio 28/11/2026 (scelta «Raccolte in N fatte ▸»): nel Da fare (Giorno, Settimana, Mese, Anno) le cose fatte non stanno più nell'elenco: in fondo
+// una riga «N fatte ▸» le mostra con un tocco (per ritrovarle o rimetterle da fare). Aperta o chiusa si ricorda per scala finché si resta nell'app.
+function righeCoseHtml(cose, sotto, chiave) {
+  const aperte = cose.filter(c => !c.fatto_il), fatte = cose.filter(c => c.fatto_il), su = !!(AG.fatteAperte && AG.fatteAperte[chiave]);
+  return aperte.map(c => rigaCosaHtml(c, 'data-cosa', sotto(c))).join('')
+    + (fatte.length ? `<button type="button" class="ag-fatte" data-fatte="${esc(chiave)}" aria-expanded="${su}">${fatte.length === 1 ? '1 fatta' : `${fatte.length} fatte`} ${su ? '▾' : '▸'}</button>${su ? fatte.map(c => rigaCosaHtml(c, 'data-cosa', sotto(c))).join('') : ''}` : '');
+}
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', ev => {
+  const b = ev.target && ev.target.closest && ev.target.closest('.ag-fatte[data-fatte]');
+  if (!b) return;
+  AG.fatteAperte = { ...(AG.fatteAperte || {}), [b.dataset.fatte]: !(AG.fatteAperte && AG.fatteAperte[b.dataset.fatte]) };
+  disegnaAgenda();
+});
 function rigaCosaHtml(c, attr, riportata) {
   const sotto = [oraDurata(c), riportata || '', c.ripeti ? '↻ ' + ((MB21Agenda.RIPETIZIONI.find(x => x[0] === c.ripeti) || [])[1] || '').toLowerCase() : ''].filter(Boolean).join(' · ');
   return `<div class="cosa${c.fatto_il ? ' fatta' : ''}" ${attr}="${esc(c.id)}">
@@ -253,7 +266,7 @@ function foglioHtml(oggi) {
   const restano = tutte.filter(c => !c.fatto_il).length;
   let h = '<div class="ag-foglio">' + scalaSopraHtml('settimana', oggi);
   h += `<section class="ag-sezione ag-dafare"><h2 class="ag-sez"><span>Da fare ${esc(nomeGiorno)}</span><small class="ag-sez-conto">${restano ? `${restano} da fare` : tutte.length ? 'tutto fatto' : ''}</small></h2>
-    <div class="ag-sezione-dentro">${cose.map(c => rigaCosaHtml(c, 'data-cosa', c.riportata ? `da ${gg(c.riportata)}` : '')).join('')
+    <div class="ag-sezione-dentro">${righeCoseHtml(cose, c => (c.riportata ? `da ${gg(c.riportata)}` : ''), 'giorno')
       || '<p class="ag-dafare-vuoto">Niente da fare. Scrivi qui sotto la prima.</p>'}
       ${nuovaCosaHtml('giorno', 'Cosa c\'è da fare…')}</div></section>`;
   if (AG.cosePiuVecchie && !AG.tutteLeCose) h += '<button class="link" id="ag-vedi-tutto">Ci sono cose da fare più vecchie di un anno · Vedi tutto</button>';
@@ -285,7 +298,7 @@ function scalaSopraHtml(scala, oggi) {
   return `<section class="ag-sopra sc-${scala}${aperta ? ' aperta' : ''}">
     <button class="ag-sopra-testa" data-chiudi-sez="${chiave}" aria-expanded="${aperta}">${ic('freccia')}${ic(scala === 'mese' ? 'scala-mese' : 'scala-settimana')}<b>${esc(nome)}</b><small>${restano ? `${restano} da fare` : 'niente da fare'}</small></button>
     ${aperta ? `<div class="ag-sopra-dentro">
-      ${cose.map(c => rigaCosaHtml(c, 'data-cosa', c.riportata ? (scala === 'mese' ? 'dal mese prima' : `da sett. ${A.numeroSettimana(c.riportata)}`) : '')).join('')}
+      ${righeCoseHtml(cose, c => (c.riportata ? (scala === 'mese' ? 'dal mese prima' : `da sett. ${A.numeroSettimana(c.riportata)}`) : ''), 'sopra-' + scala)}
       ${nuovaCosaHtml(scala, `Aggiungi ${scala === 'mese' ? 'al mese' : 'alla settimana'}…`)}
       <button class="link ag-sopra-apri" data-apri-scala="${scala}">Apri ${scala === 'mese' ? 'il Mese' : 'la Settimana'} ›</button></div>` : ''}
   </section>`;
@@ -430,7 +443,8 @@ const segnaTipo = (b, l) => { b.className = classeTipo(l); b.innerHTML = testoTi
 // L'elenco del tipo: Team, LdS, Network 21, Amway, «Una persona…» (apre la scelta dai contatti come prima) e, se un tipo c'è, «Nessun tipo».
 // Rende il tipo nuovo (null = nessuno), oppure quello di prima se si rinuncia.
 async function scegliTipo(prima) {
-  const voci = [...MB21Agenda.LEGAMI.map(([k, n]) => ({ k, etichetta: n })), { k: 'persona', etichetta: 'Una persona…', icona: 'persona' }, ...(prima ? [{ k: 'nessuno', etichetta: 'Nessun tipo' }] : [])];
+  // Ignazio 28/11/2026: «una persona deve essere la prima scelta in alto» (vale per tutti i campi «Tipo ▾», stessa funzione ovunque)
+  const voci = [{ k: 'persona', etichetta: 'Una persona…', icona: 'persona' }, ...MB21Agenda.LEGAMI.map(([k, n]) => ({ k, etichetta: n })), ...(prima ? [{ k: 'nessuno', etichetta: 'Nessun tipo' }] : [])];
   const v = await sceltaDa('Che tipo è?', voci);
   if (!v) return prima;
   if (v.k === 'nessuno') return null;
@@ -671,7 +685,7 @@ function giornoV5Html(eventi, opz, oggi) {
   const cose = A.coseDelGiorno(AG.cose, AG.giorno, oggi), restano = cose.filter(c => !c.fatto_il).length;
   const gg = g => `${Number(g.slice(8))}/${Number(g.slice(5, 7))}`;
   const piu = AG.cosaAperta === AG.giorno ? nuovaCosaHtml('giorno', 'Cosa c\'è da fare…') : '<button class="link a5-cosa-piu" id="a5-cosa-piu">+ Una cosa da fare</button>';
-  h += gruppoV5('fare', '#1F7A30', 'Da fare', restano, `<div class="ag-foglio">${cose.map(c => rigaCosaHtml(c, 'data-cosa', c.riportata ? `da ${gg(c.riportata)}` : '')).join('')}${piu}
+  h += gruppoV5('fare', '#1F7A30', 'Da fare', restano, `<div class="ag-foglio">${righeCoseHtml(cose, c => (c.riportata ? `da ${gg(c.riportata)}` : ''), 'giorno')}${piu}
     ${AG.cosePiuVecchie && !AG.tutteLeCose ? '<button class="link" id="ag-vedi-tutto">Ci sono cose da fare più vecchie di un anno · Vedi tutto</button>' : ''}</div>`);
   // Da seguire (oggi): le tracce condivise e il mio percorso, gli stessi pezzi e tasti di prima (pagina-sharing.js)
   const tracce = AG.giorno === oggi && typeof tracceHtml === 'function' ? tracceHtml() : '', percorso = AG.giorno === oggi && typeof mioPercorsoHtml === 'function' ? mioPercorsoHtml() : '';
@@ -879,7 +893,7 @@ function collegaMesiMini() {
 // L'elenco «Da fare» di una scala (mese, settimana, anno): le righe con il loro legame e il campo «Per chi è?» + testo
 function elencoDaFareHtml(titolo, cose, scala, riportataDi) {
   return `<h2 class="ag-sez"><span>${esc(titolo)}</span></h2>
-      ${cose.map(c => rigaCosaHtml(c, 'data-cosa', c.riportata ? riportataDi(c.riportata) : '')).join('')}
+      ${righeCoseHtml(cose, c => (c.riportata ? riportataDi(c.riportata) : ''), scala)}
       ${nuovaCosaHtml(scala, 'Cosa c\'è da fare…')}`;
 }
 // Il foglio con titolo e frecce, mesi piccoli e le cose da fare della scala: quello dell'Anno
@@ -1076,10 +1090,15 @@ function pianificaHtml(d, giorni, inFoglio) {
   const persona = r => `<button type="button" class="pn-card" data-pn-persona="${esc(r.id)}"><i class="pn-av ${classeCat(r.categoria)}">${esc(iniziali(r.nome))}</i><span class="pn-t"><b>${esc(r.nome || '—')}</b><small>${esc(MB21Lista.nomeCategoria(r.categoria))} · ${esc(quando(r.rientro_il))}</small></span>${man}</button>`;
   const cosa = (c, sotto) => `<button type="button" class="pn-card pn-cosa" data-pn-cosa="${esc(c.id)}"><i class="pn-av pn-spunta" aria-hidden="true">✓</i><span class="pn-t"><b>${esc(c.testo)}</b><small>${esc(sotto)}</small></span>${man}</button>`;
   const MAX = 8, gruppo = (tit, n, righe, classe = '', resto = '') => (n ? `<div class="pn-grp ${classe}"><span>${esc(tit)}</span><span>${n}</span></div>${righe}${resto}` : '');
-  const passo = PN.passo === 'fare' ? 'fare' : 'persone';
+  const passo = PN.passo === 'fare' || PN.passo === 'spazi' ? PN.passo : 'persone';
   const cose = pnCoseSenzaOra(giorni), sett = pnCoseSettimana(), spazi = pnSpaziVuoti();
   let corpo;
-  if (passo === 'fare') {
+  if (passo === 'spazi') {   // Ignazio 28/11/2026: «1 · Spazi» è un passo come gli altri: gli spazi di questi giorni e «Programma questi giorni»
+    const tutti = (AG.spazi || []).filter(x => giorni.includes(S.orario(x).giorno)).sort((x, y) => (x.inizio < y.inizio ? -1 : 1));
+    corpo = gruppo('Spazi di questi giorni', tutti.length, tutti.map(x => { const o = S.orario(x); return `<button type="button" class="pn-card pn-spazio" data-pn-spazio="${esc(x.id)}" style="--tinta:${coloreSpazio(x.tipo)}"><span class="pn-t"><b>${esc(S.TIPI[x.tipo].corto)} · ${esc(giornoBreve(o.giorno).toLowerCase())} alle ${esc(o.ora)}</b><small>${S.daRiempire(x.tipo) ? 'da riempire' : S.PERSONE_DOPO[x.tipo] ? 'aggiungi persone' : esc(S.titolo(x))}</small></span><em>›</em></button>`; }).join(''))
+      + (!tutti.length ? '<p class="pn-vuoto">Nessuno spazio in questi giorni.</p>' : '')
+      + `<button type="button" class="pn-programma" data-pn-programma>${ic('scala-settimana')}<span>Programma ${giorni.length === 7 ? 'la settimana' : 'questi giorni'}</span></button>`;
+  } else if (passo === 'fare') {
     corpo = gruppo('Da fare questa settimana', sett.length, sett.map(c => cosa(c, (A.legameDi(c) || { nome: 'questa settimana' }).nome)).join(''))
       + gruppo('Nei giorni, senza ora', cose.length, cose.map(c => cosa(c, c.perGiorno === oggi ? 'oggi' : giornoBreve(c.perGiorno).toLowerCase())).join(''))
       + (!sett.length && !cose.length ? '<p class="pn-vuoto">Nessuna cosa da mettere in agenda. Scrivila qui sotto: va nel «Da fare» della settimana.</p>' : '')
@@ -1094,7 +1113,7 @@ function pianificaHtml(d, giorni, inFoglio) {
   const nFare = cose.length + sett.length, nPers = d ? d.totale : 0;
   const tab = (k, t, n) => `<button type="button" data-pn-passo="${k}"${passo === k ? ' class="scelto" aria-pressed="true"' : ' aria-pressed="false"'}>${t}${n ? ` <i>${n}</i>` : ''}</button>`;
   return `<div class="pn-testa"><h2>Pianifica la settimana</h2><p>${inFoglio ? 'Tocca e scegli dove metterlo' : 'Trascina sull\'agenda, o tocca'}</p></div>
-    <div class="pn-passi" role="group" aria-label="Passi"><button type="button" data-pn-spazi>1 · Spazi</button>${tab('persone', '2 · Persone', nPers)}${tab('fare', '3 · Da fare', nFare)}</div>
+    <div class="pn-passi" role="group" aria-label="Passi">${tab('spazi', '1 · Spazi', 0)}${tab('persone', '2 · Persone', nPers)}${tab('fare', '3 · Da fare', nFare)}</div>
     <div class="pn-elenco">${corpo}</div>`;
 }
 // disegna la colonna (o il numero sul tasto) quando arrivano i dati; i tocchi sono gli stessi in colonna e nel foglio
@@ -1130,7 +1149,7 @@ const pnPersona = id => { const d = PN.dati; return d ? [...d.scaduti, ...d.pros
 const pnCosa = id => (AG.cose || []).find(c => c.id === id);
 function collegaPianifica(radice, giorni, chiudi, ridisegna) {
   const oggi = MB21Coda.oggiRoma(), su = (sel, fn) => radice.querySelectorAll(sel).forEach(b => { b.onclick = ev => { if (Date.now() - PN.dopo < 500) return; fn(b, ev); }; });
-  su('[data-pn-spazi]', () => { chiudi(); preparaSettimana(); });
+  su('[data-pn-programma]', () => { chiudi(); preparaSettimana(giorni.length === 7 ? undefined : giorni); });
   su('[data-pn-passo]', b => { if (PN.passo !== b.dataset.pnPasso) { PN.passo = b.dataset.pnPasso; if (ridisegna) ridisegna(); } });
   // «3 · Da fare»: il campo di sempre del Da fare della settimana (stessa funzione di collegaCose); salvata, la cosa compare nell'elenco
   collegaLegamiNuova(radice);
@@ -2921,15 +2940,18 @@ function apriCampoCosa() {
 // simulatore). Se a quell'ora c'è già qualcosa (impegni, serate ricevute, spazi, quelli appena messi) lo si dice e non si aggiunge. In ogni giorno, in grigio, quello che c'è già (MB21Spazi.giaNelGiorno: spazi, Piani e Consulenze fissati,
 // serate ricevute), dai dati già caricati. Niente «quanti» né limite di 4 (Ignazio lo sa). L'Admin nella propria Agenda trova la SdS/OPEN del
 // lunedì già messa, con la ×; per gli altri la frase di Ignazio sta in un «Perché?». Il nome della serata si mette dopo, dal foglio dell'incontro.
-async function preparaSettimana() {
+// Ignazio 28/11/2026: dalla vista Giorni («1 · Spazi» di Pianifica) i giorni sono quelli delle colonne scelte (`giorniScelti`, 2-5), non la settimana;
+// le frecce vanno avanti e indietro di quei giorni. La SdS/OPEN del lunedì si propone solo se il lunedì è tra i giorni.
+async function preparaSettimana(giorniScelti) {
   const S = MB21Spazi, A = MB21Agenda, oggi = MB21Coda.oggiRoma();
-  const settimana = AG.settimana.slice(), giorni = settimana.filter(g => g >= oggi);
-  if (!giorni.length) return mostraToast('Questa settimana è già passata: vai alla prossima con ›');
-  const esistenti = (AG.spazi || []).filter(s => settimana.includes(S.orario(s).giorno));
+  const scelti0 = Array.isArray(giorniScelti) && giorniScelti.length ? giorniScelti.slice() : null;
+  const settimana = AG.settimana.slice(), giorni = (scelti0 || settimana).filter(g => g >= oggi);
+  if (!giorni.length) return mostraToast(scelti0 ? 'Questi giorni sono già passati: vai avanti con ›' : 'Questa settimana è già passata: vai alla prossima con ›');
+  const esistenti = (AG.spazi || []).filter(s => settimana.includes(S.orario(s).giorno) || (scelti0 && scelti0.includes(S.orario(s).giorno)));
   // la SdS/OPEN è una sola, quella del Team (nota 047, Ignazio 11/10): la crea l'Admin per sé. Nota Pagine 172 (Ignazio 01/11: «togli SdS con [la partner]
   // come condivisione»): nasce senza condivisione (prima andava già alla persona del gruppo che usa l'app, P5b); si condivide a mano dal suo foglio.
   // Le SdS già condivise restano come sono.
-  const sdsMia = eAdmin() && visto().id === ST.utente.id;
+  const sdsAdmin = eAdmin() && visto().id === ST.utente.id, sdsMia = sdsAdmin && (!scelti0 || giorni.includes(settimana[S.SDS.giorno]));
   const st = { tipo: S.DA_PREPARARE[0], scelti: [], aperto: null, ora: '', avviso: '', sdsVia: false, voce: { voce: null, aperta: false, nuova: false } };   // nota 171: «Che incontro?»
   await leggiVoci();
   const lun = settimana[S.SDS.giorno];
@@ -2956,9 +2978,15 @@ async function preparaSettimana() {
   // Nota Pagine 169 (Ignazio 01/11: domenica sera vedeva solo oggi; «frecce invece di una spiegazione»): ‹ › accanto a «Settimana N» cambiano la settimana
   // senza uscire dal foglio (l'Agenda va su quella settimana, che porta i suoi impegni e spazi, e il foglio si riapre). Le settimane passate no: ‹ si spegne
   // sulla settimana di oggi. Con qualcosa di nuovo messo e non ancora creato le frecce sono spente (si perderebbe): prima «Crea».
-  const primaSi = settimana[0] > A.settimana(oggi)[0];
+  const primaSi = scelti0 ? scelti0[0] > oggi : settimana[0] > A.settimana(oggi)[0];
   const frecce = (dove, segno, nome, si) => `<button type="button" class="freccia" id="sp-${dove}" aria-label="${nome}"${si && !st.scelti.length ? '' : ' disabled'}>${segno}</button>`;
   const vaiSettimana = async passo => {
+    if (scelti0) {   // i giorni delle colonne: avanti o indietro di quanti sono (mai prima di oggi)
+      const n = scelti0.length, da0 = A.spostaGiorno(scelti0[0], n * passo), da = da0 < oggi ? oggi : da0;
+      chiudi();
+      await apriAgenda(da);
+      return preparaSettimana(Array.from({ length: n }, (_, i) => A.spostaGiorno(da, i)));
+    }
     const lun = A.spostaGiorno(settimana[0], 7 * passo), sett = A.settimana(lun);
     chiudi();
     await apriAgenda(sett.includes(oggi) ? oggi : lun);   // tornando alla settimana di oggi, sul giorno di oggi
@@ -2967,10 +2995,10 @@ async function preparaSettimana() {
   const pastiglia = (tipo, testo, attr) => `<span class="sp-chip" style="--tinta:${tipo === 'SdS/OPEN' ? 'var(--az-appuntamento)' : coloreSpazio(tipo)}">${esc(testo)}<button type="button" ${attr} aria-label="Togli ${esc(testo)}">${ic('chiudi')}</button></span>`;
   function disegna(errore) {
     const nuovi = [...sds(), ...st.scelti];
-    const corpo = `<p class="sp-domanda">Cosa metti in settimana?</p>
+    const corpo = `<p class="sp-domanda">Cosa metti in ${scelti0 ? 'questi giorni' : 'settimana'}?</p>
       <div class="ag-scelte sp-tipi">${S.DA_PREPARARE.map(t => `<button type="button" data-tipo-scelto="${esc(t)}" class="${st.tipo === t ? 'scelto' : ''}">${esc(S.TIPI[t].nome)}</button>`).join('')}</div>
       <div class="vn-aiuto">Tocca un giorno e scegli l'ora. Ognuno dura un'ora: lo allunghi poi nella Timeline.</div>
-      ${sdsMia ? '' : `<div class="vn-aiuto sp-sds-perche"><b>SdS/OPEN</b> ${percheHtml('sds_team')}</div>`}
+      ${sdsAdmin ? '' : `<div class="vn-aiuto sp-sds-perche"><b>SdS/OPEN</b> ${percheHtml('sds_team')}</div>`}
       ${giorni.map(g => {
         const gia = S.giaNelGiorno(g, esistenti, AG.azioni, ricevutiDi(g));
         const miei = st.scelti.map((x, i) => ({ ...x, i })).filter(x => x.giorno === g);
@@ -2986,7 +3014,7 @@ async function preparaSettimana() {
       }).join('')}
       <p class="sp-conto${nuovi.length ? ' pieno' : ''}">${nuovi.length ? esc('Nuovi: ' + S.riassunto(nuovi)) : 'Tocca un giorno per mettere il primo'}</p>`;
     velo.innerHTML = `<div class="foglio alto mc sp-foglio">
-      <div class="mc-testa"><span class="ts-pastiglia">${ic('scala-settimana')}</span><div><small>Programmare la settimana</small><b class="sp-sett">${frecce('prima', '‹', 'Settimana prima', primaSi)}Settimana ${A.numeroSettimana(settimana[0])}${frecce('dopo', '›', 'Settimana dopo', true)}</b></div><button id="sp-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
+      <div class="mc-testa"><span class="ts-pastiglia">${ic('scala-settimana')}</span><div><small>Programmare la settimana</small><b class="sp-sett">${frecce('prima', '‹', 'Settimana prima', primaSi)}${scelti0 ? esc(periodoBreve(scelti0[0], scelti0[scelti0.length - 1])) : `Settimana ${A.numeroSettimana(settimana[0])}`}${frecce('dopo', '›', scelti0 ? 'Giorni dopo' : 'Settimana dopo', true)}</b></div><button id="sp-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
       <div class="riquadro mc-g" style="margin-top:14px">${corpo}</div>
       <div class="errore" id="sp-errore">${errore ? esc(errore) : ''}</div>
       <div class="mc-fondo"><button class="link" id="sp-no">Annulla</button><button class="primario" id="sp-si"${nuovi.length ? '' : ' disabled'}>Crea</button></div></div>`;
