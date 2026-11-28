@@ -168,4 +168,14 @@ prova('«1 · Spazi» è un passo come gli altri (bianco quando è scelto): gli 
   W.ctx.PN.passo = null;
 });
 
+prova('Woday fase 4: crea trascinando sul vuoto (Giorno, Giorni, Settimana): riquadro a quarti d\'ora, poi il foglio del «+» con inizio e durata', () => {
+  assert.match(PAG, /ev\.target\.closest\('\.ag-ore > \.ag-colonna\[data-vai\], \.ag-ore > #ag-tocca'\)/);
+  const l = funzione(PAG, 'function nuLascia');
+  assert.match(l, /TR\.dopoClic = Date\.now\(\)/); assert.match(l, /foglioAggiungi\(\{ giorno: t\.giorno, ora: MB21Agenda\.daMinuti\(t\.da\), durata: t\.a - t\.da \}\)/);
+  assert.match(funzione(PAG, 'function nuMuovi'), /if \(a - da < 15\) a = Math\.min\(1440, da \+ 15\)/);
+  assert.match(PAG, /if \(toccato && quando\.ora && da\.durata > 0\) quando\.durata = da\.durata;/);
+  assert.match(IDX, /altra: !!opz\.durata && !A\.DURATE\.some\(d => d\[0\] === opz\.durata\)/);
+  assert.match(IDX, /fine: A\.daMinuti\(Math\.min\(1440, A\.inMinuti\(oraIniziale\) \+ \(opz\.durata \|\| 60\)\)\)/);
+});
+
 console.log(`\n${ok} prove superate`);

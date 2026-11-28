@@ -2802,6 +2802,8 @@
   .pn-passi > * { white-space: nowrap; font-size: 12px; padding: 7px 2px; }
   .pn-passi i { font-style: normal; font-size: 11px; color: var(--testo-tenue); font-weight: 600; }   /* «3 · Da fare» (28/11/2026) */
   .pn-nuova { margin: 10px 2px 4px; }
+  .ag-nuovo { position: absolute; left: 0; right: 0; z-index: 7; pointer-events: none; border-radius: 10px; background: color-mix(in srgb, var(--z-agenda) 18%, transparent); border: 2px solid var(--z-agenda); box-sizing: border-box; padding: 3px 7px; }   /* Woday fase 4: crea trascinando */
+  .ag-nuovo b { font-size: 12px; font-weight: 700; color: var(--z-agenda); white-space: nowrap; }
   .ag-fatte { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--testo-tenue); padding: 9px 4px 7px; cursor: pointer; }   /* «N fatte ▸» (28/11/2026) */
   .pn-programma { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 4px); margin: 10px 2px 4px; padding: 11px 12px; border: 0; border-radius: 12px; background: var(--z-agenda); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
   .pn-programma svg.ic { width: 18px; height: 18px; }
@@ -4538,7 +4540,7 @@ async function nuovoAppuntamento(opz = {}) {
   const st = {
     contatto: opz.contatto || null, categoria: opz.categoria || (opz.contatto ? opz.contatto.categoria : null), categoriaToccata: false,
     area: opz.area && ['Attività', 'Prodotti'].includes(opz.area) ? opz.area : 'Attività',
-    tipo: opz.tipo || null, modalita: opz.tipo ? opz.modalita : null, durata: opz.durata || 60, durataToccata: !!opz.durata, altra: false, portato: null,
+    tipo: opz.tipo || null, modalita: opz.tipo ? opz.modalita : null, durata: opz.durata || 60, durataToccata: !!opz.durata, altra: !!opz.durata && !A.DURATE.some(d => d[0] === opz.durata), portato: null,   // Woday fase 4: una durata trascinata (es. 1 ora e 30) arriva come «Altra…» con la fine
     spazio: opz.spazio || null, suCosa: [], altri: [], altroAperto: false,   // note 103 e 104: le altre persone dello stesso appuntamento; «Altro · facoltativo» aperto
       // «Su cosa lavorate?» (cantiere 48): i passi dell'incontro con un Partner, anche più d'uno
     avvio: null,   // la riga dell'Avvio della persona (letta quando serve: Partner + Appuntamento), per i passi suggeriti (nota Azioni 055)
@@ -4611,7 +4613,7 @@ async function nuovoAppuntamento(opz = {}) {
     velo.querySelector('#na-x').onclick = () => chiudi(null);
     velo.querySelector('#na-no').onclick = () => chiudi(null);
     // `link` e `punti` (nota Pagine 026, 05/10): il link della chiamata online e i punti da trattare, uno per riga; il riquadro dei punti si apre con un tocco
-    const campi = { giorno: opz.giorno || MB21Coda.oggiRoma(), ora: oraIniziale, fine: A.daMinuti(Math.min(1440, A.inMinuti(oraIniziale) + 60)), ospite: '', note: '', dove: '', punti: '', serata: '' };
+    const campi = { giorno: opz.giorno || MB21Coda.oggiRoma(), ora: oraIniziale, fine: A.daMinuti(Math.min(1440, A.inMinuti(oraIniziale) + (opz.durata || 60))), ospite: '', note: '', dove: '', punti: '', serata: '' };
     if (m) Object.assign(campi, { fine: m.fine ? A.partiRoma(m.fine).ora : campi.fine, note: m.note || '', dove: m.link || m.luogo || '', punti: (m.punti || []).map(p => p.t).join('\n') });   // nota 105
     // nota 192 punto 2 (Ignazio 11/11, «A»: a tendina le scelte con molte voci, a tasti quelle da 2-3): più di tre voci → la stessa tendina qui sotto
     // (stesse data-scelta e data-v, quindi stessi tocchi e stessi salvataggi); fino a tre restano tasti

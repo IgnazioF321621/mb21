@@ -1268,6 +1268,84 @@ async function posaTelefonata(id, b) {
     await apriAgenda(AG.giorno);
   });
 }
+// ── Modello Woday, fase 4 (Ignazio 28/11/2026): CREA TRASCINANDO. Sul vuoto della Timeline del Giorno (#ag-tocca) e delle colonne di Giorni e
+// Settimana (.ag-colonna[data-vai]) si trascina da un'ora all'altra (Mac: premi e trascina; dito: fermo 450 ms poi trascina, se no la pagina scorre):
+// un riquadro dice «15:00 – 16:30»; lasciando si apre il foglio del «+» (foglioAggiungi) con giorno, inizio e durata, e il modulo li ha già.
+// Il tocco solo e i due tocchi fanno quello di prima. A scatti di 15 minuti, almeno 15; i giorni passati no.
+const NU = { t: null };
+const nuMinuti = (ore, y) => { const r = ore.getBoundingClientRect(); return Math.max(0, Math.min(1440, MB21Agenda.alQuarto(Number(ore.dataset.da) + (y - r.top) / Number(ore.dataset.alt || ALT_ORA) * 60))); };
+function nuDa(ev) {
+  if (typeof ST === 'undefined' || ST.tab !== 'agenda' || vediTutti() || !ev.target.closest) return null;
+  const el = ev.target.closest('.ag-ore > .ag-colonna[data-vai], .ag-ore > #ag-tocca');
+  return el ? { el, ore: el.parentElement } : null;
+}
+function nuInizia(t) {
+  const cols = t.ore.dataset.giorni ? t.ore.dataset.giorni.split(',') : null;
+  t.giorno = cols ? t.el.dataset.vai : AG.giorno;
+  t.m0 = nuMinuti(t.ore, t.y0);
+  const box = t.box = document.createElement('div');
+  box.className = 'ag-nuovo';
+  if (cols) { const i = cols.indexOf(t.giorno), n = cols.length; box.style.left = `calc(${i * 100 / n}% + 1px)`; box.style.width = `calc(${100 / n}% - 2px)`; }
+  box.innerHTML = '<b></b>';
+  t.ore.appendChild(box);
+  t.avviato = true;
+  document.body.classList.add('sto-trascinando');
+  try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+  nuMuovi(t.y);
+}
+function nuMuovi(y) {
+  const t = NU.t; if (!t || !t.box) return;
+  const m1 = nuMinuti(t.ore, y);
+  let da = Math.min(t.m0, m1), a = Math.max(t.m0, m1);
+  if (a - da < 15) a = Math.min(1440, da + 15);
+  if (a - da < 15) da = a - 15;
+  t.da = da; t.a = a;
+  const alt = Number(t.ore.dataset.alt || ALT_ORA), da0 = Number(t.ore.dataset.da);
+  t.box.style.top = Math.round((da - da0) / 60 * alt) + 'px'; t.box.style.height = Math.max(8, Math.round((a - da) / 60 * alt) - 2) + 'px';
+  t.box.querySelector('b').textContent = `${MB21Agenda.daMinuti(da)} – ${MB21Agenda.daMinuti(a)}`;
+}
+function nuLascia() {
+  const t = NU.t; NU.t = null;
+  if (!t) return;
+  clearTimeout(t.timer);
+  if (!t.avviato) return;
+  TR.dopoClic = Date.now();   // il clic che segue non deve aprire anche il foglio del tocco
+  if (t.box) t.box.remove();
+  document.body.classList.remove('sto-trascinando');
+  if (t.annulla || t.da == null) return;
+  if (t.giorno < MB21Coda.oggiRoma()) return mostraToast('Questo giorno è già passato');
+  foglioAggiungi({ giorno: t.giorno, ora: MB21Agenda.daMinuti(t.da), durata: t.a - t.da });
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('touchstart', ev => {
+    const d = nuDa(ev); if (!d || ev.touches.length > 1) return;
+    const p = ev.touches[0];
+    NU.t = { ...d, x0: p.clientX, y0: p.clientY, y: p.clientY, avviato: false, timer: setTimeout(() => { if (NU.t && !NU.t.avviato) nuInizia(NU.t); }, 450) };
+  }, { passive: true });
+  document.addEventListener('touchmove', ev => {
+    const t = NU.t; if (!t) return;
+    const p = ev.touches[0]; t.y = p.clientY;
+    if (!t.avviato) { if (Math.abs(p.clientX - t.x0) > 8 || Math.abs(p.clientY - t.y0) > 8) { clearTimeout(t.timer); NU.t = null; } return; }   // scorre la pagina
+    ev.preventDefault();
+    nuMuovi(p.clientY);
+  }, { passive: false });
+  document.addEventListener('touchend', () => { const t = NU.t; if (t && t.avviato && t.da == null) t.annulla = true; if (t) nuLascia(); });   // fermo e lasciato senza trascinare: niente
+  document.addEventListener('touchcancel', () => { if (NU.t) { NU.t.annulla = true; nuLascia(); } });
+  document.addEventListener('mousedown', ev => {
+    if (ev.button !== 0 || (ev.sourceCapabilities && ev.sourceCapabilities.firesTouchEvents)) return;
+    const d = nuDa(ev); if (!d) return;
+    NU.t = { ...d, x0: ev.clientX, y0: ev.clientY, y: ev.clientY, avviato: false, mouse: true };
+  });
+  document.addEventListener('mousemove', ev => {
+    const t = NU.t; if (!t || !t.mouse) return;
+    if (ev.buttons === 0) return nuLascia();
+    t.y = ev.clientY;
+    if (!t.avviato) { if (Math.abs(ev.clientY - t.y0) < 6) return; nuInizia(t); }
+    ev.preventDefault();
+    nuMuovi(ev.clientY);
+  });
+  document.addEventListener('mouseup', () => { const t = NU.t; if (t && t.mouse) nuLascia(); });
+}
 // i gesti: dalle carte della colonna (nel foglio dell'iPhone si tocca e basta) e dalle telefonate senza orario in cima ai giorni
 if (typeof document !== 'undefined' && document.addEventListener) {
   const carta = ev => (typeof ST !== 'undefined' && ST.tab === 'agenda' && ev.target.closest ? ev.target.closest('.pn-lay .pn-card[data-pn-persona], .pn-lay .pn-card[data-pn-cosa], .ag-sett-so .ag-so[data-so]') : null);
@@ -2907,7 +2985,9 @@ async function foglioAggiungi(da) {
   // nota 184 (Ignazio 04/11: «se non si apre la pagina o quantomeno si vedono gli appuntamenti già fatti, diventa complicato rendersi conto»): da un giorno
   // del Mese o dell'Anno, in cima gli impegni già fissati quel giorno (le righe dell'elenco della Settimana), o «Giornata libera»
   const sopra = toccato && !quando.ora ? impegniFoglioHtml(await impegniDelGiorno(quando.giorno)) : '';
-  const k = await foglioStrade('Cosa vuoi aggiungere?', toccato ? `${dataLunga(quando.giorno)}${quando.ora ? ` alle ${quando.ora}` : ''}`
+  if (toccato && quando.ora && da.durata > 0) quando.durata = da.durata;   // Woday fase 4: trascinato sul vuoto, inizio e fine
+  const fineTr = quando.durata ? A.daMinuti(Math.min(1440, A.inMinuti(quando.ora) + quando.durata)) : null;
+  const k = await foglioStrade('Cosa vuoi aggiungere?', toccato ? `${dataLunga(quando.giorno)}${quando.ora ? (fineTr ? ` dalle ${quando.ora} alle ${fineTr}` : ` alle ${quando.ora}`) : ''}`
     : `Settimana ${A.numeroSettimana(lun)} · ${Number(lun.slice(8))} ${lun.slice(5, 7) === dom.slice(5, 7) ? '' : mese(lun) + ' '}– ${Number(dom.slice(8))} ${mese(dom)}`, [
     { k: 'settimana', icona: 'scala-settimana', tinta: 'var(--mb-programma, #2c4a7c)', titolo: 'Programmare la settimana', sotto: 'Piani Marketing, Consulenze e incontri della settimana' },
     { k: 'persona', icona: 'persona', tinta: 'var(--cat-partner)', titolo: 'Appuntamento', sotto: 'Piano Marketing, Consulenza, Appuntamento, Telefonata… con un nome della tua lista' },
@@ -2924,7 +3004,7 @@ async function foglioAggiungi(da) {
   }
   if (k === 'cosa') return apriCampoCosa();
   if (k === 'manda') return nuovoAppuntamento({ ...quando, condividi: 'linea' });   // P5b: la persona è già scelta se è una sola
-  return nuovoAppuntamento({ ...quando, ...(k === 'team' ? { condividi: 'team' } : {}) });
+  return nuovoAppuntamento({ ...quando, ...(k === 'team' ? { condividi: 'team' } : {}) });   // con `durata` se trascinato (Woday fase 4)
 }
 
 // «Una cosa da fare» dal «+» (v5, nota 098): apre il campo di sempre del Da fare della vista che si guarda (nel Giorno «+ Una cosa da fare»)
