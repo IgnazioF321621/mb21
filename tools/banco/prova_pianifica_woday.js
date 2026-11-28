@@ -45,7 +45,7 @@ function mondo() {
     AG: { settimana: A.settimana(OGGI), spazi: [], cose: [], giorno: OGGI }, PN: { dati: null },
     esc: x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), iniziali: n => String(n || '?').slice(0, 2).toUpperCase(),
     classeCat: c => 'cat-' + String(c).toLowerCase(), coloreSpazio: () => '#1D4ED8', dataLunga: g => g, vediTutti: () => false,
-    nuovoAppuntamento: o => chiamate.push(o) };
+    nuovoAppuntamento: o => chiamate.push(o), nuovaCosaHtml: (sc, ph) => `<form class="ag-cosa-nuova" data-scala="${sc}"><input placeholder="${ph}"></form>` };
   vm.createContext(ctx);
   vm.runInContext("const giornoBreve = g => `${MB21Agenda.GIORNI_SETTIMANA[MB21Agenda.giornoSettimana(g) - 1]} ${Number(g.slice(8))}`;"
     + PAG.slice(PAG.indexOf('const pnCoseSenzaOra'), PAG.indexOf('function montaPianifica'))
@@ -53,24 +53,32 @@ function mondo() {
   return { ctx, chiamate };
 }
 
-prova('L\'elenco: «1 · Spazi» e «2 · Persone», i gruppi con il numero, le cose senza ora dei giorni guardati, gli spazi vuoti; in colonna si trascina', () => {
+prova('L\'elenco: «1 · Spazi», «2 · Persone» (persone e spazi vuoti) e «3 · Da fare» (il Da fare della settimana e le cose senza ora); in colonna si trascina', () => {
   const W = mondo();
   W.ctx.AG.cose = [{ id: 'k1', testo: 'Preparare la serata', giorno: '2026-11-29', ora: null, scala: 'giorno' }, { id: 'k2', testo: 'Con l\'ora', giorno: '2026-11-29', ora: '10:00', scala: 'giorno' },
     { id: 'k3', testo: 'Fuori dai giorni', giorno: '2026-12-03', ora: null, scala: 'giorno' }];
   W.ctx.AG.spazi = [{ id: 's1', tipo: 'Piano Marketing', inizio: '2099-11-29T14:00:00Z', durata: 60 }];
   W.ctx.AG.settimana = A.settimana('2099-11-29');
+  W.ctx.AG.cose.push({ id: 'w1', testo: 'Ordine del mese', giorno: W.ctx.AG.settimana[0], ora: null, scala: 'settimana' }, { id: 'w2', testo: 'Fatta', giorno: W.ctx.AG.settimana[0], scala: 'settimana', fatto_il: '2099-11-27' });
   W.ctx.AG.spazi[0].inizio = A.isoDaRoma(W.ctx.AG.settimana[2], '15:00');
   const d = A.daPianificare([r('a', '2026-11-25'), r('b', '2026-11-30')], OGGI, []);
   const h = W.ctx.html(d, ['2026-11-28', '2026-11-29'], false);
-  assert.match(h, /<button type="button" data-pn-spazi>1 · Spazi<\/button><b>2 · Persone<\/b>/);
+  assert.match(h, /<button type="button" data-pn-spazi>1 · Spazi<\/button><button type="button" data-pn-passo="persone" class="scelto" aria-pressed="true">2 · Persone <i>2<\/i><\/button><button type="button" data-pn-passo="fare" aria-pressed="false">3 · Da fare <i>2<\/i><\/button>/);
   assert.match(h, /Rientro scaduto<\/span><span>1</);
   assert.match(h, /Rientro nei prossimi giorni<\/span><span>1</);
-  assert.match(h, /data-pn-cosa="k1"/);
-  assert.doesNotMatch(h, /data-pn-cosa="k2"|data-pn-cosa="k3"/);
   assert.match(h, /data-pn-spazio="s1"/);
+  assert.doesNotMatch(h, /data-pn-cosa/);           // le cose stanno nel passo 3
   assert.match(h, /pn-man/);                       // in colonna: la maniglia per trascinare
   assert.doesNotMatch(W.ctx.html(d, ['2026-11-28'], true), /pn-man/);   // nel foglio: si tocca
-  assert.match(W.ctx.html({ scaduti: [], prossimi: [], totale: 0 }, ['2026-11-28'], false).replace(/data-pn-spazio[\s\S]*/, ''), /Rientro|Spazi|Niente da pianificare/);
+  W.ctx.PN.passo = 'fare';
+  const f = W.ctx.html(d, ['2026-11-28', '2026-11-29'], false);
+  assert.match(f, /Da fare questa settimana<\/span><span>1</); assert.match(f, /data-pn-cosa="w1"/); assert.doesNotMatch(f, /data-pn-cosa="w2"/);
+  assert.match(f, /Nei giorni, senza ora<\/span><span>1</); assert.match(f, /data-pn-cosa="k1"/);
+  assert.doesNotMatch(f, /data-pn-cosa="k2"|data-pn-cosa="k3"/);
+  assert.match(f, /<div class="pn-nuova"><form class="ag-cosa-nuova" data-scala="settimana">/);   // il campo di sempre del Da fare della settimana
+  assert.doesNotMatch(f, /data-pn-persona/);
+  W.ctx.PN.passo = null;
+  assert.match(W.ctx.html({ scaduti: [], prossimi: [], totale: 0 }, ['2026-11-28'], false).replace(/data-pn-spazio[\s\S]*/, ''), /Rientro|Spazi|Nessuna persona/);
 });
 
 prova('Troppi scaduti: se ne vedono 8 e una riga dice quanti altri (li ripropone «Chi sento oggi?»)', () => {
@@ -94,7 +102,7 @@ prova('Una persona su uno spazio da riempire è «Metti un nome» con il nome gi
 
 prova('La griglia sa dove si lascia: gli spazi hanno il loro id; i gesti partono solo dalle carte della colonna', () => {
   assert.match(PAG, /class="ag-sev ag-spazio" data-vai="\$\{g\}" data-spazio-id="\$\{esc\(b\.x\.id\)\}"/);
-  assert.match(PAG, /closest\('\.pn-lay \.pn-card\[data-pn-persona\], \.pn-lay \.pn-card\[data-pn-cosa\]'\)/);
+  assert.match(PAG, /closest\('\.pn-lay \.pn-card\[data-pn-persona\], \.pn-lay \.pn-card\[data-pn-cosa\], \.ag-sett-so \.ag-so\[data-so\]'\)/);
   assert.match(PAG, /setTimeout\(\(\) => \{ if \(PN\.tocco && PN\.tocco\.card === card\) pnInizia\(card, PN\.tocco\.x, PN\.tocco\.y\); \}, 450\)/);   // dito fermo come per gli appuntamenti
 });
 
@@ -112,7 +120,7 @@ prova('Telefonata senza orario: si vede in cima al suo giorno (Giorno, Giorni, S
   assert.equal(A.azioniAgenda(righe).some(x => x.id === 'si'), false);   // nella griglia a orario resta fuori, come prima
   assert.match(PAG, /const senzaOra = colonne\.map\(g => A\.senzaOraDelGiorno\(AG\.senzaOra, g\)\)/);
   assert.match(PAG, /html \+= senzaOraGiornoHtml\(\);/);
-  assert.match(PAG, /\.ag-so\[data-so\]'\)\.forEach\(b => \{ b\.onclick = ev => \{ ev\.stopPropagation\(\); prima\(\); foglioAzione\(b\.dataset\.so/);
+  assert.match(PAG, /\.ag-so\[data-so\]'\)\.forEach\(b => \{ b\.onclick = ev => \{ ev\.stopPropagation\(\); if \(Date\.now\(\) - PN\.dopo < 500\) return; prima\(\); foglioAzione\(b\.dataset\.so/);
 });
 
 prova('Coda: chi ha una telefonata fissata per un giorno che deve venire non torna in «Chi sento oggi?» prima di quel giorno', () => {
@@ -133,6 +141,15 @@ prova('Gli spazi della griglia si trascinano di ora e di giorno (non con «Tutti
   assert.match(b, /if \(vediTutti\(\)/); assert.match(b, /sett: true/);
   assert.match(f, /supa\.from\('spazi'\)\.update\(\{ inizio \}\)/); assert.match(f, /update\(\{ inizio: prima \}\)/);
   assert.match(PAG, /if \(b\.spazio\) return finePosaSpazio\(b, velo\);/);
+});
+
+prova('Tutto si trascina: la telefonata senza orario in cima al giorno va su un\'ora (entra nella griglia) o su un altro giorno (resta senza orario); la cosa della settimana diventa del giorno', () => {
+  assert.match(PAG, /\.pn-lay \.pn-card\[data-pn-cosa\], \.ag-sett-so \.ag-so\[data-so\]'/);
+  const p = funzione(PAG, 'async function posaTelefonata');
+  assert.match(p, /senza_ora: !!b\.soloGiorno/); assert.match(p, /const prima = \{ inizio: a\.inizio, fine: a\.fine, senza_ora: true \}/);
+  assert.match(funzione(PAG, 'function pnBersaglio'), /closest\('\.ag-sett-so'\)/);
+  assert.match(PAG, /update\(\{ giorno: b\.giorno, ora: b\.ora, scala: 'giorno' \}\)/);
+  assert.match(PAG, /async function aggiungiCosa\(form\)/);   // il campo del Da fare: una funzione sola per le pagine e per «3 · Da fare»
 });
 
 console.log(`\n${ok} prove superate`);

@@ -323,6 +323,20 @@ function collegaLegamiNuova(radice) {
   }; });
 }
 
+// Salva la cosa scritta in un campo «Cosa c'è da fare…» (P8) nella scala del campo; una funzione sola per i Da fare delle pagine e per «3 · Da fare»
+async function aggiungiCosa(form) {
+  const A = MB21Agenda, campo = form.querySelector('input');
+  const testo = A.testoCosa(campo.value);
+  if (!testo) return null;
+  const campi = A.campiLegame(AG.legame) || { contatto_id: null, legato_a: null };   // P8 (23/10): il tipo è facoltativo (prima obbligatorio, 05/10)
+  avvisaSeLungo(campo.value);
+  const scala = form.dataset.scala || 'giorno';
+  const ordine = AG.cose.reduce((m, c) => Math.max(m, c.ordine || 0), 0) + 1;
+  const { data, error } = await dbq('nuova cosa da fare', supa.from('cose_da_fare').insert({ user_id: visto().id, testo, giorno: inizioScalaMB(scala, AG.giorno), scala, ordine, ...campi }).select('*, contatti(nome, categoria)').single());
+  if (error) return null;
+  AG.cose.push(data);
+  return data;
+}
 function collegaCose(oggi) {
   const A = MB21Agenda;
   collegaLegamiNuova(app);
@@ -330,15 +344,8 @@ function collegaCose(oggi) {
     const campo = form.querySelector('input');
     form.onsubmit = async ev => {
       ev.preventDefault();
-      const testo = A.testoCosa(campo.value);
-      if (!testo) return;
-      const campi = A.campiLegame(AG.legame) || { contatto_id: null, legato_a: null };   // P8 (23/10): il tipo è facoltativo (prima obbligatorio, 05/10)
-      avvisaSeLungo(campo.value);
       const scala = form.dataset.scala || 'giorno';
-      const ordine = AG.cose.reduce((m, c) => Math.max(m, c.ordine || 0), 0) + 1;
-      const { data, error } = await dbq('nuova cosa da fare', supa.from('cose_da_fare').insert({ user_id: visto().id, testo, giorno: inizioScalaMB(scala, AG.giorno), scala, ordine, ...campi }).select('*, contatti(nome, categoria)').single());
-      if (error) return;
-      AG.cose.push(data);
+      if (!await aggiungiCosa(form)) return;
       disegnaAgenda();
       const c2 = app.querySelector(`.ag-cosa-nuova[data-scala="${scala}"] input`);
       if (c2) c2.focus();   // si continua a scrivere la prossima, senza ritoccare il campo
@@ -1055,24 +1062,40 @@ const pnCoseSenzaOra = giorni => { const oggi = MB21Coda.oggiRoma();
 const pnSpaziVuoti = () => { const S = MB21Spazi, adesso = new Date().toISOString();
   return (AG.spazi || []).filter(x => (S.daRiempire(x.tipo) || S.PERSONE_DOPO[x.tipo]) && x.inizio >= adesso && AG.settimana.includes(S.orario(x).giorno))
     .sort((x, y) => (x.inizio < y.inizio ? -1 : 1)); };
-const pnQuanti = (d, giorni) => (d ? d.totale : 0) + pnCoseSenzaOra(giorni).length;
+// «3 · Da fare» (Ignazio 28/11/2026: «la voce Da Fare che esiste già in MB … in Pianifica la settimana con 3»): il «Da fare» della settimana di sempre
+// (MB21Agenda.coseDellaScala, lo stesso elenco sotto la Settimana) ancora da fare, più le cose dei giorni guardati senza ora
+const pnCoseSettimana = () => { const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), lun = AG.settimana[0];
+  return lun ? A.coseDellaScala(AG.cose, 'settimana', lun, A.inizioScala('settimana', oggi)).filter(c => !c.fatto_il && c.id) : []; };
+const pnQuanti = (d, giorni) => (d ? d.totale : 0) + pnCoseSenzaOra(giorni).length + pnCoseSettimana().length;
 function pianificaTastoHtml() { return vediTutti() ? '' : `<button class="pn-tasto" id="pn-apri">${ic('scala-settimana')}<span>Pianifica</span><b id="pn-quanti"></b></button>`; }
 const pianificaLayout = (colonna, griglia) => (colonna ? `<div class="pn-lay"><aside class="pn-col" aria-label="Pianifica la settimana"><div class="pn-attesa">Leggo chi c'è da pianificare…</div></aside><div class="pn-griglia">${griglia}</div></div>` : griglia);
 function pianificaHtml(d, giorni, inFoglio) {
   const A = MB21Agenda, S = MB21Spazi, oggi = MB21Coda.oggiRoma(), mese = g => A.titoloMese(g).slice(0, 3).toLowerCase();
   const quando = g => (g === oggi ? 'rientro oggi' : g < oggi ? `rientro ${Number(g.slice(8))} ${mese(g)}` : `rientro ${giornoBreve(g).toLowerCase()}`);
-  const persona = r => `<button type="button" class="pn-card" data-pn-persona="${esc(r.id)}"><i class="pn-av ${classeCat(r.categoria)}">${esc(iniziali(r.nome))}</i><span class="pn-t"><b>${esc(r.nome || '—')}</b><small>${esc(MB21Lista.nomeCategoria(r.categoria))} · ${esc(quando(r.rientro_il))}</small></span>${inFoglio ? '<em>›</em>' : '<em class="pn-man" aria-hidden="true">⋮⋮</em>'}</button>`;
+  const man = inFoglio ? '<em>›</em>' : '<em class="pn-man" aria-hidden="true">⋮⋮</em>';
+  const persona = r => `<button type="button" class="pn-card" data-pn-persona="${esc(r.id)}"><i class="pn-av ${classeCat(r.categoria)}">${esc(iniziali(r.nome))}</i><span class="pn-t"><b>${esc(r.nome || '—')}</b><small>${esc(MB21Lista.nomeCategoria(r.categoria))} · ${esc(quando(r.rientro_il))}</small></span>${man}</button>`;
+  const cosa = (c, sotto) => `<button type="button" class="pn-card pn-cosa" data-pn-cosa="${esc(c.id)}"><i class="pn-av pn-spunta" aria-hidden="true">✓</i><span class="pn-t"><b>${esc(c.testo)}</b><small>${esc(sotto)}</small></span>${man}</button>`;
   const MAX = 8, gruppo = (tit, n, righe, classe = '', resto = '') => (n ? `<div class="pn-grp ${classe}"><span>${esc(tit)}</span><span>${n}</span></div>${righe}${resto}` : '');
-  const cose = pnCoseSenzaOra(giorni), spazi = pnSpaziVuoti();
-  const corpo = !d ? '<div class="pn-attesa">Non riesco a leggere chi c\'è da pianificare: riprova tra poco.</div>'
-    : gruppo('Rientro scaduto', d.scaduti.length, d.scaduti.slice(0, MAX).map(persona).join(''), 'rosso', d.scaduti.length > MAX ? `<p class="pn-resto">E altri ${d.scaduti.length - MAX}: li ripropone anche «Chi sento oggi?»</p>` : '')
-    + gruppo('Rientro nei prossimi giorni', d.prossimi.length, d.prossimi.map(persona).join(''))
-    + gruppo('Cose da fare senza ora', cose.length, cose.map(c => `<button type="button" class="pn-card pn-cosa" data-pn-cosa="${esc(c.id)}"><i class="pn-av pn-spunta" aria-hidden="true">✓</i><span class="pn-t"><b>${esc(c.testo)}</b><small>${esc(c.perGiorno === oggi ? 'oggi' : giornoBreve(c.perGiorno).toLowerCase())}</small></span>${inFoglio ? '<em>›</em>' : '<em class="pn-man" aria-hidden="true">⋮⋮</em>'}</button>`).join(''))
-    + gruppo('Spazi ancora vuoti', spazi.length, spazi.map(x => { const o = S.orario(x); return `<button type="button" class="pn-card pn-spazio" data-pn-spazio="${esc(x.id)}" style="--tinta:${coloreSpazio(x.tipo)}"><span class="pn-t"><b>${esc(S.TIPI[x.tipo].corto)} · ${esc(giornoBreve(o.giorno).toLowerCase())} alle ${esc(o.ora)}</b><small>${S.daRiempire(x.tipo) ? 'da riempire' : 'aggiungi persone'}</small></span><em>›</em></button>`; }).join(''));
-  const vuoto = d && !d.totale && !cose.length && !spazi.length ? '<p class="pn-vuoto">Niente da pianificare: la settimana è a posto.</p>' : '';
-  return `<div class="pn-testa"><h2>Pianifica la settimana</h2><p>${inFoglio ? 'Tocca un nome e scegli dove metterlo' : 'Trascina sull\'agenda, o tocca un nome'}</p></div>
-    <div class="pn-passi" role="group" aria-label="Passi"><button type="button" data-pn-spazi>1 · Spazi</button><b>2 · Persone</b></div>
-    <div class="pn-elenco">${corpo}${vuoto}</div>`;
+  const passo = PN.passo === 'fare' ? 'fare' : 'persone';
+  const cose = pnCoseSenzaOra(giorni), sett = pnCoseSettimana(), spazi = pnSpaziVuoti();
+  let corpo;
+  if (passo === 'fare') {
+    corpo = gruppo('Da fare questa settimana', sett.length, sett.map(c => cosa(c, (A.legameDi(c) || { nome: 'questa settimana' }).nome)).join(''))
+      + gruppo('Nei giorni, senza ora', cose.length, cose.map(c => cosa(c, c.perGiorno === oggi ? 'oggi' : giornoBreve(c.perGiorno).toLowerCase())).join(''))
+      + (!sett.length && !cose.length ? '<p class="pn-vuoto">Nessuna cosa da mettere in agenda. Scrivila qui sotto: va nel «Da fare» della settimana.</p>' : '')
+      + `<div class="pn-nuova">${nuovaCosaHtml('settimana', 'Cosa c\'è da fare questa settimana…')}</div>`;
+  } else {
+    corpo = !d ? '<div class="pn-attesa">Non riesco a leggere chi c\'è da pianificare: riprova tra poco.</div>'
+      : gruppo('Rientro scaduto', d.scaduti.length, d.scaduti.slice(0, MAX).map(persona).join(''), 'rosso', d.scaduti.length > MAX ? `<p class="pn-resto">E altri ${d.scaduti.length - MAX}: li ripropone anche «Chi sento oggi?»</p>` : '')
+      + gruppo('Rientro nei prossimi giorni', d.prossimi.length, d.prossimi.map(persona).join(''))
+      + gruppo('Spazi ancora vuoti', spazi.length, spazi.map(x => { const o = S.orario(x); return `<button type="button" class="pn-card pn-spazio" data-pn-spazio="${esc(x.id)}" style="--tinta:${coloreSpazio(x.tipo)}"><span class="pn-t"><b>${esc(S.TIPI[x.tipo].corto)} · ${esc(giornoBreve(o.giorno).toLowerCase())} alle ${esc(o.ora)}</b><small>${S.daRiempire(x.tipo) ? 'da riempire' : 'aggiungi persone'}</small></span><em>›</em></button>`; }).join(''));
+    if (d && !d.totale && !spazi.length) corpo += '<p class="pn-vuoto">Nessuna persona da mettere in agenda: la settimana è a posto.</p>';
+  }
+  const nFare = cose.length + sett.length, nPers = d ? d.totale : 0;
+  const tab = (k, t, n) => `<button type="button" data-pn-passo="${k}"${passo === k ? ' class="scelto" aria-pressed="true"' : ' aria-pressed="false"'}>${t}${n ? ` <i>${n}</i>` : ''}</button>`;
+  return `<div class="pn-testa"><h2>Pianifica la settimana</h2><p>${inFoglio ? 'Tocca e scegli dove metterlo' : 'Trascina sull\'agenda, o tocca'}</p></div>
+    <div class="pn-passi" role="group" aria-label="Passi"><button type="button" data-pn-spazi>1 · Spazi</button>${tab('persone', '2 · Persone', nPers)}${tab('fare', '3 · Da fare', nFare)}</div>
+    <div class="pn-elenco">${corpo}</div>`;
 }
 // disegna la colonna (o il numero sul tasto) quando arrivano i dati; i tocchi sono gli stessi in colonna e nel foglio
 function montaPianifica(giorni, colonna) {
@@ -1081,7 +1104,7 @@ function montaPianifica(giorni, colonna) {
   const metti = d => {
     if (AG.giorno !== disegnata || AG.vista !== vista) return;   // nel frattempo si è cambiato giorno o vista
     const col = app.querySelector('.pn-col'), n = app.querySelector('#pn-quanti');
-    if (col) { col.innerHTML = pianificaHtml(d, giorni, false); collegaPianifica(col, giorni, () => {}); }
+    if (col) { col.innerHTML = pianificaHtml(d, giorni, false); collegaPianifica(col, giorni, () => {}, () => metti(PN.dati)); }
     if (n) n.textContent = d ? String(pnQuanti(d, giorni) || '') : '';
   };
   const apri = app.querySelector('#pn-apri');
@@ -1093,18 +1116,28 @@ function montaPianifica(giorni, colonna) {
 function foglioPianifica(giorni, d) {
   const velo = document.createElement('div');
   velo.className = 'velo';
-  velo.innerHTML = `<div class="foglio alto pn-foglio"><div class="testa-foglio"><span></span><button id="pn-x" aria-label="Chiudi">${ic('chiudi')}</button></div>${pianificaHtml(d, giorni, true)}</div>`;
-  document.body.appendChild(velo);
   const chiudi = () => velo.remove();
+  const disegna = () => {
+    velo.innerHTML = `<div class="foglio alto pn-foglio"><div class="testa-foglio"><span></span><button id="pn-x" aria-label="Chiudi">${ic('chiudi')}</button></div>${pianificaHtml(d, giorni, true)}</div>`;
+    velo.querySelector('#pn-x').onclick = chiudi;
+    collegaPianifica(velo, giorni, chiudi, disegna);
+  };
+  disegna();
+  document.body.appendChild(velo);
   velo.onclick = ev => { if (ev.target === velo) chiudi(); };
-  velo.querySelector('#pn-x').onclick = chiudi;
-  collegaPianifica(velo, giorni, chiudi);
 }
 const pnPersona = id => { const d = PN.dati; return d ? [...d.scaduti, ...d.prossimi].find(r => r.id === id) : null; };
 const pnCosa = id => (AG.cose || []).find(c => c.id === id);
-function collegaPianifica(radice, giorni, chiudi) {
+function collegaPianifica(radice, giorni, chiudi, ridisegna) {
   const oggi = MB21Coda.oggiRoma(), su = (sel, fn) => radice.querySelectorAll(sel).forEach(b => { b.onclick = ev => { if (Date.now() - PN.dopo < 500) return; fn(b, ev); }; });
   su('[data-pn-spazi]', () => { chiudi(); preparaSettimana(); });
+  su('[data-pn-passo]', b => { if (PN.passo !== b.dataset.pnPasso) { PN.passo = b.dataset.pnPasso; if (ridisegna) ridisegna(); } });
+  // «3 · Da fare»: il campo di sempre del Da fare della settimana (stessa funzione di collegaCose); salvata, la cosa compare nell'elenco
+  collegaLegamiNuova(radice);
+  radice.querySelectorAll('.pn-nuova .ag-cosa-nuova').forEach(form => { form.onsubmit = async ev => {
+    ev.preventDefault();
+    if (await aggiungiCosa(form) && ridisegna) { ridisegna(); const c2 = radice.querySelector('.pn-nuova .ag-cosa-nuova input'); if (c2) c2.focus(); }
+  }; });
   su('[data-pn-persona]', b => { const r = pnPersona(b.dataset.pnPersona); if (r) { chiudi(); dovePersona(r); } });
   su('[data-pn-cosa]', b => { const c = pnCosa(b.dataset.pnCosa); if (c) { chiudi(); foglioCosa(c, oggi); } });
   su('[data-pn-spazio]', b => { chiudi(); foglioSpazio(b.dataset.pnSpazio); });
@@ -1129,8 +1162,14 @@ function mettiNelloSpazio(x, contatto) {
   return nuovoAppuntamento({ giorno: o.giorno, ora: o.ora, tipo: x.tipo, durata: o.durata, spazio: x, contatto, titolo: S.nome(x.tipo), sottotitolo: `${dataLunga(o.giorno)} alle ${o.ora}` });
 }
 // dove cade il dito: lo spazio sotto (solo per una persona) o il giorno e l'ora della griglia, al quarto d'ora
-function pnBersaglio(x, y, persona) {
-  const el = document.elementFromPoint(x, y), ore = el && el.closest && el.closest('.ag-ore[data-giorni]');
+function pnBersaglio(x, y, persona, telefonata) {
+  const el = document.elementFromPoint(x, y);
+  // Ignazio 28/11/2026: una telefonata senza orario lasciata nella riga in cima a un altro giorno cambia solo giorno e resta senza orario
+  const riga = telefonata && el && el.closest && el.closest('.ag-sett-so');
+  if (riga) { const ore = riga.parentElement.querySelector('.ag-ore[data-giorni]'), cols = ore ? ore.dataset.giorni.split(',') : [], r = riga.getBoundingClientRect();
+    const col = Math.max(0, Math.min(cols.length - 1, Math.floor((x - r.left) / r.width * cols.length)));
+    return cols.length ? { giorno: cols[col], soloGiorno: true } : null; }
+  const ore = el && el.closest && el.closest('.ag-ore[data-giorni]');
   if (!ore) return null;
   const A = MB21Agenda, sp = persona && el.closest('[data-spazio-id]'), x0 = sp && (AG.spazi || []).find(s => s.id === sp.dataset.spazioId);
   if (x0 && (MB21Spazi.daRiempire(x0.tipo) || MB21Spazi.PERSONE_DOPO[x0.tipo])) { const o = MB21Spazi.orario(x0); return { spazio: x0, el: sp, giorno: o.giorno, ora: o.ora }; }
@@ -1139,14 +1178,14 @@ function pnBersaglio(x, y, persona) {
   return { giorno: cols[col], ora: A.daMinuti(Math.max(0, Math.min(1425, min))) };
 }
 function pnInizia(card, x, y) {
-  const persona = !!card.dataset.pnPersona;
+  const persona = !!card.dataset.pnPersona, telefonata = !!card.dataset.so;
   const f = card.cloneNode(true);
-  f.classList.add('pn-fantasma'); f.removeAttribute('data-pn-persona'); f.removeAttribute('data-pn-cosa');
+  f.classList.add('pn-fantasma'); f.removeAttribute('data-pn-persona'); f.removeAttribute('data-pn-cosa'); f.removeAttribute('data-so');
   f.insertAdjacentHTML('beforeend', '<small class="pn-dove"></small>');
   document.body.appendChild(f);
   card.classList.add('presa');
   document.body.classList.add('sto-trascinando');
-  Object.assign(PN.tocco, { avviato: true, fantasma: f, persona, larga: card.offsetWidth });
+  Object.assign(PN.tocco, { avviato: true, fantasma: f, persona, telefonata, larga: card.offsetWidth });
   f.style.width = Math.min(240, card.offsetWidth) + 'px';
   pnMuovi(x, y);
 }
@@ -1154,10 +1193,10 @@ function pnMuovi(x, y) {
   const t = PN.tocco, f = t.fantasma;
   f.style.left = (x - 30) + 'px'; f.style.top = (y - 22) + 'px';
   if (t.acceso) t.acceso.classList.remove('pn-bersaglio');
-  const b = t.bersaglio = pnBersaglio(x, y, t.persona);
+  const b = t.bersaglio = pnBersaglio(x, y, t.persona, t.telefonata);
   t.acceso = b && b.el ? b.el : null;
   if (t.acceso) t.acceso.classList.add('pn-bersaglio');
-  f.querySelector('.pn-dove').textContent = b ? `→ ${b.spazio ? MB21Spazi.TIPI[b.spazio.tipo].corto + ' ' : ''}${giornoBreve(b.giorno).toLowerCase()} alle ${b.ora}` : '';
+  f.querySelector('.pn-dove').textContent = !b ? '' : b.soloGiorno ? `→ ${giornoBreve(b.giorno).toLowerCase()}, senza orario` : `→ ${b.spazio ? MB21Spazi.TIPI[b.spazio.tipo].corto + ' ' : ''}${giornoBreve(b.giorno).toLowerCase()} alle ${b.ora}`;
 }
 async function pnLascia() {
   const t = PN.tocco; PN.tocco = null;
@@ -1177,10 +1216,12 @@ async function pnLascia() {
     const contatto = { id: r.id, nome: r.nome, categoria: r.categoria };
     return b.spazio ? mettiNelloSpazio(b.spazio, contatto) : nuovoAppuntamento({ giorno: b.giorno, ora: b.ora, contatto });
   }
+  if (t.telefonata) return posaTelefonata(t.card.dataset.so, b);
   const c = pnCosa(t.card.dataset.pnCosa);
   if (!c) return;
-  const prima = { giorno: c.giorno, ora: c.ora || null };
-  const { error } = await dbq('cosa da fare', supa.from('cose_da_fare').update({ giorno: b.giorno, ora: b.ora }).eq('id', c.id));
+  // una cosa del «Da fare» della settimana diventa una cosa di quel giorno (scala «giorno»), con l'ora; «Annulla» la rimette com'era
+  const prima = { giorno: c.giorno, ora: c.ora || null, scala: c.scala || 'giorno' };
+  const { error } = await dbq('cosa da fare', supa.from('cose_da_fare').update({ giorno: b.giorno, ora: b.ora, scala: 'giorno' }).eq('id', c.id));
   if (error) return mostraToast('Non salvato: riprova.');
   await apriAgenda(AG.giorno);
   mostraToast(`«${c.testo}»: ${giornoBreve(b.giorno).toLowerCase()} alle ${b.ora}`, async () => {
@@ -1188,9 +1229,29 @@ async function pnLascia() {
     await apriAgenda(AG.giorno);
   });
 }
-// i gesti: solo dalle carte della colonna (nel foglio dell'iPhone si tocca e basta)
+// Ignazio 28/11/2026 («deve essere tutto sempre trascinabile»): la telefonata senza orario in cima al giorno (Giorni, Settimana) si trascina con lo stesso
+// gesto delle carte della colonna. Su un'ora: prende quel giorno e quell'ora ed entra nella griglia (non è più «senza orario», come «Metti un orario»);
+// nella riga in cima a un altro giorno: cambia solo giorno e resta senza orario. Si salva sulla riga di `azioni`, con «Annulla».
+async function posaTelefonata(id, b) {
+  const A = MB21Agenda, a = (AG.senzaOra || []).find(x => x.id === id);
+  if (!a) return;
+  const ora = b.soloGiorno ? '00:00' : b.ora, inizio = A.isoDaRoma(b.giorno, ora);
+  if (b.soloGiorno && A.partiRoma(a.inizio).giorno === b.giorno) return;   // lasciata dov'era
+  const dura = (a.fine && Date.parse(a.fine) > Date.parse(a.inizio) ? Math.round((Date.parse(a.fine) - Date.parse(a.inizio)) / 60000) : 0) || A.durataPredefinita('Contatto');
+  const nuovo = { inizio, fine: new Date(Date.parse(inizio) + dura * 60000).toISOString(), senza_ora: !!b.soloGiorno };
+  const prima = { inizio: a.inizio, fine: a.fine, senza_ora: true };
+  const { error } = await dbq('sposta telefonata', supa.from('azioni').update(nuovo).eq('id', a.id));
+  if (error) return mostraToast('Non spostata: controlla la connessione e riprova.');
+  const nome = (a.contatti && a.contatti.nome) || 'Telefonata';
+  await apriAgenda(AG.giorno);
+  mostraToast(b.soloGiorno ? `${nome}: ${giornoBreve(b.giorno).toLowerCase()}, senza orario` : `${nome}: ${giornoBreve(b.giorno).toLowerCase()} alle ${ora}`, async () => {
+    await dbqAvvisa('annulla telefonata', supa.from('azioni').update(prima).eq('id', a.id), 'Non annullato: controlla la connessione e riprova.');
+    await apriAgenda(AG.giorno);
+  });
+}
+// i gesti: dalle carte della colonna (nel foglio dell'iPhone si tocca e basta) e dalle telefonate senza orario in cima ai giorni
 if (typeof document !== 'undefined' && document.addEventListener) {
-  const carta = ev => (typeof ST !== 'undefined' && ST.tab === 'agenda' && ev.target.closest ? ev.target.closest('.pn-lay .pn-card[data-pn-persona], .pn-lay .pn-card[data-pn-cosa]') : null);
+  const carta = ev => (typeof ST !== 'undefined' && ST.tab === 'agenda' && ev.target.closest ? ev.target.closest('.pn-lay .pn-card[data-pn-persona], .pn-lay .pn-card[data-pn-cosa], .ag-sett-so .ag-so[data-so]') : null);
   document.addEventListener('touchstart', ev => {
     const card = carta(ev); if (!card || ev.touches.length > 1) return;
     const t = ev.touches[0];
@@ -1243,7 +1304,7 @@ function collegaGrigliaSettimana(radice, prima) {
   });
   // nota 183 (Ignazio 04/11: «la stessa possibilità deve essere data nella schermata settimana»): il vuoto di una colonna apre il foglio del «+» con quel
   // giorno e l'ora toccata, al quarto d'ora, come nella Timeline del giorno (prima apriva il giorno)
-  radice.querySelectorAll('.ag-so[data-so]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); prima(); foglioAzione(b.dataset.so, { ritorno: null, dopo: () => apriAgenda() }); }; });   // la telefonata senza orario: «Metti un orario»
+  radice.querySelectorAll('.ag-so[data-so]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); if (Date.now() - PN.dopo < 500) return; prima(); foglioAzione(b.dataset.so, { ritorno: null, dopo: () => apriAgenda() }); }; });   // la telefonata senza orario: «Metti un orario»
   radice.querySelectorAll('[data-testa-giorno]').forEach(b => { b.onclick = () => { prima(); AG.vista = 'giorno'; AG.portato = null; AG.aperta = null; apriAgenda(b.dataset.testaGiorno); }; });
   radice.querySelectorAll('.ag-colonna[data-vai]').forEach(b => {
     toccoODoppio(b, ev => {
