@@ -2000,6 +2000,10 @@
   .ag-sev.ag-spazio span { color: var(--testo); }
   .ag-sev.fatta { opacity: .55; }
   /* due o più accavallati nella settimana: un blocco solo con le barrette dei colori e quanti sono */
+  /* nota 212: il blocco «3 telefonate» (colore delle telefonate); trascinato come gli altri */
+  .ag-ev.ag-tel, .ag-sev.ag-tel { --cat: var(--az-contatto); background: color-mix(in srgb, var(--az-contatto) 14%, var(--superficie)); color: var(--testo); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .ag-ev.ag-tel .bar, .ag-sev.ag-tel .bar { background: var(--az-contatto); }
+  .ag-ev.ag-tel.trascina, .ag-sev.ag-tel.trascina { z-index: 6; box-shadow: 0 6px 18px rgba(16,21,31,.22); }
   .ag-sev.molti { background: var(--superficie-2); border: 1px solid var(--bordo); color: var(--testo-soft); display: flex; align-items: center; gap: 3px; padding: 2px 3px; }
   .ag-sev.molti .barre { display: flex; gap: 1px; align-self: stretch; padding: 1px 0; }
   .ag-sev.molti .barre i { width: 3px; border-radius: 2px; background: var(--cat, var(--spento)); }

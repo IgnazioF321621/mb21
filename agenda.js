@@ -992,6 +992,30 @@
     coseDelGiorno, LEGAMI, legameDi, campiLegame, coseDelMese, coseDellaScala, senzaPeriodo, numeroSettimana, meseAccanto, mesiTra, giorniTra, testoCosa, testoTroppoLungo, MAX_COSA, MAX_VOCE, daMBPlan, MAX_PUNTO, MAX_PUNTI, MAX_LINK, MAX_NOTA, puntiDi, aggiungiPunto, puntiDaRighe, spuntaPunto, togliPunto, contoPunti, linkChiamata, legamePunti, conPunti, MAX_LUOGO, doveDa, testoDove, linkMappa,
     RISPOSTE, nomeRisposta, nomeRispostaDiLui, CONDIVISIONI_SPAZIO, SDS_DEL_TEAM, FRASE_OSPITI, conOspiti, eConsegna, aggiungiOspite, ospitiPerChiOrganizza, chiaveRicevuto, ricevutiDelGiorno, ricevutiComeEventi, titoloRicevuto, eRichiamo, azioniAgenda, passatoSenzaEsito, programmaDelGiorno, ricevutiNuovi, contoRisposte, nomiPerRisposta, puoCondividereAzione, puoCondividereSpazio, RIPETIZIONI, ripetizioniPer, prossimaRipetizione, SCALE, inizioScala, GIORNI_SETTIMANA, giornoSettimana };
   api.siTrascina = siTrascina;   // Woday fase 1 (28/11/2026)
+  // Nota Pagine 212 (Ignazio 29/11/2026, modello Woday): le telefonate vicine della stessa persona dell'agenda (quelle che nella griglia si toccherebbero,
+  // ognuna alta almeno MINIMO_VISTA) diventano un blocco solo «3 telefonate», un impegno finto con `_telefonate` (le righe vere) e `id` = «tel-» + la
+  // prima. Entrano solo le telefonate con un orario che si trascinano (siTrascina), non dalla coda e non condivise. `aperti`: le chiavi dei gruppi
+  // aperti col tocco, che restano telefonate separate. Gli altri impegni passano uguali.
+  api.raggruppaTelefonate = function (eventi, aperti) {
+    const si = e => e && e.tipo_azione === 'Contatto' && !e.data_scelta && !e.condiviso_con && siTrascina(e) && !(e._persone && e._persone.length > 1);
+    const tel = (eventi || []).filter(si).map(e => ({ e, f: fascia(e) })).sort((x, y) => (x.f.da - y.f.da) || String(x.e.id).localeCompare(String(y.e.id)));
+    const gruppi = [], aperto = new Map();   // per persona dell'agenda: il gruppo che si sta riempiendo e dove arriva
+    for (const t of tel) {
+      const chi = t.e.user_id || '', g = aperto.get(chi), giu = t.f.da + Math.max(t.f.durata, MINIMO_VISTA);
+      if (g && t.f.da <= g.giu) { g.righe.push(t); g.giu = Math.max(g.giu, giu); continue; }
+      const nuovo = { righe: [t], giu }; gruppi.push(nuovo); aperto.set(chi, nuovo);
+    }
+    const via = new Set(), finti = [];
+    for (const g of gruppi) {
+      if (g.righe.length < 2) continue;
+      const primo = g.righe[0].e, id = 'tel-' + primo.id;
+      if (aperti && aperti.has(id)) continue;
+      const fine = Math.max(...g.righe.map(t => Date.parse(quandoDi(t.e)) + t.f.durata * 60000));
+      g.righe.forEach(t => via.add(t.e));
+      finti.push({ id, tipo_azione: 'Telefonate', user_id: primo.user_id, utenti: primo.utenti, inizio: primo.inizio, fine: new Date(fine).toISOString(), _telefonate: g.righe.map(t => t.e) });
+    }
+    return via.size ? [...(eventi || []).filter(e => !via.has(e)), ...finti] : (eventi || []);
+  };
   // Modello Woday, fase 3 (Ignazio 28/11/2026): «Pianifica la settimana», le persone da mettere in agenda. Dalle righe della vista contatti_coda
   // (lette da oggi − 14 a oggi + 6, solo chi è già stato sentito): fuori le categorie fuori coda (come coda.js), chi ha un riordino programmato e chi ha
   // già un orario da oggi in poi (`occupati`: id dei contatti). «Scaduti» = rientro negli ultimi 14 giorni (prima i Dare Seguito, poi i più recenti):

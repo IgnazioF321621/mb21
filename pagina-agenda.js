@@ -9,7 +9,7 @@
 // telefonate del giorno, appuntamenti passati senza esito, [+] nuovo appuntamento. Logica pura in agenda.js.
 // Appuntamenti = righe di `azioni` con tipo ≠ Contatto (per data inizio) + Contatti con data scelta (dalla coda).
 const LIMITE_SENZA_ESITO = 50;   // quanti «senza esito» si leggono; se sono tanti «Da chiudere» dice «N+» (nota 021; P3: non più in una pastiglia)
-const AG = { giorno: null, settimana: [], azioni: [], passati: [], aperta: null, telefonate: null, vista: null, portato: null, cose: [], legame: null, filtro: '' };
+const AG = { telAperti: new Set(), giorno: null, settimana: [], azioni: [], passati: [], aperta: null, telefonate: null, vista: null, portato: null, cose: [], legame: null, filtro: '' };
 
 
 async function apriAgenda(giorno) {
@@ -1393,6 +1393,7 @@ function collegaGrigliaSettimana(radice, prima) {
   radice.querySelectorAll('.ag-sev:not([data-ricevuto])').forEach(b => {
     b.onclick = async ev => {
       ev.stopPropagation(); prima();
+      if (b.dataset.tel) AG.telAperti.add(b.dataset.tel);   // nota 212: il blocco «3 tel.» apre il giorno con le telefonate già aperte
       const g = b.dataset.giorno || b.dataset.vai, id = b.dataset.evento;
       AG.vista = 'giorno'; AG.aperta = id || null; AG.portato = null;
       await apriAgenda(g);
@@ -1466,6 +1467,8 @@ function bloccoDaEl(target) {
   const ev = { target };
   const sp = ev.target.closest && ev.target.closest('.ag-ore .ag-sev.ag-spazio[data-spazio-id]');
   if (sp) return bloccoSpazio(sp);
+  const tg = ev.target.closest && ev.target.closest('.ag-ore [data-tel]');
+  if (tg) return bloccoTelefonate(tg);   // nota 212
   const ap = ev.target.closest && ev.target.closest('.ag-ore .ag-ev[data-evento], .ag-ore .ag-sev[data-evento]');
   if (ap) return bloccoAppuntamento(ap);
   const el = ev.target.closest && ev.target.closest('.ag-ore .ag-ev.ag-cosa[data-cosa-blocco]');
@@ -1509,6 +1512,34 @@ async function finePosaSpazio(b, velo) {
     disegnaAgenda();
   });
 }
+// Nota Pagine 212: il blocco «3 telefonate» si trascina tutto insieme (nel Giorno su e giù, in Giorni e Settimana anche di giorno): ogni telefonata
+// si sposta degli stessi minuti, la durata resta; «Annulla» le rimette tutte com'erano. Aperto col tocco, ognuna si trascina da sola come sempre.
+function bloccoTelefonate(el) {
+  if (vediTutti() || (typeof soloGuardo === 'function' && soloGuardo())) return null;
+  const sett = el.classList.contains('ag-sev'), g = sett ? el.dataset.giorno : AG.giorno, ids = (el.dataset.telIds || '').split(',').filter(Boolean);
+  const tel = ids.map(id => AG.azioni.find(x => x.id === id)).filter(Boolean);
+  if (tel.length !== ids.length || !tel.every(MB21Agenda.siTrascina)) return null;
+  const ore = el.closest('.ag-ore');
+  return { el, ore, tel, sett, giorno: g, top0: parseFloat(el.style.top) || 0, alt: Number(ore.dataset.alt) || ALT_ORA, da: Number(ore.dataset.da) || 0 };
+}
+async function finePosaTelefonate(b, velo) {
+  const A = MB21Agenda, primo = A.partiRoma(b.tel[0].inizio), sposta = b.min - A.inMinuti(primo.ora);
+  if (b.giorno === primo.giorno && !sposta) return ridisegnaDopoBlocco(velo);   // lasciato dov'era
+  if (A.controllaGiorno(b.giorno)) { mostraToast(A.controllaGiorno(b.giorno)); return ridisegnaDopoBlocco(velo); }
+  const prima = b.tel.map(t => ({ id: t.id, inizio: t.inizio, fine: t.fine, confermato_il: t.confermato_il || null }));
+  const dopo = b.tel.map(t => {
+    const p = A.partiRoma(t.inizio), m = Math.max(0, Math.min(1439, A.inMinuti(p.ora) + sposta)), inizio = A.isoDaRoma(b.giorno, A.daMinuti(m));
+    return { id: t.id, inizio, fine: t.fine ? new Date(Date.parse(inizio) + (Date.parse(t.fine) - Date.parse(t.inizio))).toISOString() : null, confermato_il: null };
+  });
+  const scrivi = righe => Promise.all(righe.map(r => dbq('sposta telefonate', supa.from('azioni').update({ inizio: r.inizio, fine: r.fine, confermato_il: r.confermato_il }).eq('id', r.id))));
+  if (velo) velo.remove();
+  if ((await scrivi(dopo)).some(r => r.error)) { mostraToast('Non spostate: controlla la connessione e riprova.'); return apriAgenda(AG.giorno); }
+  await apriAgenda(AG.giorno);
+  mostraToast(`${b.tel.length} telefonate: ${giornoBreve(b.giorno).toLowerCase()} dalle ${A.partiRoma(dopo[0].inizio).ora}`, async () => {
+    if ((await scrivi(prima)).some(r => r.error)) mostraToast('Annullamento non riuscito: controlla la connessione e riprova.');
+    await apriAgenda(AG.giorno);
+  });
+}
 async function finePosaAppuntamento(b, velo) {
   const A = MB21Agenda, e = b.e, ora = A.daMinuti(b.min), g = b.giorno;
   const prima = A.partiRoma(e.tipo_azione === 'Contatto' && e.data_scelta ? e.data_scelta : e.inizio);
@@ -1549,6 +1580,7 @@ async function fineBlocco() {
   if (b.bordo) return fineBordo(b, velo);
   if (b.min == null) return;
   if (b.spazio) return finePosaSpazio(b, velo);
+  if (b.tel) return finePosaTelefonate(b, velo);   // nota 212
   if (b.e) return finePosaAppuntamento(b, velo);
   const ora = A.daMinuti(b.min);
   if (id.startsWith('spazio-')) {   // uno spazio da riempire: si sposta e basta (27/09)
@@ -1977,6 +2009,8 @@ function collegaGriglia(radice, eventi, prima) {
     const e = eventi.find(x => x.id === b.dataset.evento);
     if (e) b.onclick = () => { if (prima) prima(); AG.aperta = e.id; foglioEvento(e); };
   });
+  // nota 212: il tocco sul blocco «3 telefonate» le apre una per una, al loro posto (ognuna si apre e si trascina da sola)
+  radice.querySelectorAll('.ag-ev[data-tel]').forEach(b => { b.onclick = () => { AG.telAperti.add(b.dataset.tel); ridisegnaDopoBlocco(b.closest('.velo')); }; });
   // le cose da fare con l'ora: il tocco sul blocco la spunta (o toglie la spunta)
   const perId = new Map(coseConOra(AG.giorno).map(x => [x.id, x]));
   radice.querySelectorAll('[data-cosa-blocco]').forEach(b => {
@@ -2035,8 +2069,8 @@ const oraDurata = x => x.ora ? `${String(x.ora).slice(0, 5)}${x.durata ? ` · ${
 function grigliaGiorno(eventi, opz) {
   const A = MB21Agenda, oggi = MB21Coda.oggiRoma();
   const blocchiCose = [...coseConOra(AG.giorno), ...spaziComeBlocchi(AG.giorno), ...ricevutiComeBlocchi(AG.giorno)];
-  const d = A.disposizioneGiorno([...eventi, ...blocchiCose]);
-  const dVeri = blocchiCose.length ? A.disposizioneGiorno(eventi) : d;   // l'avviso «si accavallano» guarda solo gli appuntamenti
+  const d = A.disposizioneGiorno([...A.raggruppaTelefonate(eventi, AG.telAperti), ...blocchiCose]);   // nota 212: le telefonate vicine in un blocco solo
+  const dVeri = A.disposizioneGiorno(eventi);   // l'avviso «si accavallano» guarda solo gli appuntamenti veri
   const y = m => Math.round((m - d.da) / 60 * ALT_ORA);
   const altezza = y(d.a);
   let h = '';
@@ -2071,6 +2105,12 @@ function grigliaGiorno(eventi, opz) {
   for (const b of d.blocchi) {
     const e = b.ev, larga = 100 / b.colonne, sin = b.col * larga;
     const alto = Math.max(18, y(b.cima + b.alta) - y(b.cima) - 3);
+    if (e._telefonate) {   // nota 212: «3 telefonate», il tocco le apre una per una, si trascina tutto insieme
+      const nomi = e._telefonate.map(t => ((t.contatti && t.contatti.nome) || '—').split(' ')[0]).join(', ');
+      h += `<button class="ag-ev ag-tel${alto < 26 ? ' bassa' : ''}" data-tel="${esc(e.id)}" data-tel-ids="${esc(e._telefonate.map(t => t.id).join(','))}" aria-label="${e._telefonate.length} telefonate ${esc(A.orario(e))}: ${esc(nomi)}. Tocca per aprirle"
+        style="top:${y(b.cima)}px;height:${alto}px;left:calc(${sin}% + 2px);width:calc(${larga}% - 6px)"><span class="bar"></span><b>✆ ${e._telefonate.length} telefonate${alto < 32 ? ` · ${esc(nomi)}` : ''}</b>${alto < 32 ? '' : `<small>${esc(A.orario(e))} · ${esc(nomi)}</small>`}</button>`;
+      continue;
+    }
     if (e._ricevuto) {   // un impegno ricevuto da un altro (nota 027): pieno, non si trascina; il tocco apre il suo foglio
       h += `<button class="ag-ev ag-ricevuto${e._ricevuto.risposta === 'non_ci_sono' ? ' noci' : ''}${alto < 26 ? ' bassa' : ''}" data-ricevuto="${esc(A.chiaveRicevuto(e._ricevuto))}" aria-label="${esc(A.titoloRicevuto(e._ricevuto))}"
         style="top:${y(b.cima)}px;height:${alto}px;left:calc(${sin}% + 2px);width:calc(${larga}% - 6px)"><b>${esc(e.testo)}</b>${alto < 32 ? '' : `<small>${esc(A.orario(e))} · da ${esc(e._ricevuto.da_nome || '—')}</small>`}</button>`;
@@ -2118,7 +2158,7 @@ const testoSev = (tipo, chi, alto) => (alto < 14 ? '' : alto < 26 ? `<span><b>${
 function grigliaSettimana(opz, colonne = AG.settimana) {   // colonne: i giorni da mostrare (la Settimana: 7; la vista Giorni, fase 2 Woday: 2-5)
   const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), nCol = colonne.length;
   const lettera = g => A.GIORNI[(new Date(g + 'T12:00:00Z').getUTCDay() + 6) % 7];
-  const giorni = colonne.map(g => ({ g, d: A.disposizioneGiorno(A.incontri(A.eventiDelGiorno(AG.azioni, g)), { minimoMinuti: 30, oraDa: 24, oraA: 0 }) }));   // nota 109
+  const giorni = colonne.map(g => ({ g, d: A.disposizioneGiorno(A.raggruppaTelefonate(A.incontri(A.eventiDelGiorno(AG.azioni, g)), AG.telAperti), { minimoMinuti: 30, oraDa: 24, oraA: 0 }) }));   // nota 109; nota 212: telefonate vicine in un blocco
   // Le ore della griglia (nota 213): dalle 8 alle 22 come il Giorno, più larghe se c'è qualcosa prima o dopo (MB21Agenda.oreUtili)
   // gli spazi da riempire (27/09): tratteggiati sopra la griglia; contano anche per decidere quali ore mostrare
   const spaziSett = colonne.map(g => spaziDelGiorno(g).map(x => { const o = MB21Spazi.orario(x); return { x, cima: A.inMinuti(o.ora), alta: o.durata }; }));
@@ -2173,6 +2213,12 @@ function grigliaSettimana(opz, colonne = AG.settimana) {   // colonne: i giorni 
         continue;
       }
       const b = chi[0], e = b.ev;
+      if (e._telefonate) {   // nota 212: un blocco «3 tel.»; il tocco apre il giorno con le telefonate aperte, si trascina tutto insieme (anche di giorno)
+        h += `<button class="ag-sev ag-tel" data-tel="${esc(e.id)}" data-tel-ids="${esc(e._telefonate.map(t => t.id).join(','))}" data-giorno="${g}"
+          style="top:${y(b.cima)}px;height:${alto}px;left:calc(${sinG}% + 1px);width:calc(${larga}% - 2px)"
+          aria-label="${e._telefonate.length} telefonate ${esc(A.orario(e))}"><span class="bar"></span>${testoSev(`✆ ${e._telefonate.length} tel.`, e._telefonate.map(t => ((t.contatti && t.contatti.nome) || '—').split(' ')[0]).join(', '), alto)}</button>`;
+        continue;
+      }
       const cat = (e.contatti && e.contatti.categoria) || e.categoria;
       const nome = (e.contatti && e.contatti.nome) || '—';
       h += `<button class="ag-sev ${classeCat(cat)}${e.completata ? ' fatta' : ''}" data-evento="${esc(e.id)}" data-giorno="${g}"
