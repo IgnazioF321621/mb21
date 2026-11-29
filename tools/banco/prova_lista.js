@@ -977,7 +977,7 @@ prova('Nota 068 (feedback 20/10, «non mi fa eliminare i doppioni»): il nome el
   const q = { select() { return this; }, eq(k, v) { this.id = v; return this; }, maybeSingle() { return this; }, gte() { return this; }, order() { return this; }, is() { return this; } };
   const ctx = {
     LS: { righe: [{ id: 'd1', nome: 'Anna Rossi' }, riga], contatto: null, usoApp: null },
-    MB21Lista: { meseEvento: () => '2026-10-01', etichettaEvento: x => x }, MB21Coda: { oggiRoma: () => '2026-10-22' },
+    MB21Lista: { meseEvento: () => '2026-10-01', etichettaEvento: x => x, viciniInLista: L.viciniInLista }, MB21Coda: { oggiRoma: () => '2026-10-22' },
     supa: { from: () => Object.create(q), rpc: (n) => ({ n }) },
     dbq: async (nome, x) => {
       if (nome === 'elimina') { eliminato = true; return { error: null }; }
@@ -988,6 +988,7 @@ prova('Nota 068 (feedback 20/10, «non mi fa eliminare i doppioni»): il nome el
     chiediConferma: async () => ({}), eAdmin: () => false, segnaApp() {}, leggiLista: async () => { throw new Error('non deve rileggere tutto'); },
     disegnaLista: () => { disegnata = ctx.LS.righe.map(x => x.id).join(); }, disegnaScheda() {},
     mostraToast: (t, f) => { if (f) annulla = f; }, segnaAzione: (t, f) => { annulla = f; },   // nota 162: senza frecce nella pagina è il messaggio di prima
+    nomiDellElenco: () => ctx.LS.righe, vaiAlNome() {},   // nota 221: il nome dove la Lista resta (prove in prova_lista_elimina_221.js)
   };
   vm.createContext(ctx);
   vm.runInContext("const COLONNE_LISTA = '*';" + pezzo('async function aggiornaRiga') + pezzo('async function ricaricaERidisegna') + pezzo('async function elimina(r, dopo)') + ';this.elimina = elimina;', ctx);   // L8: le colonne scritte una per una

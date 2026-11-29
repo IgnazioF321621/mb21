@@ -608,6 +608,8 @@ async function elimina(r, dopo) {   // `dopo` ridisegna chi l'ha chiamata (dalla
   const si = await chiediConferma(`Eliminare ${r.nome} dalla lista?`, testo, 'Elimina', true,
     segni.length && eAdmin() ? `Togli anche ${segni.join(' e ')}` : '');
   if (!si) return;
+  // nota Pagine 221: il nome dove la Lista resta dopo (quello subito dopo, o quello prima se era l'ultimo), con lo stesso filtro, ricerca e ordine
+  const v = dopo ? null : MB21Lista.viciniInLista(nomiDellElenco().map(x => x.id), r.id), vicino = v && (v.dopo || v.prima);
   const { error } = await dbq('elimina', supa.rpc('elimina_contatto', { p_contatto: r.id, p_togli_segni: !!si.spunta }));
   if (error) return mostraToast('Non eliminato: riprova.');
   LS.contatto = null;
@@ -615,13 +617,27 @@ async function elimina(r, dopo) {   // `dopo` ridisegna chi l'ha chiamata (dalla
   // a video finché la Lista non si rileggeva, e un secondo «Elimina» sullo stesso nome diceva «Non eliminato: riprova»
   await aggiornaRiga(r.id);
   await (dopo || ricaricaERidisegna)(true);   // `dopo(true)`: eliminato (L5: «Da catalogare» lo toglie dalla sua copia)
+  if (!dopo) vaiAlNome(vicino);   // nota 221
   // nota Pagine 162: in «Da catalogare» è la freccia «indietro» (e «avanti» lo rielimina, con la sua conferma)
   segnaAzione(`${r.nome} eliminato`, async () => {
     const { error } = await dbq('annulla elimina', supa.rpc('annulla_elimina_contatto', { p_contatto: r.id }));
     if (error) { mostraToast('Non annullato: riprova.'); return false; }
     await aggiornaRiga(r.id);   // e con «Annulla» torna subito
-    (dopo || ricaricaERidisegna)(false);   // `dopo(false)`: di nuovo in lista
+    await (dopo || ricaricaERidisegna)(false);   // `dopo(false)`: di nuovo in lista
+    if (!dopo) vaiAlNome(r.id);   // nota 221: e la Lista resta lì, sul nome che torna
   }, () => elimina(r, dopo));
+}
+// Nota Pagine 221 (Ignazio 29/11/2026: «quando si elimina un nome, la lista torna al primo nome della A e poi bisogna scorrere fino al nome interessato»): dopo
+// «Elimina» (dalla scheda o dai tre puntini) e dopo la sua freccia ↶ la Lista si porta sul nome giusto, con lo stesso filtro, ricerca e ordine. Prima la Lista
+// si ridisegnava dall'alto: dalla scheda la pagina era in cima (la scheda si apre dall'alto) e nessuno la riportava al punto di prima. Se il nome sta oltre le card
+// già disegnate (a blocchi di BLOCCO) se ne disegnano abbastanza. Solo con l'elenco della Lista sullo schermo.
+function vaiAlNome(id) {
+  if (!id || LS.contatto || !document.getElementById('elenco')) return;
+  const i = nomiDellElenco().findIndex(x => x.id === id);
+  if (i < 0) return;
+  if (i >= LS.mostrate) { LS.mostrate = Math.ceil((i + 1) / BLOCCO) * BLOCCO; disegnaElenco(); }
+  const c = [...document.querySelectorAll('#elenco .cn[data-id]')].find(x => x.dataset.id === id);
+  if (c) c.scrollIntoView({ block: 'center' });
 }
 
 // ── Scheda contatto ──
