@@ -25,8 +25,10 @@ function pagina(vista, campi = []) {
   return fatto;
 }
 
-prova('Compiti: apre il campo della colonna «Oggi»', () => {
-  assert.deepEqual(pagina('compiti', ['.wd-col .ag-cosa-nuova input']), ['ridisegna wd-oggi', 'cursore .wd-col .ag-cosa-nuova input']);
+prova('Compiti (seguito, Ignazio «si»): il foglio «Nuovo compito» con «Quando», un compito di oggi, anche se una colonna ha il campo aperto', () => {
+  assert.deepEqual(pagina('compiti'), ['foglio 2026-11-29']);
+  assert.deepEqual(pagina('compiti', ['.wd-col .ag-cosa-nuova input', '.ag-cosa-nuova[data-scala="compiti"] input']), ['foglio 2026-11-29']);
+  assert.match(PA, /\$\{AG\.cosaAperta === 'wd-' \+ k \? nuovaCosaHtml\(scala, /);   // i «+ Un compito» delle colonne come prima
 });
 prova('Abitudini: il cursore nel campo «+ Un\'abitudine»; se le abitudini si stanno ancora leggendo, niente foglio', () => {
   assert.deepEqual(pagina('abitudini', ['.ab-nuova input']), ['cursore .ab-nuova input']);

@@ -3688,10 +3688,12 @@ async function foglioAggiungi(da) {
 // della vista, che nelle sezioni nuove (nota 218) e nei Giorni non c'è. Ora: in Compiti il campo della colonna «Oggi», in Abitudini «+ Un'abitudine»;
 // dove la vista non ha un campo (Giorni, Prossimi 7 giorni, Feedback, Da chiudere, Tag) un foglio piccolo con il campo di sempre (foglioNuovoCompito).
 // Giorno, Settimana, Mese e Anno come prima.
+// Seguito (Ignazio 29/11, dopo la foto: il campo si apriva nella colonna «Oggi» ma «non si apre nulla»: senza foglio né data non si notava; «si»):
+// anche in Compiti il foglio «Nuovo compito» con «Quando», un compito di oggi. I «+ Un compito» dentro le colonne restano come sono.
 function apriCampoCosa() {
+  if (AG.vista === 'compiti') return foglioNuovoCompito(MB21Coda.oggiRoma());
   if (AG.vista === 'giorno') { AG.cosaAperta = AG.giorno; disegnaAgenda(); }
-  if (AG.vista === 'compiti') { AG.cosaAperta = 'wd-oggi'; disegnaAgenda(); }
-  const sel = AG.vista === 'compiti' ? '.wd-col .ag-cosa-nuova input' : AG.vista === 'abitudini' ? '.ab-nuova input' : `.ag-cosa-nuova[data-scala="${AG.vista || 'giorno'}"] input`;
+  const sel = AG.vista === 'abitudini' ? '.ab-nuova input' : `.ag-cosa-nuova[data-scala="${AG.vista || 'giorno'}"] input`;
   const campo = app.querySelector(sel);
   if (campo) { if (campo.scrollIntoView) campo.scrollIntoView({ block: 'center' }); campo.focus(); return; }
   if (AG.vista === 'abitudini') return;   // le abitudini si stanno leggendo (o si guarda soltanto): il campo arriva con loro
