@@ -81,7 +81,7 @@ prova('«→ Da fare»: il punto diventa una cosa da fare di oggi legata alla st
   assert.equal(ins[0].args[0].giorno, P.OGGI); assert.equal(ins[0].args[0].scala, 'giorno');
   assert.equal(salvataggi('azioni')[0].args[0].punti.length, 2);
   assert.match(v.innerHTML, /Trattati 1 su 2/);
-  assert.match(P.avvisi.at(-1).t, /è nel Da fare di oggi/);
+  assert.match(P.avvisi.at(-1).t, /è nei Compiti di oggi/);
   await P.avvisi.at(-1).annulla();
   assert.equal(salvataggi('cose_da_fare', 'delete').length, 1);
   assert.equal(p1().punti.length, 3);

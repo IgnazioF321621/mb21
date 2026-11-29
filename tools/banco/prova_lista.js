@@ -799,14 +799,14 @@ prova('Scheda contatto S2 (Ignazio 22/10): «+ Una cosa da fare» che si apre al
       querySelector: () => ({ focus: () => { focus++; } }) } };
   vm.createContext(ctx); vm.runInContext(src.slice(da, a) + ';this.cose = coseDellaScheda;', ctx);
   await ctx.cose(c);
-  assert.equal(posto.innerHTML, '<button class="link" id="sc-cosa-piu">+ Una cosa da fare</button>');   // nessuna cosa: solo la riga
+  assert.equal(posto.innerHTML, '<button class="link" id="sc-cosa-piu">+ Un compito</button>');   // nessuna cosa: solo la riga
   piu.onclick();
   assert.equal(ctx.LS.coseAperto, 'c1'); assert.equal(focus, 1);
   assert.match(posto.innerHTML, /^<div class="riquadro ag-foglio scheda-cose"><form class="ag-cosa-nuova" id="sc-cosa-nuova">/);
-  assert.doesNotMatch(posto.innerHTML, /Da fare<\/h2>/);
+  assert.doesNotMatch(posto.innerHTML, /Compiti<\/h2>/);
   ctx.LS.coseAperto = null; cose = [{ id: 'k1', testo: 'Portare il catalogo', giorno: '2026-10-22', scala: 'giorno' }];
   await ctx.cose(c);
-  assert.match(posto.innerHTML, /<h2 class="ag-sez">Da fare<\/h2>[\s\S]*Portare il catalogo[\s\S]*<button class="link" id="sc-cosa-piu">\+ Una cosa da fare<\/button><\/div>$/);
+  assert.match(posto.innerHTML, /<h2 class="ag-sez">Compiti<\/h2>[\s\S]*Portare il catalogo[\s\S]*<button class="link" id="sc-cosa-piu">\+ Un compito<\/button><\/div>$/);
 });
 
 prova('Scheda contatto S1 (Ignazio 22/10): Invita / Usa l\'app / Collega spenti con un interruttore, la lettura e_utente_mb21 non parte', async () => {

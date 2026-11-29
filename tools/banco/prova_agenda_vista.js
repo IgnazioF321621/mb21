@@ -33,7 +33,7 @@ prova('Le viste si disegnano e ognuna dice quello che deve (cantiere 41: la grig
   assert.doesNotMatch(f, /id="ag-core-mese"/);                       // il Modulo Core non sta nel foglio del giorno
   assert.doesNotMatch(f, /Presentare almeno 8 Piani Marketing/);     // né le sue abitudini: non c'entrano con MB Plan (Ignazio 05/10)
   assert.doesNotMatch(f, /Modelli personali|data-apri-modello|Progett/);   // via i Modelli personali e i Progetti (05/10)
-  assert.match(f, /Da fare oggi/);
+  assert.match(f, /Compiti oggi/);
   assert.equal((f.match(/class="cosa[ "]/g) || []).length, 4);       // le quattro cose del giorno (una riportata, una con l'ora)
   assert.match(f, /lg-pastiglia lg-N21[^>]*>Network 21</);           // ogni cosa dice per chi è
   assert.match(f, /lg-pastiglia lg-persona[^>]*>.*Laura Bianchi</);
@@ -43,7 +43,7 @@ prova('Le viste si disegnano e ognuna dice quello che deve (cantiere 41: la grig
   assert.doesNotMatch(f, /data-lg=|lg-filtro/);                      // via la fila di pastiglie e il filtro
   assert.equal((f.match(/data-chiudi-sez=/g) || []).length, 1);      // solo la settimana ripiegata in cima si apre
   assert.match(f, /class="ag-sopra sc-settimana/);                   // la settimana sempre in cima al Giorno, come NotePlan (23/09)
-  assert.ok(f.indexOf('ag-sopra') < f.indexOf('Da fare oggi'));
+  assert.ok(f.indexOf('ag-sopra') < f.indexOf('Compiti oggi'));
   assert.match(f, /da 19\/9/);                                       // la cosa non fatta di sabato si vede oggi
   assert.match(f, /id="ag-cronologia"/);                             // il cassetto in fondo
   assert.doesNotMatch(f, /class="ag-griglia"/);                      // la griglia non sta nella pagina
@@ -301,7 +301,7 @@ prova('P9 (Ignazio 23/10, «4 con anno»): quattro viste, Giorno · Settimana ·
       const h = V.app.innerHTML;
       assert.doesNotMatch(h, /data-scala="periodo"|Periodo WES|periodo dopo/, vista);   // il campo «Da fare» non offre più il periodo
       if (vista === 'mese') {
-        const elenco = h.slice(h.indexOf('Da fare questo mese'));
+        const elenco = h.slice(h.indexOf('Compiti di questo mese'));
         assert.match(elenco, /data-cosa="pw1"[\s\S]*?Cosa finta del periodo[\s\S]*?<form class="ag-cosa-nuova" data-scala="mese">/);
       }
     }

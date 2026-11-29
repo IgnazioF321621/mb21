@@ -106,9 +106,9 @@ export function eventoRicevuto(r: Ricevuto, adesso: Date) {
 
 // Le cose da fare con l'ora (nota Pagine 210, Ignazio 29/11/2026, modello Woday: calendario e promemoria collegati): dal 03/10 i promemoria li fa il
 // calendario di ognuno, ma le cose da fare non c'erano, quindi una cosa «alle 15:00» non avvisava mai. Entrano quelle del giorno (scala `giorno`) con un'ora
-// e non ancora fatte (una fatta sparisce alla rilettura). Titolo «[MB] Da fare · Chiamare il fornitore» (con la persona: «· Laura Ferri»); durata come
+// e non ancora fatte (una fatta sparisce alla rilettura). Titolo «[MB] Compito · Chiamare il fornitore» (con la persona: «· Laura Ferri»); durata come
 // nell'Agenda (30 minuti se manca); UID fisso `cosa-<id>@mb21`, così spostarla o allungarla aggiorna lo stesso evento. `giorno` e `ora` sono già di Roma.
-export const NOME_COSE = 'Da fare';
+export const NOME_COSE = 'Compito';   // nota 211: «Da fare» si chiama «Compiti» (un evento = un compito)
 export type Cosa = { id: string; testo: string; giorno: string; ora: string; durata: number | null; contatti?: unknown };
 export function eventoCosa(c: Cosa, adesso: Date) {
   const [h, m] = String(c.ora).split(':').map(Number);

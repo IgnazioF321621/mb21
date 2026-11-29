@@ -265,11 +265,11 @@ function foglioHtml(oggi) {
   const nomeGiorno = AG.giorno === oggi ? 'oggi' : AG.giorno === A.spostaGiorno(oggi, 1) ? 'domani' : titoloGiorno(AG.giorno, oggi).toLowerCase();
   const restano = tutte.filter(c => !c.fatto_il).length;
   let h = '<div class="ag-foglio">' + scalaSopraHtml('settimana', oggi);
-  h += `<section class="ag-sezione ag-dafare"><h2 class="ag-sez"><span>Da fare ${esc(nomeGiorno)}</span><small class="ag-sez-conto">${restano ? `${restano} da fare` : tutte.length ? 'tutto fatto' : ''}</small></h2>
+  h += `<section class="ag-sezione ag-dafare"><h2 class="ag-sez"><span>Compiti ${esc(nomeGiorno)}</span><small class="ag-sez-conto">${restano ? `${restano} da fare` : tutte.length ? 'tutto fatto' : ''}</small></h2>
     <div class="ag-sezione-dentro">${righeCoseHtml(cose, c => (c.riportata ? `da ${gg(c.riportata)}` : ''), 'giorno')
-      || '<p class="ag-dafare-vuoto">Niente da fare. Scrivi qui sotto la prima.</p>'}
+      || '<p class="ag-dafare-vuoto">Nessun compito. Scrivi qui sotto il primo.</p>'}
       ${nuovaCosaHtml('giorno', 'Cosa c\'è da fare…')}</div></section>`;
-  if (AG.cosePiuVecchie && !AG.tutteLeCose) h += '<button class="link" id="ag-vedi-tutto">Ci sono cose da fare più vecchie di un anno · Vedi tutto</button>';
+  if (AG.cosePiuVecchie && !AG.tutteLeCose) h += '<button class="link" id="ag-vedi-tutto">Ci sono compiti più vecchi di un anno · Vedi tutto</button>';
   h += '</div>';
   return h;
 }
@@ -497,7 +497,7 @@ function foglioCosa(c, oggi, opz = {}) {
   let ripetiScelta = c.ripeti || '';
   const velo = document.createElement('div');
   velo.className = 'velo';
-  velo.innerHTML = `<div class="foglio alto"><h3>Cosa da fare${esc(aNome())}</h3>
+  velo.innerHTML = `<div class="foglio alto"><h3>Compito${esc(aNome())}</h3>
     <div class="campo"><textarea id="fc-testo" rows="3">${esc(c.testo)}</textarea></div>
     ${opz.dallaScheda ? '' : `<div class="campo"><label>Tipo <small>facoltativo</small></label><div id="fc-legame">${tipoPastigliaHtml(lg)}</div>
       ${c.contatto_id ? `<button type="button" class="link" id="fc-apri-contatto">${ic('persona')} Apri la scheda di ${esc((c.contatti && c.contatti.nome) || 'questa persona')} ›</button>` : ''}</div>`}
@@ -684,9 +684,9 @@ function giornoV5Html(eventi, opz, oggi) {
   // ripiegata in cima (Ignazio 26/10: «dove c'è il giorno compaiono i da fare del giorno»): quelle della settimana stanno nella Settimana
   const cose = A.coseDelGiorno(AG.cose, AG.giorno, oggi), restano = cose.filter(c => !c.fatto_il).length;
   const gg = g => `${Number(g.slice(8))}/${Number(g.slice(5, 7))}`;
-  const piu = AG.cosaAperta === AG.giorno ? nuovaCosaHtml('giorno', 'Cosa c\'è da fare…') : '<button class="link a5-cosa-piu" id="a5-cosa-piu">+ Una cosa da fare</button>';
-  h += gruppoV5('fare', '#1F7A30', 'Da fare', restano, `<div class="ag-foglio">${righeCoseHtml(cose, c => (c.riportata ? `da ${gg(c.riportata)}` : ''), 'giorno')}${piu}
-    ${AG.cosePiuVecchie && !AG.tutteLeCose ? '<button class="link" id="ag-vedi-tutto">Ci sono cose da fare più vecchie di un anno · Vedi tutto</button>' : ''}</div>`);
+  const piu = AG.cosaAperta === AG.giorno ? nuovaCosaHtml('giorno', 'Cosa c\'è da fare…') : '<button class="link a5-cosa-piu" id="a5-cosa-piu">+ Un compito</button>';
+  h += gruppoV5('fare', '#1F7A30', 'Compiti', restano, `<div class="ag-foglio">${righeCoseHtml(cose, c => (c.riportata ? `da ${gg(c.riportata)}` : ''), 'giorno')}${piu}
+    ${AG.cosePiuVecchie && !AG.tutteLeCose ? '<button class="link" id="ag-vedi-tutto">Ci sono compiti più vecchi di un anno · Vedi tutto</button>' : ''}</div>`);
   // Da seguire (oggi): le tracce condivise e il mio percorso, gli stessi pezzi e tasti di prima (pagina-sharing.js)
   const tracce = AG.giorno === oggi && typeof tracceHtml === 'function' ? tracceHtml() : '', percorso = AG.giorno === oggi && typeof mioPercorsoHtml === 'function' ? mioPercorsoHtml() : '';
   if (tracce || percorso) h += gruppoV5('seguire', '#7C3AED', 'Da seguire', TRC.righe.length + (MIO.righe || []).filter(r => !r.ascoltata).length, `<div class="da-seguire">${tracce}${percorso}</div>`);
@@ -798,7 +798,7 @@ function disegnaMese() {
           ${righeMese.slice(0, 2).map(x => `<span class="mm-e">${x.h}</span>`).join('')}${righeMese.length > 2 ? `<span class="mm-e">+${righeMese.length - 2}</span>` : ''}
         </button>`;
       }).join('')}</div>
-    <div class="ag-foglio">${elencoDaFareHtml(senzaLinguette() ? 'Da fare' : 'Da fare questo mese', cose, 'mese', g => `da ${nomeMese(g)}`)}
+    <div class="ag-foglio">${elencoDaFareHtml(senzaLinguette() ? 'Compiti' : 'Compiti di questo mese', cose, 'mese', g => `da ${nomeMese(g)}`)}
     </div>`;
   if (!tre) html += senzaLinguette() ? '' : `<button class="mb-linguetta sx" id="mb-ling-sx" aria-label="Apri il menu dell'Agenda">${ic('freccia')}</button>`;
   else html = `<div class="mb-3col mese"><aside class="mb-lato ag-lato">${menuAgendaHtml()}</aside><section class="mb-centro">${html}</section></div>`;
@@ -936,7 +936,7 @@ function disegnaAnno() {
   const y = Number(AG.giorno.slice(0, 4));
   const mesi = Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}-01`);
   const html = foglioScalaHtml({ testaHtml: testaScala(Number(oggi.slice(0, 4)) !== y), oggi, titolo: String(y), prima: `${y - 1}-01-01`, dopo: `${y + 1}-01-01`,
-    mesi, scala: 'anno', titoloCose: "Obiettivi e cose da fare dell'anno", cose: A.coseDellaScala(AG.cose, 'anno', `${y}-01-01`, `${oggi.slice(0, 4)}-01-01`),
+    mesi, scala: 'anno', titoloCose: "Obiettivi e compiti dell'anno", cose: A.coseDellaScala(AG.cose, 'anno', `${y}-01-01`, `${oggi.slice(0, 4)}-01-01`),
     riportataDi: g => `dal ${g.slice(0, 4)}` });
   montaScala(html, `${y - 1}-01-01`, `${y + 1}-01-01`);
 }
@@ -984,7 +984,7 @@ function disegnaSettimana() {
     ${senzaLinguette() ? `<div class="a5-modo-riga">${colonnaSett ? '' : pianificaTastoHtml()}${interruttoreProgramma(modoProgramma())}</div>` : ''}
     ${richiamiAgenda(oggi)}
     ${senzaLinguette() && modoProgramma() === 'timeline' ? pianificaLayout(colonnaSett, `<div class="a5-crono s5">${grigliaSettimana(opz)}</div>`) : giorniSettimanaHtml(opz, oggi)}
-    <div class="ag-foglio">${scalaSopraHtml('mese', oggi)}${elencoDaFareHtml(senzaLinguette() ? 'Da fare' : 'Da fare questa settimana', cose, 'settimana', g => `da sett. ${A.numeroSettimana(g)}`)}
+    <div class="ag-foglio">${scalaSopraHtml('mese', oggi)}${elencoDaFareHtml(senzaLinguette() ? 'Compiti' : 'Compiti di questa settimana', cose, 'settimana', g => `da sett. ${A.numeroSettimana(g)}`)}
     </div>`;
   const griglia = `<div class="mb-crono ss-destra"><div class="mb-crono-titolo">${ic('agenda')} La settimana a orario</div>${grigliaSettimana(opz)}</div>`;
   // v5 (Ignazio 26/10): niente linguette; la settimana a orario è la Timeline dell'interruttore in testa (Elenco = la Settimana di sempre)
@@ -1099,9 +1099,9 @@ function pianificaHtml(d, giorni, inFoglio) {
       + (!tutti.length ? '<p class="pn-vuoto">Nessuno spazio in questi giorni.</p>' : '')
       + `<button type="button" class="pn-programma" data-pn-programma>${ic('scala-settimana')}<span>Programma ${giorni.length === 7 ? 'la settimana' : 'questi giorni'}</span></button>`;
   } else if (passo === 'fare') {
-    corpo = gruppo('Da fare questa settimana', sett.length, sett.map(c => cosa(c, (A.legameDi(c) || { nome: 'questa settimana' }).nome)).join(''))
+    corpo = gruppo('Compiti di questa settimana', sett.length, sett.map(c => cosa(c, (A.legameDi(c) || { nome: 'questa settimana' }).nome)).join(''))
       + gruppo('Nei giorni, senza ora', cose.length, cose.map(c => cosa(c, c.perGiorno === oggi ? 'oggi' : giornoBreve(c.perGiorno).toLowerCase())).join(''))
-      + (!sett.length && !cose.length ? '<p class="pn-vuoto">Nessuna cosa da mettere in agenda. Scrivila qui sotto: va nel «Da fare» della settimana.</p>' : '')
+      + (!sett.length && !cose.length ? '<p class="pn-vuoto">Nessun compito da mettere in agenda. Scrivilo qui sotto: va nei «Compiti» della settimana.</p>' : '')
       + `<div class="pn-nuova">${nuovaCosaHtml('settimana', 'Cosa c\'è da fare questa settimana…')}</div>`;
   } else {
     corpo = !d ? '<div class="pn-attesa">Non riesco a leggere chi c\'è da pianificare: riprova tra poco.</div>'
@@ -1113,7 +1113,7 @@ function pianificaHtml(d, giorni, inFoglio) {
   const nFare = cose.length + sett.length, nPers = d ? d.totale : 0;
   const tab = (k, t, n) => `<button type="button" data-pn-passo="${k}"${passo === k ? ' class="scelto" aria-pressed="true"' : ' aria-pressed="false"'}>${t}${n ? ` <i>${n}</i>` : ''}</button>`;
   return `<div class="pn-testa"><h2>Pianifica la settimana</h2><p>${inFoglio ? 'Tocca e scegli dove metterlo' : 'Trascina sull\'agenda, o tocca'}</p></div>
-    <div class="pn-passi" role="group" aria-label="Passi">${tab('spazi', '1 · Spazi', 0)}${tab('persone', '2 · Persone', nPers)}${tab('fare', '3 · Da fare', nFare)}</div>
+    <div class="pn-passi" role="group" aria-label="Passi">${tab('spazi', '1 · Spazi', 0)}${tab('persone', '2 · Persone', nPers)}${tab('fare', '3 · Compiti', nFare)}</div>
     <div class="pn-elenco">${corpo}</div>`;
 }
 // disegna la colonna (o il numero sul tasto) quando arrivano i dati; i tocchi sono gli stessi in colonna e nel foglio
@@ -1922,7 +1922,7 @@ function giorniConCose(lista, oggi) {
   }
   return si;
 }
-const anelloCose = (si, g) => (si.has(g) ? '<i class="mm-cose" title="Cose da fare aperte"></i>' : '');
+const anelloCose = (si, g) => (si.has(g) ? '<i class="mm-cose" title="Compiti aperti"></i>' : '');
 
 function meseHtml(giorno, oggi) {
   const A = MB21Agenda;
@@ -2273,7 +2273,7 @@ function puntiHtml(ogg, tabella) {
   const righe = punti.map((r, i) => `<div class="pt-riga${r.fatto ? ' fatta' : ''}">
       <button type="button" class="spunta" data-pt-spunta="${i}" aria-label="${r.fatto ? 'Trattato: rimetti da trattare' : 'Trattato'}">${r.fatto ? ic('fatto') : ''}</button>
       <span class="pt-testo">${testoConLink(r.t)}</span>
-      ${!r.fatto && legame ? `<button type="button" class="pt-dafare" data-pt-dafare="${i}" title="Passa al Da fare">→ Da fare</button>` : ''}
+      ${!r.fatto && legame ? `<button type="button" class="pt-dafare" data-pt-dafare="${i}" title="Passa ai Compiti">→ Compiti</button>` : ''}
       <button type="button" class="pt-togli" data-pt-togli="${i}" aria-label="Togli il punto">${ic('chiudi')}</button></div>`).join('');
   return `<div class="pt" data-pt="${esc(ogg.id)}">${chiamata}
     <div class="pt-testa"><b>Punti da trattare</b>${punti.length ? `<small>${esc(A.contoPunti(punti))}</small>` : ''}</div>${righe}
@@ -2312,10 +2312,10 @@ function collegaPunti(el, ogg, tabella, ridisegna) {
     if (!r || !campi) return;
     const ordine = (AG.cose || []).reduce((m, c) => Math.max(m, c.ordine || 0), 0) + 1;
     const { data, error } = await dbq('punto nel Da fare', supa.from('cose_da_fare').insert({ user_id: visto().id, testo: r.t, giorno: MB21Coda.oggiRoma(), scala: 'giorno', ordine, ...campi }).select('*, contatti(nome, categoria)').single());
-    if (error) return mostraToast('Non messo nel Da fare: controlla la connessione e riprova.');
+    if (error) return mostraToast('Non messo nei Compiti: controlla la connessione e riprova.');
     if (data && data.id && AG.cose) AG.cose.push(data);
     await salva(coiPunti(A.togliPunto(punti, i)));
-    mostraToast(`«${r.t}» è nel Da fare di oggi`, async () => {
+    mostraToast(`«${r.t}» è nei Compiti di oggi`, async () => {
       if (data && data.id) { await dbq('annulla punto nel Da fare', supa.from('cose_da_fare').delete().eq('id', data.id)); if (AG.cose) AG.cose = AG.cose.filter(c => c.id !== data.id); }
       salva(coiPunti(punti));
     });
@@ -3071,7 +3071,7 @@ async function foglioAggiungi(da) {
     : `Settimana ${A.numeroSettimana(lun)} · ${Number(lun.slice(8))} ${lun.slice(5, 7) === dom.slice(5, 7) ? '' : mese(lun) + ' '}– ${Number(dom.slice(8))} ${mese(dom)}`, [
     { k: 'settimana', icona: 'scala-settimana', tinta: 'var(--mb-programma, #2c4a7c)', titolo: 'Programmare la settimana', sotto: 'Piani Marketing, Consulenze e incontri della settimana' },
     { k: 'persona', icona: 'persona', tinta: 'var(--cat-partner)', titolo: 'Appuntamento', sotto: 'Piano Marketing, Consulenza, Appuntamento, Telefonata… con un nome della tua lista' },
-    ...(senzaLinguette() ? [{ k: 'cosa', icona: 'fatto', tinta: '#1F7A30', titolo: 'Una cosa da fare', sotto: 'Si scrive nel «Da fare» della pagina che stai guardando' }] : []),
+    ...(senzaLinguette() ? [{ k: 'cosa', icona: 'fatto', tinta: '#1F7A30', titolo: 'Un compito', sotto: 'Si scrive nei «Compiti» della pagina che stai guardando' }] : []),
     ...(puoSerataTeam() && (CONDIVISIONE_LINEE || (typeof SERATA_DA_MANDARE !== 'undefined' && SERATA_DA_MANDARE)) ? [CONDIVISIONE_LINEE ? { k: 'team', icona: 'squadra', tinta: 'var(--gr-crescita)', titolo: 'Serata con il Team o una Linea', sotto: 'La trovano nella loro Agenda' }
       : { k: 'manda', icona: 'squadra', tinta: 'var(--gr-crescita)', titolo: 'Serata da mandare', sotto: `${persone.length === 1 ? 'La riceve' : 'La ricevono'}: ${nomi}` }] : []),
     // nota 183 (Ignazio 04/11, «A»): da un giorno del Mese o dell'Anno (toccato, senza ora) in fondo «Apri il giorno ›»; dal «+» e dalle Timeline no

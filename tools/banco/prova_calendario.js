@@ -146,17 +146,17 @@ const fs = require('node:fs'), path = require('node:path');
     assert.match(mig, /grant execute on function public\.calendario_righe\(text\) to service_role;/);
   });
 
-  prova('Nota 210: le cose da fare con l\'ora entrano («[MB] Da fare · testo · persona», durata o 30 minuti, UID fisso) e ogni impegno ha il suo avviso 10 minuti prima', () => {
+  prova('Nota 210: le cose da fare con l\'ora entrano («[MB] Compito · testo · persona», durata o 30 minuti, UID fisso) e ogni impegno ha il suo avviso 10 minuti prima', () => {
     const c = F.eventoCosa({ id: 'k1', testo: 'Chiamare  il fornitore', giorno: '2026-11-30', ora: '15:00', durata: null, contatti: { nome: 'Laura Ferri' } }, ADESSO);
     assert.equal(campo(c, 'UID'), 'UID:cosa-k1@mb21');
     assert.equal(campo(c, 'DTSTART'), 'DTSTART;TZID=Europe/Rome:20261130T150000');
     assert.equal(campo(c, 'DTEND'), 'DTEND;TZID=Europe/Rome:20261130T153000');
-    assert.equal(campo(c, 'SUMMARY'), 'SUMMARY:[MB] Da fare · Chiamare il fornitore · Laura Ferri');
+    assert.equal(campo(c, 'SUMMARY'), 'SUMMARY:[MB] Compito · Chiamare il fornitore · Laura Ferri');
     assert.equal(campo(F.eventoCosa({ id: 'k2', testo: 'Tardi', giorno: '2026-11-30', ora: '23:45:00', durata: 60 }, ADESSO), 'DTEND'), 'DTEND;TZID=Europe/Rome:20261130T235900');   // non passa la mezzanotte
     const cal = F.calendario([], [], ADESSO, [], [{ id: 'k1', testo: 'A', giorno: '2026-11-30', ora: '09:00', durata: 45 }, { id: 'kx', testo: 'senza ora', giorno: '2026-11-30', ora: null, durata: null }]);
     const righe = cal.split('\r\n');
     assert.deepEqual(righe.filter(r => r.startsWith('UID:')), ['UID:cosa-k1@mb21']);   // senza ora non entra
-    assert.ok(righe.includes('BEGIN:VALARM') && righe.includes('TRIGGER:-PT10M') && righe.includes('ACTION:DISPLAY') && righe.includes('DESCRIPTION:[MB] Da fare · A'));
+    assert.ok(righe.includes('BEGIN:VALARM') && righe.includes('TRIGGER:-PT10M') && righe.includes('ACTION:DISPLAY') && righe.includes('DESCRIPTION:[MB] Compito · A'));
     assert.equal(righe.indexOf('END:VALARM') + 1, righe.indexOf('END:VEVENT'));   // l'avviso sta dentro l'evento
     // anche appuntamenti, serate e ricevuti hanno l'avviso; «Non ci sono» no
     const tutto = F.calendario([{ id: 'a1', contatto_id: 'c1', tipo_azione: 'Piano Marketing', modalita: 'PM 1a1', esito: null, inizio: '2026-10-06T16:30:00Z', fine: null, data_scelta: null, ospite: null, note: null, contatti: { nome: 'X' } }],

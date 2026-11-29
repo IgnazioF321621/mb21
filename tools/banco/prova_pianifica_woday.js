@@ -63,7 +63,7 @@ prova('L\'elenco: «1 · Spazi», «2 · Persone» (persone e spazi vuoti) e «3
   W.ctx.AG.spazi[0].inizio = A.isoDaRoma(W.ctx.AG.settimana[2], '15:00');
   const d = A.daPianificare([r('a', '2026-11-25'), r('b', '2026-11-30')], OGGI, []);
   const h = W.ctx.html(d, ['2026-11-28', '2026-11-29'], false);
-  assert.match(h, /<button type="button" data-pn-passo="spazi" aria-pressed="false">1 · Spazi<\/button><button type="button" data-pn-passo="persone" class="scelto" aria-pressed="true">2 · Persone <i>2<\/i><\/button><button type="button" data-pn-passo="fare" aria-pressed="false">3 · Da fare <i>2<\/i><\/button>/);
+  assert.match(h, /<button type="button" data-pn-passo="spazi" aria-pressed="false">1 · Spazi<\/button><button type="button" data-pn-passo="persone" class="scelto" aria-pressed="true">2 · Persone <i>2<\/i><\/button><button type="button" data-pn-passo="fare" aria-pressed="false">3 · Compiti <i>2<\/i><\/button>/);
   assert.match(h, /Rientro scaduto<\/span><span>1</);
   assert.match(h, /Rientro nei prossimi giorni<\/span><span>1</);
   assert.match(h, /data-pn-spazio="s1"/);
@@ -72,7 +72,7 @@ prova('L\'elenco: «1 · Spazi», «2 · Persone» (persone e spazi vuoti) e «3
   assert.doesNotMatch(W.ctx.html(d, ['2026-11-28'], true), /pn-man/);   // nel foglio: si tocca
   W.ctx.PN.passo = 'fare';
   const f = W.ctx.html(d, ['2026-11-28', '2026-11-29'], false);
-  assert.match(f, /Da fare questa settimana<\/span><span>1</); assert.match(f, /data-pn-cosa="w1"/); assert.doesNotMatch(f, /data-pn-cosa="w2"/);
+  assert.match(f, /Compiti di questa settimana<\/span><span>1</); assert.match(f, /data-pn-cosa="w1"/); assert.doesNotMatch(f, /data-pn-cosa="w2"/);
   assert.match(f, /Nei giorni, senza ora<\/span><span>1</); assert.match(f, /data-pn-cosa="k1"/);
   assert.doesNotMatch(f, /data-pn-cosa="k2"|data-pn-cosa="k3"/);
   assert.match(f, /<div class="pn-nuova"><form class="ag-cosa-nuova" data-scala="settimana">/);   // il campo di sempre del Da fare della settimana

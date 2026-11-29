@@ -874,13 +874,13 @@ async function cosePersonaHtml(c, { posto, ancora, ridisegna, dentro = false, le
     if (!ancora() || !posto.isConnected) return;
     const aperto = LS.coseAperto === c.id;
     const piu = aperto
-      ? `<form class="ag-cosa-nuova" id="sc-cosa-nuova"><input type="text" placeholder="Aggiungi una cosa da fare…" autocomplete="off"><button type="submit" aria-label="Aggiungi">${ic('piu')}</button></form>`
-      : `<button class="link" id="sc-cosa-piu">+ Una cosa da fare</button>`;
+      ? `<form class="ag-cosa-nuova" id="sc-cosa-nuova"><input type="text" placeholder="Aggiungi un compito…" autocomplete="off"><button type="submit" aria-label="Aggiungi">${ic('piu')}</button></form>`
+      : `<button class="link" id="sc-cosa-piu">+ Un compito</button>`;
     const elenco = cose.map(x => `<div class="cosa${x.fatto_il ? ' fatta' : ''}" data-cosa="${esc(x.id)}">
       <button class="spunta" aria-label="${x.fatto_il ? 'Fatta: rimetti da fare' : 'Fatta'}">${x.fatto_il ? ic('fatto') : ''}</button>
       <button class="testo"><span>${esc(x.testo)}</span><small>${esc([quando(x), typeof nomeProgetto === 'function' ? nomeProgetto(x) : ''].filter(Boolean).join(' · '))}</small></button></div>`).join('');
     posto.innerHTML = dentro ? `<div class="ag-foglio scheda-cose dentro">${elenco}${piu}</div>`
-      : cose.length ? `<div class="riquadro ag-foglio scheda-cose"><h2 class="ag-sez">Da fare</h2>${elenco}${piu}</div>`
+      : cose.length ? `<div class="riquadro ag-foglio scheda-cose"><h2 class="ag-sez">Compiti</h2>${elenco}${piu}</div>`
       : aperto ? `<div class="riquadro ag-foglio scheda-cose">${piu}</div>` : piu;
     posto.querySelectorAll('.cosa[data-cosa]').forEach(r => {
       const x = cose.find(y => y.id === r.dataset.cosa);

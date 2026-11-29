@@ -508,7 +508,7 @@ prova('098: in Contatti del giorno «Già sentiti oggi» con tutti gli esiti di 
 prova('098 «Da fare» in «Prossimo»: una funzione sola per le due schede (cosePersonaHtml); la scheda della Lista si comporta come prima', () => {
   const PL = leggi('pagina-lista.js');
   assert.match(PL, /async function coseDellaScheda\(c\) \{\n  return cosePersonaHtml\(c, \{ posto: document\.getElementById\('scheda-cose'\), ancora: \(\) => LS\.contatto === c, ridisegna: \(\) => coseDellaScheda\(c\) \}\);\n\}/);
-  assert.match(PL, /posto\.innerHTML = dentro \? `<div class="ag-foglio scheda-cose dentro">\$\{elenco\}\$\{piu\}<\/div>`\n\s+: cose\.length \? `<div class="riquadro ag-foglio scheda-cose"><h2 class="ag-sez">Da fare<\/h2>/);
+  assert.match(PL, /posto\.innerHTML = dentro \? `<div class="ag-foglio scheda-cose dentro">\$\{elenco\}\$\{piu\}<\/div>`\n\s+: cose\.length \? `<div class="riquadro ag-foglio scheda-cose"><h2 class="ag-sez">Compiti<\/h2>/);
   assert.match(PL, /supa\.from\('cose_da_fare'\)\.insert\(\{ user_id: c\.user_id, testo, giorno: oggi, scala: 'giorno', contatto_id: c\.id \}\)/);
   assert.match(PO, /cosePersonaHtml\(\{ id: chiContatto, user_id: dato\.user_id \}, \{ posto: pc, dentro: true,/);
   assert.match(PO, /function leggiCose5\(contattoId\) \{/);
