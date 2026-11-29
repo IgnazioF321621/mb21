@@ -268,7 +268,7 @@ function foglioHtml(oggi) {
   h += `<section class="ag-sezione ag-dafare"><h2 class="ag-sez"><span>Compiti ${esc(nomeGiorno)}</span><small class="ag-sez-conto">${restano ? `${restano} da fare` : tutte.length ? 'tutto fatto' : ''}</small></h2>
     <div class="ag-sezione-dentro">${righeCoseHtml(cose, c => (c.riportata ? `da ${gg(c.riportata)}` : ''), 'giorno')
       || '<p class="ag-dafare-vuoto">Nessun compito. Scrivi qui sotto il primo.</p>'}
-      ${nuovaCosaHtml('giorno', 'Cosa c\'è da fare…')}</div></section>`;
+      ${nuovaCosaHtml('giorno', MB21Agenda.SEGNAPOSTO_COMPITO)}</div></section>`;
   if (AG.cosePiuVecchie && !AG.tutteLeCose) h += '<button class="link" id="ag-vedi-tutto">Ci sono compiti più vecchi di un anno · Vedi tutto</button>';
   h += '</div>';
   return h;
@@ -328,7 +328,7 @@ function titoloGiorno(giorno, oggi) {
   return breve.charAt(0).toUpperCase() + breve.slice(1);
 }
 
-// La pastiglia «Tipo ▾» dei campi «Cosa c'è da fare…» (P8): lo scelto vale per tutti i campi della pagina e resta per la cosa dopo
+// La pastiglia «Tipo ▾» dei campi dei Compiti («Nuovo compito…») (P8): lo scelto vale per tutti i campi della pagina e resta per la cosa dopo
 function collegaLegamiNuova(radice) {
   radice.querySelectorAll('.ag-cosa-nuova [data-tipo-cosa]').forEach(b => { b.onclick = async () => {
     AG.legame = await scegliTipo(AG.legame);
@@ -336,7 +336,7 @@ function collegaLegamiNuova(radice) {
   }; });
 }
 
-// Salva la cosa scritta in un campo «Cosa c'è da fare…» (P8) nella scala del campo; una funzione sola per i Da fare delle pagine e per «3 · Da fare»
+// Salva la cosa scritta in un campo dei Compiti («Nuovo compito…») (P8) nella scala del campo; una funzione sola per i Da fare delle pagine e per «3 · Da fare»
 async function aggiungiCosa(form) {
   const A = MB21Agenda, campo = form.querySelector('input');
   const testo = A.testoCosa(campo.value);
@@ -684,7 +684,7 @@ function giornoV5Html(eventi, opz, oggi) {
   // ripiegata in cima (Ignazio 26/10: «dove c'è il giorno compaiono i da fare del giorno»): quelle della settimana stanno nella Settimana
   const cose = A.coseDelGiorno(AG.cose, AG.giorno, oggi), restano = cose.filter(c => !c.fatto_il).length;
   const gg = g => `${Number(g.slice(8))}/${Number(g.slice(5, 7))}`;
-  const piu = AG.cosaAperta === AG.giorno ? nuovaCosaHtml('giorno', 'Cosa c\'è da fare…') : '<button class="link a5-cosa-piu" id="a5-cosa-piu">+ Un compito</button>';
+  const piu = AG.cosaAperta === AG.giorno ? nuovaCosaHtml('giorno', MB21Agenda.SEGNAPOSTO_COMPITO) : '<button class="link a5-cosa-piu" id="a5-cosa-piu">+ Un compito</button>';
   h += gruppoV5('fare', '#1F7A30', 'Compiti', restano, `<div class="ag-foglio">${righeCoseHtml(cose, c => (c.riportata ? `da ${gg(c.riportata)}` : ''), 'giorno')}${piu}
     ${AG.cosePiuVecchie && !AG.tutteLeCose ? '<button class="link" id="ag-vedi-tutto">Ci sono compiti più vecchi di un anno · Vedi tutto</button>' : ''}</div>`);
   // Da seguire (oggi): le tracce condivise e il mio percorso, gli stessi pezzi e tasti di prima (pagina-sharing.js)
@@ -894,7 +894,7 @@ function collegaMesiMini() {
 function elencoDaFareHtml(titolo, cose, scala, riportataDi) {
   return `<h2 class="ag-sez"><span>${esc(titolo)}</span></h2>
       ${righeCoseHtml(cose, c => (c.riportata ? riportataDi(c.riportata) : ''), scala)}
-      ${nuovaCosaHtml(scala, 'Cosa c\'è da fare…')}`;
+      ${nuovaCosaHtml(scala, MB21Agenda.SEGNAPOSTO_COMPITO)}`;
 }
 // Il foglio con titolo e frecce, mesi piccoli e le cose da fare della scala: quello dell'Anno
 function foglioScalaHtml({ testaHtml, titolo, prima, dopo, sopra, mesi, scala, titoloCose, cose, riportataDi, oggi }) {
@@ -1102,7 +1102,7 @@ function pianificaHtml(d, giorni, inFoglio) {
     corpo = gruppo('Compiti di questa settimana', sett.length, sett.map(c => cosa(c, (A.legameDi(c) || { nome: 'questa settimana' }).nome)).join(''))
       + gruppo('Nei giorni, senza ora', cose.length, cose.map(c => cosa(c, c.perGiorno === oggi ? 'oggi' : giornoBreve(c.perGiorno).toLowerCase())).join(''))
       + (!sett.length && !cose.length ? '<p class="pn-vuoto">Nessun compito da mettere in agenda. Scrivilo qui sotto: va nei «Compiti» della settimana.</p>' : '')
-      + `<div class="pn-nuova">${nuovaCosaHtml('settimana', 'Cosa c\'è da fare questa settimana…')}</div>`;
+      + `<div class="pn-nuova">${nuovaCosaHtml('settimana', MB21Agenda.SEGNAPOSTO_COMPITO)}</div>`;
   } else {
     corpo = !d ? '<div class="pn-attesa">Non riesco a leggere chi c\'è da pianificare: riprova tra poco.</div>'
       : gruppo('Rientro scaduto', d.scaduti.length, d.scaduti.slice(0, MAX).map(persona).join(''), 'rosso', d.scaduti.length > MAX ? `<p class="pn-resto">E altri ${d.scaduti.length - MAX}: li ripropone anche «Chi sento oggi?»</p>` : '')
@@ -2119,8 +2119,7 @@ function grigliaSettimana(opz, colonne = AG.settimana) {   // colonne: i giorni 
   const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), nCol = colonne.length;
   const lettera = g => A.GIORNI[(new Date(g + 'T12:00:00Z').getUTCDay() + 6) % 7];
   const giorni = colonne.map(g => ({ g, d: A.disposizioneGiorno(A.incontri(A.eventiDelGiorno(AG.azioni, g)), { minimoMinuti: 30, oraDa: 24, oraA: 0 }) }));   // nota 109
-  // La settimana mostra solo le ore che servono: dalla prima all'ultima cosa della settimana, con mezz'ora
-  // di margine, e almeno otto ore. Con pochi appuntamenti, 8→24 sarebbe un lenzuolo quasi vuoto (Ignazio 21/09).
+  // Le ore della griglia (nota 213): dalle 8 alle 22 come il Giorno, più larghe se c'è qualcosa prima o dopo (MB21Agenda.oreUtili)
   // gli spazi da riempire (27/09): tratteggiati sopra la griglia; contano anche per decidere quali ore mostrare
   const spaziSett = colonne.map(g => spaziDelGiorno(g).map(x => { const o = MB21Spazi.orario(x); return { x, cima: A.inMinuti(o.ora), alta: o.durata }; }));
   // nota 195: gli impegni ricevuti (la stessa regola del Giorno, ricevutiDelGiornoMB) come blocchi pieni con «da [nome]»; contano anche per le ore da mostrare

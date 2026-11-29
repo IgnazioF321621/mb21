@@ -874,7 +874,7 @@ async function cosePersonaHtml(c, { posto, ancora, ridisegna, dentro = false, le
     if (!ancora() || !posto.isConnected) return;
     const aperto = LS.coseAperto === c.id;
     const piu = aperto
-      ? `<form class="ag-cosa-nuova" id="sc-cosa-nuova"><input type="text" placeholder="Aggiungi un compito…" autocomplete="off"><button type="submit" aria-label="Aggiungi">${ic('piu')}</button></form>`
+      ? `<form class="ag-cosa-nuova" id="sc-cosa-nuova"><input type="text" placeholder="${esc(MB21Agenda.SEGNAPOSTO_COMPITO)}" autocomplete="off"><button type="submit" aria-label="Aggiungi">${ic('piu')}</button></form>`
       : `<button class="link" id="sc-cosa-piu">+ Un compito</button>`;
     const elenco = cose.map(x => `<div class="cosa${x.fatto_il ? ' fatta' : ''}" data-cosa="${esc(x.id)}">
       <button class="spunta" aria-label="${x.fatto_il ? 'Fatta: rimetti da fare' : 'Fatta'}">${x.fatto_il ? ic('fatto') : ''}</button>

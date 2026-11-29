@@ -15,7 +15,7 @@ const invia = form => form.onsubmit({ preventDefault() {} });
 
 prova('P8: il campo è il testo e, accanto, «Tipo ▾»; senza tipo si salva (Invio o +), niente errore; con Team resta scelto per la cosa dopo', async () => {
   pulisci(); P.vista('giorno');
-  assert.match(P.app.innerHTML, /<form class="ag-cosa-nuova" data-scala="giorno">\s*<div class="ag-cosa-riga"><input type="text" placeholder="Cosa c&#39;è da fare…"[^>]*><button type="button" class="lg-tipo" data-tipo-cosa aria-label="Tipo">Tipo ▾<\/button>/);
+  assert.match(P.app.innerHTML, /<form class="ag-cosa-nuova" data-scala="giorno">\s*<div class="ag-cosa-riga"><input type="text" placeholder="Nuovo compito…"[^>]*><button type="button" class="lg-tipo" data-tipo-cosa aria-label="Tipo">Tipo ▾<\/button>/);
   assert.doesNotMatch(P.app.innerHTML, /Per chi è|data-lg=|lg-filtro|data-filtro|Da collegare/);   // via la fila di pastiglie, il filtro e «Da collegare»
   await invia(scrivi('Chiamare il responsabile'));
   let ins = aggiunte();

@@ -830,6 +830,7 @@
   // ── Vista a orario del giorno (cantiere 37) ────────────────────────────────
   // Tutto in minuti dalla mezzanotte di Roma: le funzioni non toccano il DOM, così il banco le prova e
   // la stessa disposizione serve alla vista Giorno e alla vista Settimana.
+  const SEGNAPOSTO_COMPITO = 'Nuovo compito…';   // nota Pagine 213 (Ignazio 29/11: «la scritta "cosa c'è..." è lunga e non serve»): tutti i campi dei Compiti
   const ORA_DA = 8, ORA_A = 22;              // la Timeline va dalle 8 alle 22 e si allarga se serve (Ignazio 23/09; prima fino a mezzanotte)
   const PASSO_MIN = 15;                      // il tocco sul vuoto arrotonda al quarto d'ora
   const MINIMO_VISTA = 20;                   // un blocco non si disegna mai più basso di 20 minuti, o non si leggerebbe
@@ -918,20 +919,10 @@
     return { da: Math.max(0, da), a: Math.min(1440, Math.max(a, da + 60)) };
   }
 
-  // Le ore da mostrare nella vista Settimana: dalla prima all'ultima cosa, con mezz'ora di margine e
-  // almeno `minimo` ore; se non c'è niente, la giornata di lavoro (8 → 20). Serve a non disegnare
-  // un lenzuolo vuoto quando gli appuntamenti sono pochi (Ignazio 21/09).
-  function oreUtili(blocchi, minimo = 8) {
-    if (!blocchi || !blocchi.length) return { da: 8 * 60, a: 20 * 60 };
-    let da = Math.floor((Math.min(...blocchi.map(b => b.cima)) - 30) / 60) * 60;
-    let a = Math.ceil((Math.max(...blocchi.map(b => b.cima + b.alta)) + 30) / 60) * 60;
-    da = Math.max(0, da); a = Math.min(1440, a);
-    if (a - da < minimo * 60) {                      // troppo strette: si allargano, prima in giù poi in su
-      a = Math.min(1440, da + minimo * 60);
-      da = Math.max(0, a - minimo * 60);
-    }
-    return { da, a };
-  }
+  // Le ore delle viste Giorni e Settimana. Nota Pagine 213 (Ignazio 29/11/2026: «come mai gli orari nei giorni mi iniziano dalle 15:00?»;
+  // «proviamo la A ma fino alle 22»): come il Giorno, sempre dalle 8 alle 22, e si allargano da sole con un impegno prima o dopo
+  // (estremiGriglia, la regola del Giorno). Prima partivano mezz'ora prima del primo impegno (Ignazio 21/09: niente lenzuolo vuoto).
+  const oreUtili = blocchi => estremiGriglia(blocchi);
 
   // Nota Pagine 103: lo stesso incontro con più persone = stesso tipo e stesso sottotipo (l'ora la guarda chi chiama). Solo gli appuntamenti, non le telefonate.
   const stessoIncontro = (x, y) => !!x.tipo_azione && x.tipo_azione !== 'Contatto' && x.tipo_azione === y.tipo_azione && (x.modalita || null) === (y.modalita || null);
@@ -995,7 +986,7 @@
   const api = { ESITI_NON_ANDATI, ESITI_SENZA_DIALOGO, conDialogo, esitiInDueRighe, ESITI_CON_GIORNO, fineSlittata, SOTTOTIPI, TIPI, CATEGORIE, DURATE, COLORI, GIORNI, tipiPer, sottotipiPer, fasiPer, suCosaPer, passiSuggeriti, passiAmmessi, TUTTI_I_PASSI, PASSI_RIPRESA, nomePasso, NOMI_PASSO, conOspite, sceltePerModifica, ETICHETTE_SOTTOTIPO, etichettaSottotipo,
     partiRoma, isoDaRoma, spostaGiorno, settimana, titoloMese, eventiDelGiorno, riga, orario,
     oraProposta, passatiSenzaEsito, validaAppuntamento, tipoDaCoda, senzaDoppioniCoda, ORE_CONFERMA, confermeDaFare, testoConferma, rispostaValida, confermeConRisposte, quandoBreve, risposteNuove, riordiniDaSentire, INIZIO_RIORDINI_GLIDE, ESITO_ATTESA_ORDINE,
-    ORA_DA, ORA_A, PASSO_MIN, MINIMO_VISTA, DURATA_CONTATTO, DURATA_NORMALE, durataPredefinita, avvisoFissato, inMinuti, daMinuti, alQuarto,
+    SEGNAPOSTO_COMPITO, ORA_DA, ORA_A, PASSO_MIN, MINIMO_VISTA, DURATA_CONTATTO, DURATA_NORMALE, durataPredefinita, avvisoFissato, inMinuti, daMinuti, alQuarto,
     fascia, disposizioneGiorno, estremiGriglia, oreUtili, puntiGiorni, contaPerTipo, tipoCorto, ORDINE_TIPI, sovrapposti, stessoIncontro, incontri, fasceLibere, oreProposte,
     AVVENUTO, RISULTATI, daChiudere, passiEsito, passiIncontro, vociIncontro, esitoDaVoci, ESITO_ALTRO, NON_AVVENUTI_INCONTRO, passiFatti, esitoDaiPassi, senzaApp, ramoDellaLinea, parteDi, schedeDelCodice, stessoCodiceDi, frontaleDi, personeConApp, domandaEsito, dopoTelefonata, fattoDi, esitoDaDare, ESITI_CHIUSURA, GIORNI_CHIUSURA, GIORNI_RELAZIONE, GIORNI_NO_RISPOSTA, GIORNI_TELEFONO_SPENTO, GIORNI_STORICO, nelPassato, chiudeRelazione, giorniRisentire, proponeVendita, ICONE_TIPO, controllaGiorno,
     coseDelGiorno, LEGAMI, legameDi, campiLegame, coseDelMese, coseDellaScala, senzaPeriodo, numeroSettimana, meseAccanto, mesiTra, giorniTra, testoCosa, testoTroppoLungo, MAX_COSA, MAX_VOCE, daMBPlan, MAX_PUNTO, MAX_PUNTI, MAX_LINK, MAX_NOTA, puntiDi, aggiungiPunto, puntiDaRighe, spuntaPunto, togliPunto, contoPunti, linkChiamata, legamePunti, conPunti, MAX_LUOGO, doveDa, testoDove, linkMappa,
