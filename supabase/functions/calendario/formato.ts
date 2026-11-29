@@ -104,13 +104,41 @@ export function eventoRicevuto(r: Ricevuto, adesso: Date) {
     'END:VEVENT'];
 }
 
-// Il calendario intero: la testata, il fuso, gli eventi (appuntamenti e telefonate, poi gli incontri di gruppo, poi quelli ricevuti), la coda; ogni riga piegata a 75 byte
-export function calendario(azioni: Azione[], spazi: Spazio[], adesso: Date, ricevuti: Ricevuto[] = []) {
+// Le cose da fare con l'ora (nota Pagine 210, Ignazio 29/11/2026, modello Woday: calendario e promemoria collegati): dal 03/10 i promemoria li fa il
+// calendario di ognuno, ma le cose da fare non c'erano, quindi una cosa «alle 15:00» non avvisava mai. Entrano quelle del giorno (scala `giorno`) con un'ora
+// e non ancora fatte (una fatta sparisce alla rilettura). Titolo «[MB] Da fare · Chiamare il fornitore» (con la persona: «· Laura Ferri»); durata come
+// nell'Agenda (30 minuti se manca); UID fisso `cosa-<id>@mb21`, così spostarla o allungarla aggiorna lo stesso evento. `giorno` e `ora` sono già di Roma.
+export const NOME_COSE = 'Da fare';
+export type Cosa = { id: string; testo: string; giorno: string; ora: string; durata: number | null; contatti?: unknown };
+export function eventoCosa(c: Cosa, adesso: Date) {
+  const [h, m] = String(c.ora).split(':').map(Number);
+  const da = h * 60 + m, a = Math.min(24 * 60 - 1, da + (c.durata && c.durata > 0 ? c.durata : 30));
+  const ora = (x: number) => `${String(Math.floor(x / 60)).padStart(2, '0')}${String(x % 60).padStart(2, '0')}00`;
+  const g = String(c.giorno).replace(/-/g, ''), persona = (c.contatti as { nome?: string } | null)?.nome;
+  return ['BEGIN:VEVENT', `UID:cosa-${c.id}@mb21`, `DTSTAMP:${compatto(adesso)}`,
+    `DTSTART;TZID=Europe/Rome:${g}T${ora(da)}`, `DTEND;TZID=Europe/Rome:${g}T${ora(a)}`,
+    `SUMMARY:${testoIcs(['[MB] ' + NOME_COSE, String(c.testo).replace(/\s+/g, ' ').trim(), persona].filter(Boolean).join(' · '))}`,
+    'END:VEVENT'];
+}
+const cosaValida = (c: Cosa) => !!c && !!c.id && /^\d{4}-\d{2}-\d{2}$/.test(String(c.giorno)) && /^\d{1,2}:\d{2}/.test(String(c.ora ?? ''));
+
+// L'avviso dentro ogni impegno (nota 210, Ignazio 29/11/2026): fino a oggi il feed non portava avvisi suoi, quindi il telefono suonava solo se nel
+// Calendario c'era un avviso predefinito. Ora ogni evento ha il suo VALARM, AVVISO_MINUTI prima; non quelli segnati «Non ci sono» (STATUS:CANCELLED).
+export const AVVISO_MINUTI = 10;
+export function conAvviso(ev: string[]) {
+  if (ev.includes('STATUS:CANCELLED')) return ev;
+  const titolo = (ev.find(r => r.startsWith('SUMMARY:')) || 'SUMMARY:[MB]').slice(8);
+  return [...ev.slice(0, -1), 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${titolo}`, `TRIGGER:-PT${AVVISO_MINUTI}M`, 'END:VALARM', ev[ev.length - 1]];
+}
+
+// Il calendario intero: la testata, il fuso, gli eventi (appuntamenti e telefonate, poi gli incontri di gruppo, poi quelli ricevuti, poi le cose da fare), la coda; ogni riga piegata a 75 byte
+export function calendario(azioni: Azione[], spazi: Spazio[], adesso: Date, ricevuti: Ricevuto[] = [], cose: Cosa[] = []) {
   const righe = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MB21//Agenda//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'X-WR-CALNAME:MB21', 'X-WR-TIMEZONE:Europe/Rome', ...FUSO_ROMA_ICS,
-    ...incontriCalendario(azioni).flatMap(g => evento(g[0], adesso, g)),   // nota 142: un incontro, un evento
-    ...spazi.filter(s => TIPI_SPAZIO_NEL_CALENDARIO.includes(s.tipo)).flatMap(s => eventoSpazio(s, adesso)),
-    ...ricevuti.flatMap(r => eventoRicevuto(r, adesso)),
+    ...incontriCalendario(azioni).flatMap(g => conAvviso(evento(g[0], adesso, g))),   // nota 142: un incontro, un evento; nota 210: con l'avviso
+    ...spazi.filter(s => TIPI_SPAZIO_NEL_CALENDARIO.includes(s.tipo)).flatMap(s => conAvviso(eventoSpazio(s, adesso))),
+    ...ricevuti.flatMap(r => conAvviso(eventoRicevuto(r, adesso))),
+    ...cose.filter(cosaValida).flatMap(c => conAvviso(eventoCosa(c, adesso))),   // nota 210
     'END:VCALENDAR', ''];
   return righe.map(piegaIcs).join('\r\n');
 }

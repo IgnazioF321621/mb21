@@ -22,7 +22,7 @@
 // ricevuti insieme; se non c'è ancora (prima della migrazione) si fa come prima, con le letture separate; (2) il feed già costruito resta in memoria
 // per 10 minuti per ogni segreto: dentro quei 10 minuti una rilettura non tocca il database (lo specchio era già «lento», 3-4 ore sul Calendario Apple).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { calendario, type Azione, type Spazio, type Ricevuto, TIPI_SPAZIO_NEL_CALENDARIO } from './formato.ts';
+import { calendario, type Azione, type Spazio, type Ricevuto, type Cosa, TIPI_SPAZIO_NEL_CALENDARIO } from './formato.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
@@ -34,7 +34,7 @@ const TENUTI = new Map<string, { quando: number; corpo: string }>();   // il fee
 async function righeInUnaChiamata(token: string) {
   const { data, error } = await db.rpc('calendario_righe', { p_token: token });
   if (error) throw error;
-  return data as null | { azioni: Azione[]; telefonate: Azione[]; coda: Azione[]; spazi: Spazio[]; ricevuti: Ricevuto[] };
+  return data as null | { azioni: Azione[]; telefonate: Azione[]; coda: Azione[]; spazi: Spazio[]; ricevuti: Ricevuto[]; cose?: Cosa[] };   // `cose`: nota 210
 }
 
 // Come prima della migrazione 20261005190000: le letture separate (resta finché la funzione non è applicata ovunque)
@@ -63,7 +63,10 @@ async function righeSeparate(token: string) {
   let sp = await leggiSpazi('id, tipo, inizio, durata, nome');
   if (sp.error) sp = await leggiSpazi('id, tipo, inizio, durata');
   const ric = await db.rpc('impegni_ricevuti_di', { p_utente: utente.id, p_da: da, p_a: new Date(Date.now() + 366 * 86400000).toISOString() });
-  return { azioni: (app.data ?? []) as Azione[], telefonate, coda: (coda.data ?? []) as Azione[],
+  // nota 210: le cose da fare del giorno con l'ora, non fatte (se la lettura non riesce il calendario esce senza, come prima)
+  const co = await db.from('cose_da_fare').select('id, testo, giorno, ora, durata, contatti(nome)').eq('user_id', utente.id).eq('scala', 'giorno')
+    .not('ora', 'is', null).is('fatto_il', null).gte('giorno', da.slice(0, 10)).order('giorno').limit(2000);
+  return { cose: (co.error ? [] : co.data ?? []) as unknown as Cosa[], azioni: (app.data ?? []) as Azione[], telefonate, coda: (coda.data ?? []) as Azione[],
     spazi: (sp.error ? [] : sp.data ?? []) as unknown as Spazio[], ricevuti: (ric.error || !Array.isArray(ric.data) ? [] : ric.data) as Ricevuto[] };
 }
 
@@ -83,7 +86,7 @@ Deno.serve(async (req) => {
     // via i doppioni della coda (c'è già l'appuntamento vero, stesso contatto e stessa ora)
     const veri = new Set(righe.azioni.map(x => `${x.contatto_id}|${Date.parse(x.inizio)}`));
     const daCoda = righe.coda.filter(x => !veri.has(`${x.contatto_id}|${Date.parse(x.data_scelta!)}`));
-    corpo = calendario([...righe.azioni, ...righe.telefonate, ...daCoda], righe.spazi, adesso, righe.ricevuti);
+    corpo = calendario([...righe.azioni, ...righe.telefonate, ...daCoda], righe.spazi, adesso, righe.ricevuti, righe.cose ?? []);
     TENUTI.set(token, { quando: adesso.getTime(), corpo });
     if (TENUTI.size > 500) TENUTI.clear();
   }
