@@ -718,6 +718,7 @@ function disegnaAgenda() {
   if (AG.vista === 'prossimi') return disegnaProssimi();   // nota 218: le sezioni nuove
   if (AG.vista === 'compiti') return disegnaCompiti();
   if (AG.vista === 'chiudere') return disegnaChiudere();
+  if (AG.vista === 'feedback') return disegnaFeedback();   // nota 219
   if (AG.vista === 'mese') return disegnaMese();
   if (AG.vista === 'settimana') return disegnaSettimana();
   if (AG.vista === 'giorni') return disegnaGiorni();
@@ -1047,7 +1048,7 @@ function disegnaGiorni() {
 // (in colonne) · Da chiudere. Sul Mac e sull'iPad in orizzontale (≥ 1000 px) stanno nella barra a sinistra, con «Cerca… ⌘K»; sull'iPhone e sull'iPad
 // in verticale in una fila di pastiglie nella testata blu. Prossimi e Compiti sono viste nuove (AG.vista 'prossimi', 'compiti', 'chiudere'): leggono quello
 // che l'Agenda legge già per oggi (nessuna lettura in più) e si trascinano: un impegno o un compito su un altro giorno, un compito su un'altra colonna.
-const SEZIONI_WD = ['prossimi', 'compiti', 'chiudere'];
+const SEZIONI_WD = ['prossimi', 'compiti', 'feedback', 'chiudere'];   // nota 219: + Feedback
 const CHIAVE_VISTA_CAL = 'mb21-agenda-vista-cal';   // l'ultima scala del Calendario, per tornarci dalla sezione «Calendario»
 const vistaSezione = () => SEZIONI_WD.includes(AG.vista);
 const barraLato = () => giornoV5() && typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(min-width: 1000px)').matches;
@@ -1061,7 +1062,7 @@ function vociSezioni() {
   const chiudere = daChiudereTutti().length, col = vediTutti() ? null : MB21Agenda.colonneCompiti(AG.cose, MB21Coda.oggiRoma());
   const compiti = col ? col.oggi.length + col.settimana.length + col.mese.length : 0;
   return [['oggi', 'Oggi', 'scala-giorno', ''], ['prossimi', 'Prossimi 7 giorni', 'prossimo', ''], ['calendario', 'Calendario', 'agenda', ''],
-    ['compiti', 'Compiti', 'fatto', compiti || ''], ['chiudere', 'Da chiudere', 'orario', chiudere ? (chiudere >= LIMITE_SENZA_ESITO ? `${chiudere}+` : chiudere) : '']];
+    ['compiti', 'Compiti', 'fatto', compiti || ''], ['feedback', 'Feedback', 'messaggio', FB.righe && !vediTutti() ? MB21Agenda.riepilogoFeedback(MB21Agenda.incontri(FB.righe)).daScrivere.length || '' : ''], ['chiudere', 'Da chiudere', 'orario', chiudere ? (chiudere >= LIMITE_SENZA_ESITO ? `${chiudere}+` : chiudere) : '']];
 }
 // iPhone e iPad in verticale: la fila di pastiglie nella testata (testaAgendaV5, pagina-oggi.js)
 function sezioniWdHtml() {
@@ -1184,6 +1185,103 @@ function collegaVistaWd(oggi) {
   app.querySelectorAll('.wd-vista .cosa[data-wd-cosa] .testo').forEach(b => { const c = cosa(b); if (c) b.onclick = () => foglioCosa(c, oggi); });
 }
 
+// ── Nota Pagine 219 (Ignazio 29/11/2026, modello Woday: al posto delle note, «feedback post appuntamento per un continuo e costante miglioramento») ──
+// Una domanda sola, «Cosa faresti meglio la prossima volta?», per gli appuntamenti chiusi (non le telefonate), sempre e solo i propri. Si salva in
+// azioni.riflessione con la chiave 'migliorare' (MB21Agenda.conFeedback: le risposte del coach di prima restano). Si scrive: dopo l'esito, in un foglio
+// piccolo che si apre da solo (FEEDBACK_DOPO_ESITO; «Salta» lo chiude) · nel foglio dell'appuntamento chiuso («Il tuo feedback») · nella sezione Feedback.
+const FEEDBACK_DOPO_ESITO = true;
+const FB = { righe: null, chiave: null };
+const mioAppuntamento = e => !!e && !!ST.utente && e.user_id === ST.utente.id && e.tipo_azione !== 'Contatto';
+// Il foglio della domanda. Rende il testo salvato, '' se tolto, null se chiuso senza salvare.
+function foglioFeedback(e, esito) {
+  const A = MB21Agenda, gruppo = e._persone && e._persone.length > 1 ? e._persone : [e];
+  const prima = A.feedbackDi(e.riflessione).migliorare, nome = gruppo.map(x => (x.contatti && x.contatti.nome) || '').filter(Boolean).join(', ');
+  return new Promise(risolvi => {
+    const velo = document.createElement('div');
+    velo.className = 'velo';
+    velo.innerHTML = `<div class="foglio fb-foglio"><div class="testa-foglio"><h3>Com'è andata${nome ? ' con ' + esc(nome) : ''}?</h3><button id="fb-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
+      <p class="fb-sotto">${esc(e.tipo_azione)}${esito || e.esito ? ' · ' + esc(esito || e.esito) : ''}</p>
+      <label class="fb-domanda" for="fb-testo">${esc(A.DOMANDA_FEEDBACK)}</label>
+      <textarea id="fb-testo" rows="3" placeholder="Per esempio: fare più domande prima di presentare">${esc(prima)}</textarea>
+      <div class="fb-tasti"><button class="secondario" id="fb-salta">${prima ? 'Chiudi' : 'Salta'}</button><button class="primario" id="fb-salva">Salva</button></div></div>`;
+    document.body.appendChild(velo);
+    const campo = velo.querySelector('#fb-testo');
+    // il tocco su un tasto non toglie il cursore dal campo: chiudendo la tastiera il foglio scenderebbe e il tocco finirebbe altrove (nota 088)
+    velo.querySelectorAll('.fb-tasti button, #fb-x').forEach(b => b.addEventListener('mousedown', ev => ev.preventDefault()));
+    let finito = false;
+    const fine = v => { if (finito) return; finito = true; velo.remove(); risolvi(v); };
+    velo.onclick = ev => { if (ev.target === velo) fine(null); };
+    velo.querySelector('#fb-x').onclick = () => fine(null);
+    velo.querySelector('#fb-salta').onclick = () => fine(null);
+    velo.querySelector('#fb-salva').onclick = async () => {
+      const t = campo.value.trim();
+      if (t === prima) return fine(null);
+      const esiti = await Promise.all(gruppo.map(x => dbq('feedback', supa.from('azioni').update({ riflessione: A.conFeedback(x.riflessione, t) }).eq('id', x.id))));
+      if (esiti.some(r => r.error)) return mostraToast('Non salvato: controlla la connessione e riprova.');
+      for (const x of [...gruppo, e]) x.riflessione = A.conFeedback(x.riflessione, t);
+      const in_ag = (AG.azioni || []).filter(x => gruppo.some(y => y.id === x.id));
+      for (const x of in_ag) x.riflessione = A.conFeedback(x.riflessione, t);
+      FB.righe = null;
+      mostraToast(t ? 'Feedback salvato' : 'Feedback tolto');
+      fine(t);
+    };
+    setTimeout(() => { try { campo.focus(); } catch (_) {} }, 50);
+  });
+}
+// Dopo l'esito (chiudiAppuntamento in index.html, al posto del coach quando è spento): solo i propri appuntamenti, non le telefonate
+function chiediFeedback(e, esito) {
+  if (!FEEDBACK_DOPO_ESITO || !mioAppuntamento(e)) return null;
+  return foglioFeedback(e, esito);
+}
+// Nel foglio dell'appuntamento chiuso: «Il tuo feedback» con il testo o la domanda, il tocco lo scrive o lo cambia
+function feedbackEventoHtml(e) {
+  if (!e.esito || !mioAppuntamento(e)) return '';
+  const f = MB21Agenda.feedbackDi(e.riflessione);
+  return `<button class="fe-feedback${f.migliorare ? '' : ' vuoto'}" id="fe-feedback"><small>${ic('messaggio')} Il tuo feedback</small>
+    <span>${f.migliorare ? esc(f.migliorare) : esc(MB21Agenda.DOMANDA_FEEDBACK)}</span><em>${f.migliorare ? 'Cambia' : 'Scrivi'} ›</em></button>`;
+}
+// La sezione Feedback: gli appuntamenti chiusi degli ultimi 30 giorni (una lettura piccola quando si apre, solo le colonne che servono)
+async function leggiFeedback() {
+  const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), chiave = `${visto().id}|${oggi}|${typeof SCRITTURE !== 'undefined' ? SCRITTURE.ultima : 0}`;
+  if (FB.righe && FB.chiave === chiave) return FB.righe;
+  const { data, error } = await dbq('feedback', supa.from('azioni').select('id, user_id, tipo_azione, modalita, esito, inizio, fine, riflessione, contatto_id, categoria, contatti(nome, categoria)')
+    .eq('user_id', visto().id).neq('tipo_azione', 'Contatto').not('esito', 'is', null).gte('inizio', A.isoDaRoma(A.spostaGiorno(oggi, -30), '00:00'))
+    .lt('inizio', new Date().toISOString()).order('inizio', { ascending: false }).limit(200));
+  if (error) return null;
+  FB.chiave = chiave;
+  return (FB.righe = (data || []).filter(a => a.esito && a.tipo_azione !== 'Contatto'));
+}
+async function disegnaFeedback() {
+  const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), opz = { mioId: visto().id, admin: eAdmin() };
+  const testa = `${testaScala(false)}${titoloSezione('Feedback', 'Ultimi 30 giorni · per migliorare a ogni appuntamento')}${partnerSelectAgenda()}`;
+  if (vediTutti()) { scriviAgenda(`${testa}<div class="vuoto">Il feedback è di una persona: nel «Tu ▾» in alto scegli te o un partner.</div>`); return collegaAgenda([]); }
+  if (!FB.righe) { scriviAgenda(`${testa}<div class="vuoto">Leggo gli appuntamenti chiusi…</div>`); collegaAgenda([]); }
+  const righe = await leggiFeedback();
+  if (AG.vista !== 'feedback') return;
+  if (!righe) { scriviAgenda(`${testa}<div class="avviso">Non riesco a leggere i feedback. Controlla la connessione e riprova.</div>`); return collegaAgenda([]); }
+  const incontri = A.incontri(righe.map(x => ({ ...x, quando: x.inizio })));
+  const R = A.riepilogoFeedback(incontri), mio = !(typeof soloGuardo === 'function' && soloGuardo()) && visto().id === (ST.utente && ST.utente.id);
+  const quando = a => quandoChiudereV5(a, oggi);
+  const pill = a => `<span class="fb-esito">${esc(a.esito)}</span>`;
+  const riga = a => `<button class="ag-imp" data-fb="${esc(a.id)}"${mio ? '' : ' disabled'}><i class="${classeCat((a.contatti && a.contatti.categoria) || a.categoria)}"></i><span>${esc(A.riga(a, opz).titolo)}</span><b>${esc(quando(a))}</b></button>`;
+  const carta = a => { const f = A.feedbackDi(a.riflessione);
+    return `<button class="fb-carta" data-fb="${esc(a.id)}"${mio ? '' : ' disabled'}><span class="fb-chi"><i class="${classeCat((a.contatti && a.contatti.categoria) || a.categoria)}"></i><b>${esc(A.riga(a, opz).titolo)}</b><small>${esc(quando(a))}</small></span>${pill(a)}
+      <small class="fb-q">${esc(A.DOMANDA_FEEDBACK)}</small><span class="fb-a">${esc(f.migliorare)}</span>${f.prossima ? `<small class="fb-q">Per la prossima volta</small><span class="fb-a">${esc(f.prossima)}</span>` : ''}</button>`; };
+  const max = R.obiezioni.length ? R.obiezioni[0].n : 1;
+  const corpo = `<div class="fb-conti"><div><b>${R.chiusi}</b><small>appuntamenti chiusi</small></div><div><b>${R.scritti.length}</b><small>con feedback</small></div><div class="${R.daScrivere.length ? 'rosso' : ''}"><b>${R.daScrivere.length}</b><small>da scrivere</small></div></div>
+    ${R.obiezioni.length ? `<section class="a5-gr" style="--gc:var(--gr-azione)"><div class="a5-gr-testa"><b class="fb-tit">Obiezioni sentite</b></div><div class="a5-gr-dentro">${R.obiezioni.slice(0, 5).map(o => `<div class="fb-ob"><span>${esc(o.testo)}</span><i style="width:${Math.round(o.n / max * 100)}%"></i><b>${o.n}</b></div>`).join('')}</div></section>` : ''}
+    ${R.daScrivere.length ? `<section class="a5-gr" style="--gc:var(--pericolo)"><div class="a5-gr-testa"><b class="fb-tit">Da scrivere · ${R.daScrivere.length}</b></div><div class="a5-gr-dentro"><div class="ag-impegni">${R.daScrivere.map(riga).join('')}</div></div></section>` : ''}
+    ${R.scritti.length ? `<div class="c5-gruppo">Scritti · ${R.scritti.length}</div>${R.scritti.map(carta).join('')}` : ''}
+    ${R.chiusi ? '' : '<div class="vuoto">Negli ultimi 30 giorni non ci sono appuntamenti chiusi.</div>'}`;
+  scriviAgenda(`${testa}<div class="wd-vista wd-feedback">${corpo}</div>`);
+  collegaAgenda([]);
+  app.querySelectorAll('[data-fb]').forEach(b => { b.onclick = async () => {
+    const a = incontri.find(x => x.id === b.dataset.fb);
+    if (!a) return;
+    const t = await foglioFeedback(a);
+    if (t !== null) disegnaFeedback();
+  }; });
+}
 // Il trascinamento delle viste nuove: dito fermo 450 ms (iPhone, iPad), sul Mac premi e trascina. Si lascia su un giorno (Prossimi) o su una colonna (Compiti).
 const WD = { t: null };
 function wdPresa(ev) {
@@ -3189,8 +3287,11 @@ function foglioEvento(e, solo) {
       <div class="testa-foglio"><h3>${esc(r.titolo)}</h3><button id="fe-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
       <p>${esc(dataLunga(giorno))} · ${esc(A.orario(e))} · ${escIcone(r.sotto)}</p>
       ${extraEvento(e)}
+      ${feedbackEventoHtml(e)}
       ${e.contatto_id ? `<div class="fe-compiti"><h4>Compiti di ${esc((e.contatti && e.contatti.nome) || 'questa persona')}</h4><div id="fe-cose"></div></div>` : ''}</div>`;
     velo.querySelector('#fe-x').onclick = chiudi;
+    const fb = velo.querySelector('#fe-feedback');   // nota 219: il feedback dell'appuntamento chiuso
+    if (fb) fb.onclick = async () => { const t = await foglioFeedback(e); if (t !== null) disegna(); };
     compitiEvento();
     collegaComandiEvento(velo, e, async () => {
       chiudi();

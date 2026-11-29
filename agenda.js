@@ -1053,6 +1053,38 @@
     const aperte = l => l.filter(c => !c.fatto_il);
     return { oggi: aperte(colOggi), settimana: aperte(sett), mese: aperte(mese), fatti: [...colOggi, ...sett, ...mese].filter(c => c.fatto_il), lun, dom, mese0 };
   };
+  // Nota Pagine 219 (Ignazio 29/11/2026, «feedback post appuntamento per un continuo e costante miglioramento»): il feedback sta in azioni.riflessione,
+  // lo stesso elenco del coach ({ chiave, domanda, risposta }), con la chiave 'migliorare'. feedbackDi legge cosa c'è; conFeedback rende l'elenco nuovo
+  // con la risposta messa, cambiata o tolta (testo vuoto), senza toccare le altre risposte (quelle del coach di prima). Il coach è spento dal 27/10 (nota 093).
+  const DOMANDA_FEEDBACK = 'Cosa faresti meglio la prossima volta?';
+  api.DOMANDA_FEEDBACK = DOMANDA_FEEDBACK;
+  api.feedbackDi = function (riflessione) {
+    const r = Array.isArray(riflessione) ? riflessione : [], d = k => r.find(x => x && x.chiave === k);
+    const testo = x => (x && typeof x.risposta === 'string' && x.risposta.trim() ? x.risposta.trim() : '');
+    const ob = d('obiezioni') || d('freni');
+    return { migliorare: testo(d('migliorare')), prossima: testo(d('prossima')),
+      obiezioni: ob && Array.isArray(ob.risposta) ? ob.risposta.filter(x => x && x !== 'Nessuna' && x !== 'Niente' && x !== 'Altro') : [] };
+  };
+  api.conFeedback = function (riflessione, testo) {
+    const altre = (Array.isArray(riflessione) ? riflessione : []).filter(x => x && x.chiave !== 'migliorare');
+    const t = String(testo || '').trim().slice(0, 1000);
+    const nuovo = t ? [...altre, { chiave: 'migliorare', domanda: DOMANDA_FEEDBACK, risposta: t }] : altre;
+    return nuovo.length ? nuovo : null;
+  };
+  // La pagina Feedback: gli appuntamenti chiusi (con un esito; non le telefonate), i più recenti prima, divisi in «da scrivere» e «scritti»,
+  // e le obiezioni sentite contate (quelle salvate dal coach, quando c'era), le più frequenti prima.
+  api.riepilogoFeedback = function (azioni) {
+    const chiusi = (azioni || []).filter(a => a && a.esito && a.tipo_azione !== 'Contatto')
+      .sort((x, y) => (x.inizio < y.inizio ? 1 : x.inizio > y.inizio ? -1 : 0));
+    const scritti = [], daScrivere = [], conta = new Map();
+    for (const a of chiusi) {
+      const f = api.feedbackDi(a.riflessione);
+      (f.migliorare ? scritti : daScrivere).push(a);
+      for (const o of f.obiezioni) conta.set(o, (conta.get(o) || 0) + 1);
+    }
+    const obiezioni = [...conta].map(([testo, n]) => ({ testo, n })).sort((x, y) => y.n - x.n || x.testo.localeCompare(y.testo));
+    return { chiusi: chiusi.length, scritti, daScrivere, obiezioni };
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Agenda = api;
 })(this);

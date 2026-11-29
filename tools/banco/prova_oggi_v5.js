@@ -298,7 +298,7 @@ prova('095 Agenda: testata blu con «‹ Oggi», il mese, «Agenda», il chip, i
   const PA = leggi('pagina-agenda.js');
   assert.match(PA, /if \(typeof OGGI_V5 !== 'undefined' && OGGI_V5 && !largo\(\)\) return testaAgendaV5\(mostraOggi, dentro\);/);   // sul computer l'Agenda resta com'è
   assert.match(PA, /\$\{testaScala\(AG\.giorno !== oggi, striscia\)\}/);
-  assert.equal((PA.match(/\$\{partnerSelect\(\)\}/g) || []).length, 0); assert.equal((PA.match(/\$\{partnerSelectAgenda\(\)\}/g) || []).length, 8);   // + la vista Giorni (Woday fase 2) + Prossimi, Compiti e Da chiudere (nota 218)
+  assert.equal((PA.match(/\$\{partnerSelect\(\)\}/g) || []).length, 0); assert.equal((PA.match(/\$\{partnerSelectAgenda\(\)\}/g) || []).length, 9);   // + la vista Giorni (Woday fase 2) + Prossimi, Compiti e Da chiudere (nota 218) + Feedback (nota 219)
   assert.match(PA, /su\('v5-indietro', \(\) => \{ ST\.tab = 'oggi';/); assert.match(PA, /su\('o5-feedback', \(\) => foglioSegnala\(\)\);/);
   assert.match(PA, /querySelectorAll\('\[data-v5-scala\]'\)\.forEach\(b => \{ b\.onclick = \(\) => \{ if \(b\.dataset\.v5Scala !== AG\.vista\) cambiaVista\(b\.dataset\.v5Scala\); \}; \}\);/);
   assert.match(IDX, /body:has\(\.v5-testa\) #segnala \{ display: none; \}/);
