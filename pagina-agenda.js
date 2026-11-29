@@ -254,7 +254,7 @@ function rigaCosaHtml(c, attr, riportata) {
   const sotto = [oraDurata(c), riportata || '', c.ripeti ? '↻ ' + ((MB21Agenda.RIPETIZIONI.find(x => x[0] === c.ripeti) || [])[1] || '').toLowerCase() : ''].filter(Boolean).join(' · ');
   return `<div class="cosa${c.fatto_il ? ' fatta' : ''}" ${attr}="${esc(c.id)}">
       <button class="spunta" aria-label="${c.fatto_il ? 'Fatta: rimetti da fare' : 'Fatta'}">${c.fatto_il ? ic('fatto') : ''}</button>
-      <button class="testo"><span>${esc(c.testo)}</span><small class="cosa-sotto">${legamePastiglia(c)}${sotto ? `<em>${esc(sotto)}</em>` : ''}</small></button>
+      <button class="testo"><span>${testoConTag(c.testo)}</span><small class="cosa-sotto">${legamePastiglia(c)}${sotto ? `<em>${esc(sotto)}</em>` : ''}</small></button>
     </div>`;
 }
 // Il campo per aggiungere (P8, uguale in Giorno, Settimana, Mese, Anno e nella scala sopra): il testo e, accanto, «Tipo ▾» (facoltativo;
@@ -343,7 +343,7 @@ function collegaLegamiNuova(radice) {
 }
 
 // Salva la cosa scritta in un campo dei Compiti («Nuovo compito…») (P8) nella scala del campo; una funzione sola per i Da fare delle pagine e per «3 · Da fare»
-async function aggiungiCosa(form) {
+async function aggiungiCosa(form, extra = {}) {   // nota 220: `extra` (per esempio { ripeti: 'giorno' } da «+ Un'abitudine»)
   const A = MB21Agenda, campo = form.querySelector('input');
   const testo = A.testoCosa(campo.value);
   if (!testo) return null;
@@ -351,7 +351,7 @@ async function aggiungiCosa(form) {
   avvisaSeLungo(campo.value);
   const scala = form.dataset.scala || 'giorno';
   const ordine = AG.cose.reduce((m, c) => Math.max(m, c.ordine || 0), 0) + 1;
-  const { data, error } = await dbq('nuova cosa da fare', supa.from('cose_da_fare').insert({ user_id: visto().id, testo, giorno: inizioScalaMB(scala, AG.giorno), scala, ordine, ...campi }).select('*, contatti(nome, categoria)').single());
+  const { data, error } = await dbq('nuova cosa da fare', supa.from('cose_da_fare').insert({ user_id: visto().id, testo, giorno: inizioScalaMB(scala, AG.giorno), scala, ordine, ...campi, ...extra }).select('*, contatti(nome, categoria)').single());
   if (error) return null;
   AG.cose.push(data);
   return data;
@@ -719,6 +719,8 @@ function disegnaAgenda() {
   if (AG.vista === 'compiti') return disegnaCompiti();
   if (AG.vista === 'chiudere') return disegnaChiudere();
   if (AG.vista === 'feedback') return disegnaFeedback();   // nota 219
+  if (AG.vista === 'tag') return disegnaTag();   // nota 220
+  if (AG.vista === 'abitudini') return disegnaAbitudini();
   if (AG.vista === 'mese') return disegnaMese();
   if (AG.vista === 'settimana') return disegnaSettimana();
   if (AG.vista === 'giorni') return disegnaGiorni();
@@ -1048,7 +1050,7 @@ function disegnaGiorni() {
 // (in colonne) · Da chiudere. Sul Mac e sull'iPad in orizzontale (≥ 1000 px) stanno nella barra a sinistra, con «Cerca… ⌘K»; sull'iPhone e sull'iPad
 // in verticale in una fila di pastiglie nella testata blu. Prossimi e Compiti sono viste nuove (AG.vista 'prossimi', 'compiti', 'chiudere'): leggono quello
 // che l'Agenda legge già per oggi (nessuna lettura in più) e si trascinano: un impegno o un compito su un altro giorno, un compito su un'altra colonna.
-const SEZIONI_WD = ['prossimi', 'compiti', 'feedback', 'chiudere'];   // nota 219: + Feedback
+const SEZIONI_WD = ['prossimi', 'compiti', 'abitudini', 'feedback', 'chiudere', 'tag'];   // nota 219: + Feedback · nota 220: + Abitudini e Tag
 const CHIAVE_VISTA_CAL = 'mb21-agenda-vista-cal';   // l'ultima scala del Calendario, per tornarci dalla sezione «Calendario»
 const vistaSezione = () => SEZIONI_WD.includes(AG.vista);
 const barraLato = () => giornoV5() && typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(min-width: 1000px)').matches;
@@ -1062,7 +1064,9 @@ function vociSezioni() {
   const chiudere = daChiudereTutti().length, col = vediTutti() ? null : MB21Agenda.colonneCompiti(AG.cose, MB21Coda.oggiRoma());
   const compiti = col ? col.oggi.length + col.settimana.length + col.mese.length : 0;
   return [['oggi', 'Oggi', 'scala-giorno', ''], ['prossimi', 'Prossimi 7 giorni', 'prossimo', ''], ['calendario', 'Calendario', 'agenda', ''],
-    ['compiti', 'Compiti', 'fatto', compiti || ''], ['feedback', 'Feedback', 'messaggio', FB.righe && !vediTutti() ? MB21Agenda.riepilogoFeedback(MB21Agenda.incontri(FB.righe)).daScrivere.length || '' : ''], ['chiudere', 'Da chiudere', 'orario', chiudere ? (chiudere >= LIMITE_SENZA_ESITO ? `${chiudere}+` : chiudere) : '']];
+    ['compiti', 'Compiti', 'fatto', compiti || ''],
+    ['abitudini', 'Abitudini', 'fiamma', AB.righe && !vediTutti() ? MB21Agenda.abitudini(AB.righe, MB21Coda.oggiRoma()).filter(a => !a.fattaOra).length || '' : ''], ['feedback', 'Feedback', 'messaggio', FB.righe && !vediTutti() ? MB21Agenda.riepilogoFeedback(MB21Agenda.incontri(FB.righe)).daScrivere.length || '' : ''], ['chiudere', 'Da chiudere', 'orario', chiudere ? (chiudere >= LIMITE_SENZA_ESITO ? `${chiudere}+` : chiudere) : ''],
+    ['tag', 'Tag', 'catalogare', '']];   // nota 220
 }
 // iPhone e iPad in verticale: la fila di pastiglie nella testata (testaAgendaV5, pagina-oggi.js)
 function sezioniWdHtml() {
@@ -1281,6 +1285,144 @@ async function disegnaFeedback() {
     const t = await foglioFeedback(a);
     if (t !== null) disegnaFeedback();
   }; });
+}
+
+// ── Nota Pagine 220 (Ignazio 29/11/2026, modello Woday): i TAG ──
+// Un tag è una #parola nel testo di un compito o nelle note di un appuntamento (MB21Agenda.tagDi): nessun campo nuovo. Nelle righe dei compiti e
+// nelle note si vede come una pastiglia; il tocco su una pastiglia (fuori dai fogli) apre la sezione Tag su quel tag. La sezione legge, quando si apre,
+// i compiti e gli appuntamenti con un # nel testo (una lettura piccola, solo della persona guardata) e li tiene finché non si scrive qualcosa.
+const TG = { righe: null, chiave: null };
+const testoConTag = t => esc(t).replace(MB21Agenda.RE_TAG, (m, prima, tag) => `${prima}<span class="tag" data-tag="${esc(tag.toLowerCase())}">#${tag}</span>`);
+async function leggiTag() {
+  const chiave = `${visto().id}|${MB21Coda.oggiRoma()}|${typeof SCRITTURE !== 'undefined' ? SCRITTURE.ultima : 0}`;
+  if (TG.righe && TG.chiave === chiave) return TG.righe;
+  const [cose, azioni] = await Promise.all([
+    dbq('tag nei compiti', supa.from('cose_da_fare').select('*, contatti(nome, categoria)').eq('user_id', visto().id).is('core', null).is('modello_id', null).is('progetto_id', null)
+      .ilike('testo', '%#%').order('creato_il', { ascending: false }).limit(300)),
+    dbq('tag negli appuntamenti', supa.from('azioni').select('id, user_id, tipo_azione, modalita, esito, inizio, fine, completata, note, contatto_id, categoria, data_scelta, contatti(nome, categoria)')
+      .eq('user_id', visto().id).ilike('note', '%#%').order('inizio', { ascending: false }).limit(200)),
+  ]);
+  if (cose.error || azioni.error) return null;
+  TG.chiave = chiave;
+  return (TG.righe = { cose: (cose.data || []).map(MB21Agenda.senzaPeriodo), azioni: azioni.data || [] });
+}
+function vaiTag(tag) {
+  AG.tag = tag;
+  vaiSezione('tag');
+}
+async function disegnaTag() {
+  const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), opz = { mioId: visto().id, admin: eAdmin() };
+  const testa = `${testaScala(false)}${titoloSezione('Tag', 'Scrivi una #parola in un compito o nelle note di un appuntamento')}${partnerSelectAgenda()}`;
+  if (vediTutti()) { scriviAgenda(`${testa}<div class="vuoto">I tag sono di una persona: nel «Tu ▾» in alto scegli te o un partner.</div>`); return collegaAgenda([]); }
+  if (!TG.righe) { scriviAgenda(`${testa}<div class="vuoto">Cerco i tag…</div>`); collegaAgenda([]); }
+  const r = await leggiTag();
+  if (AG.vista !== 'tag') return;
+  if (!r) { scriviAgenda(`${testa}<div class="avviso">Non riesco a leggere i tag. Controlla la connessione e riprova.</div>`); return collegaAgenda([]); }
+  const tutti = A.riepilogoTag(r.cose, r.azioni);
+  if (!tutti.some(x => x.tag === AG.tag)) AG.tag = tutti.length ? tutti[0].tag : null;
+  const quandoCosa = c => !c.giorno ? 'senza giorno' : c.scala === 'mese' ? A.titoloMese(c.giorno) : c.scala === 'settimana' ? `settimana ${A.numeroSettimana(c.giorno)}` : titoloGiorno(c.giorno, oggi);
+  const quandoAz = a => { const p = A.partiRoma(a.tipo_azione === 'Contatto' && a.data_scelta ? a.data_scelta : a.inizio); return `${titoloGiorno(p.giorno, oggi)} · ${p.ora}`; };
+  let corpo;
+  if (!tutti.length) corpo = `<div class="vuoto">Ancora nessun tag. Scrivi per esempio «Chiamare Luca #squadra»: qui ritrovi insieme tutto quello che ha #squadra.</div>`;
+  else {
+    const cose = A.conTag(r.cose, 'testo', AG.tag).sort((x, y) => (!x.fatto_il) !== (!y.fatto_il) ? (x.fatto_il ? 1 : -1)   // da fare: i più vicini prima · fatti: gli ultimi prima
+      : x.fatto_il ? String(y.giorno || '').localeCompare(String(x.giorno || '')) : String(x.giorno || '9').localeCompare(String(y.giorno || '9')));
+    const azioni = A.conTag(r.azioni, 'note', AG.tag);
+    corpo = `<div class="tg-fila">${tutti.map(x => `<button class="tg-pill${x.tag === AG.tag ? ' scelta' : ''}" data-tg="${esc(x.tag)}">#${esc(x.tag)}<b>${x.n}</b></button>`).join('')}</div>
+      ${cose.length ? `<section class="a5-gr" style="--gc:var(--z-agenda)"><div class="a5-gr-testa"><b class="fb-tit">Compiti · ${cose.filter(c => !c.fatto_il).length} da fare</b></div>
+        <div class="a5-gr-dentro"><div class="ag-foglio">${cose.map(c => rigaCosaHtml(c, 'data-tg-cosa', quandoCosa(c))).join('')}</div></div></section>` : ''}
+      ${azioni.length ? `<section class="a5-gr" style="--gc:var(--gr-azione)"><div class="a5-gr-testa"><b class="fb-tit">Appuntamenti · ${azioni.length}</b></div>
+        <div class="a5-gr-dentro"><div class="ag-impegni">${azioni.map(a => `<button class="ag-imp${a.completata ? ' fatta' : ''}" data-tg-ev="${esc(a.id)}"><i class="${classeCat((a.contatti && a.contatti.categoria) || a.categoria)}"></i><span>${esc(A.riga(a, opz).titolo)}</span><b>${esc(quandoAz(a))}</b></button>`).join('')}</div></div></section>` : ''}`;
+  }
+  scriviAgenda(`${testa}<div class="wd-vista wd-tag">${corpo}</div>`);
+  collegaAgenda([]);
+  app.querySelectorAll('[data-tg]').forEach(b => { b.onclick = () => { AG.tag = b.dataset.tg; disegnaTag(); }; });
+  const cosa = el => r.cose.find(x => x.id === el.parentElement.dataset.tgCosa);
+  const guardo = typeof soloGuardo === 'function' && soloGuardo();
+  const ridisegna = () => { TG.chiave = null; disegnaAgenda(); };   // dopo una scrittura da qui si rilegge
+  app.querySelectorAll('.wd-tag .cosa[data-tg-cosa] .spunta').forEach(b => { const c = cosa(b); if (c && !guardo) b.onclick = () => spuntaCosa(c, { giorno: c.giorno && c.giorno > oggi ? c.giorno : oggi, ridisegna }); });
+  app.querySelectorAll('.wd-tag .cosa[data-tg-cosa] .testo').forEach(b => { const c = cosa(b); if (c) b.onclick = () => foglioCosa(c, oggi, { ridisegna }); });
+  app.querySelectorAll('[data-tg-ev]').forEach(b => { b.onclick = async () => {   // come dal Cerca: il Giorno dell'appuntamento, con il suo foglio
+    const a = r.azioni.find(x => x.id === b.dataset.tgEv);
+    if (!a) return;
+    const g = A.partiRoma(a.tipo_azione === 'Contatto' && a.data_scelta ? a.data_scelta : a.inizio).giorno;
+    AG.vista = 'giorno'; AG.aperta = a.id; AG.portato = null;
+    await apriAgenda(g);
+    const e = AG.azioni.find(x => x.id === a.id);
+    if (e) foglioEvento(A.eventiDelGiorno([e], g)[0] || e);
+  }; });
+}
+// Il tocco su un tag in una riga (non dentro un foglio): la sezione Tag su quel tag. Prima degli altri ascolti, così non apre anche il compito.
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', ev => {
+  const t = ev.target && ev.target.closest && ev.target.closest('.tag[data-tag]');
+  if (!t || t.closest('.velo') || typeof ST === 'undefined' || ST.tab !== 'agenda') return;
+  ev.preventDefault(); ev.stopPropagation();
+  vaiTag(t.dataset.tag);
+}, true);
+
+// ── Nota Pagine 220: le ABITUDINI (Ignazio 29/11/2026: «Sì, aggiungi "Ogni giorno"») ──
+// Un'abitudine è un compito che si ripete (Ogni giorno · Ogni settimana · Ogni mese, «↻ Si ripete» nel foglio del compito): spuntato, ricompare da solo.
+// La sezione le mostra tutte, con la spunta di oggi, la serie 🔥 (giorni, settimane o mesi di fila: MB21Agenda.abitudini) e gli ultimi 7 pallini.
+// «+ Un'abitudine» scrive un compito di oggi che si ripete ogni giorno. Una lettura piccola quando si apre: i compiti che si ripetono degli ultimi 120 giorni.
+const AB = { righe: null, chiave: null };
+async function leggiAbitudini() {
+  const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), chiave = `${visto().id}|${oggi}|${typeof SCRITTURE !== 'undefined' ? SCRITTURE.ultima : 0}`;
+  if (AB.righe && AB.chiave === chiave) return AB.righe;
+  const { data, error } = await dbq('abitudini', supa.from('cose_da_fare').select('*, contatti(nome, categoria)').eq('user_id', visto().id).not('ripeti', 'is', null)
+    .is('core', null).is('modello_id', null).is('progetto_id', null).gte('giorno', A.spostaGiorno(oggi, -120)).order('giorno', { ascending: false }).limit(600));
+  if (error) return null;
+  AB.chiave = chiave;
+  return (AB.righe = data || []);
+}
+const PERIODO_AB = { giorno: ['giorno', 'giorni'], settimana: ['settimana', 'settimane'], mese: ['mese', 'mesi'] };
+// Gli ultimi 7 giorni (settimane, mesi), il più vecchio a sinistra: pieno se fatta
+function pallinAbitudine(a, oggi) {
+  const A = MB21Agenda, r = a.ripeti, fatti = new Set(a.fatte.map(g => (r === 'giorno' ? g : A.inizioScala(r, g))));
+  const passo = (p, n) => (r === 'settimana' ? A.spostaGiorno(p, -7 * n) : r === 'mese' ? A.meseAccanto(p, -n) : A.spostaGiorno(p, -n));
+  const ora = r === 'giorno' ? oggi : A.inizioScala(r, oggi);
+  const nome = p => (r === 'giorno' ? A.GIORNI_SETTIMANA[A.giornoSettimana(p) - 1].charAt(0) : r === 'mese' ? A.titoloMese(p).charAt(0) : String(A.numeroSettimana(p)));
+  return `<span class="ab-pallini" aria-hidden="true">${[6, 5, 4, 3, 2, 1, 0].map(n => { const p = passo(ora, n);
+    return `<i class="${fatti.has(p) ? 'si' : ''}${n === 0 ? ' ora' : ''}"><b>${esc(nome(p))}</b></i>`; }).join('')}</span>`;
+}
+async function disegnaAbitudini() {
+  const A = MB21Agenda, oggi = MB21Coda.oggiRoma();
+  const testa = `${testaScala(false)}${titoloSezione('Abitudini', 'Un compito che si ripete: spuntalo e torna da solo')}${partnerSelectAgenda()}`;
+  if (vediTutti()) { scriviAgenda(`${testa}<div class="vuoto">Le abitudini sono di una persona: nel «Tu ▾» in alto scegli te o un partner.</div>`); return collegaAgenda([]); }
+  if (!AB.righe) { scriviAgenda(`${testa}<div class="vuoto">Leggo le abitudini…</div>`); collegaAgenda([]); }
+  const righe = await leggiAbitudini();
+  if (AG.vista !== 'abitudini') return;
+  if (!righe) { scriviAgenda(`${testa}<div class="avviso">Non riesco a leggere le abitudini. Controlla la connessione e riprova.</div>`); return collegaAgenda([]); }
+  const tutte = A.abitudini(righe, oggi), guardo = typeof soloGuardo === 'function' && soloGuardo();
+  const fatteOra = tutte.filter(a => a.fattaOra).length;
+  const riga = a => {
+    const per = PERIODO_AB[a.ripeti] || PERIODO_AB.giorno, nomeRip = ((A.RIPETIZIONI.find(x => x[0] === a.ripeti) || [])[1] || '').toLowerCase();
+    const serie = a.serie ? `🔥 ${a.serie} ${a.serie === 1 ? per[0] : per[1]} di fila` : 'Si comincia';
+    return `<div class="cosa ab-riga${a.fattaOra ? ' fatta' : ''}" data-ab="${esc(a.aperta.id)}">
+      <button class="spunta" aria-label="${a.fattaOra ? 'Fatta' : 'Fatta oggi'}"${a.fattaOra || guardo ? ' disabled' : ''}>${a.fattaOra ? ic('fatto') : ''}</button>
+      <button class="testo"><span>${testoConTag(a.testo)}</span><small><em class="ab-serie${a.serie ? ' accesa' : ''}">${esc(serie)}</em> · ↻ ${esc(nomeRip)}</small></button>
+      ${pallinAbitudine(a, oggi)}</div>`;
+  };
+  const nuova = guardo ? '' : `<form class="ag-cosa-nuova ab-nuova" data-scala="giorno"><div class="ag-cosa-riga"><input type="text" placeholder="Un'abitudine di ogni giorno… (per esempio: Leggere 15 minuti)" autocomplete="off">${tipoPastigliaHtml(AG.legame)}<button type="submit" aria-label="Aggiungi">${ic('piu')}</button></div></form>`;
+  const corpo = tutte.length
+    ? `<div class="fb-conti"><div><b>${tutte.length}</b><small>${tutte.length === 1 ? 'abitudine' : 'abitudini'}</small></div><div><b>${fatteOra}</b><small>fatte</small></div><div><b>${Math.max(0, ...tutte.map(a => a.serie))}</b><small>🔥 la serie più lunga</small></div></div>
+      <section class="a5-gr" style="--gc:var(--z-agenda)"><div class="a5-gr-dentro"><div class="ag-foglio">${tutte.map(riga).join('')}${nuova}</div></div></section>`
+    : `<div class="vuoto">Ancora nessuna abitudine. Scrivine una qui sotto: torna ogni giorno, e qui vedi la serie 🔥 dei giorni di fila. Anche un compito che hai già diventa un'abitudine: nel suo foglio, «↻ Si ripete».</div>
+      <section class="a5-gr" style="--gc:var(--z-agenda)"><div class="a5-gr-dentro"><div class="ag-foglio">${nuova}</div></div></section>`;
+  scriviAgenda(`${testa}<div class="wd-vista wd-abitudini">${corpo}</div>`);
+  collegaAgenda([]);
+  collegaLegamiNuova(app);
+  const di = el => tutte.find(a => a.aperta.id === el.closest('[data-ab]').dataset.ab);
+  const ridisegna = () => { AB.chiave = null; disegnaAgenda(); };   // dopo una scrittura da qui si rilegge (senza «Leggo…»: le righe di prima restano a vista)
+  app.querySelectorAll('.ab-riga .spunta:not([disabled])').forEach(b => { const a = di(b); if (a) b.onclick = () => spuntaCosa(a.aperta, { giorno: oggi, ridisegna }); });
+  app.querySelectorAll('.ab-riga .testo').forEach(b => { const a = di(b); if (a) b.onclick = () => foglioCosa(a.aperta, oggi, { ridisegna }); });
+  const form = app.querySelector('.ab-nuova');
+  if (form) form.onsubmit = async ev => {
+    ev.preventDefault();
+    if (!await aggiungiCosa(form, { ripeti: 'giorno' })) return;
+    AB.chiave = null;
+    await disegnaAbitudini();
+    const c2 = app.querySelector('.ab-nuova input'); if (c2) c2.focus();
+  };
 }
 // Il trascinamento delle viste nuove: dito fermo 450 ms (iPhone, iPad), sul Mac premi e trascina. Si lascia su un giorno (Prossimi) o su una colonna (Compiti).
 const WD = { t: null };
@@ -2195,7 +2337,7 @@ async function cercaMB(testo, box, chiudi) {
   const ids = idVisti();
   const [perNome, perTipo, cose] = await Promise.all([
     dbq('cerca per nome', supa.from('azioni').select('*, contatti!inner(nome, categoria, telefono), utenti!azioni_user_id_fkey(nome, nome_cognome)').in('user_id', ids).ilike('contatti.nome', `%${t}%`).order('inizio', { ascending: false }).limit(60)),
-    dbq('cerca per tipo', supa.from('azioni').select(CAMPI_AZIONE).in('user_id', ids).or(`tipo_azione.ilike.*${t}*,modalita.ilike.*${t}*,esito.ilike.*${t}*`).order('inizio', { ascending: false }).limit(60)),
+    dbq('cerca per tipo', supa.from('azioni').select(CAMPI_AZIONE).in('user_id', ids).or(`tipo_azione.ilike.*${t}*,modalita.ilike.*${t}*,esito.ilike.*${t}*${t[0] === '#' ? `,note.ilike.*${t}*` : ''}`).order('inizio', { ascending: false }).limit(60)),
     dbq('cerca nelle cose da fare', supa.from('cose_da_fare').select('*, contatti(nome, categoria)').in('user_id', ids).is('core', null).is('modello_id', null).is('progetto_id', null).or(`testo.ilike.*${t}*${legameDaParola(t) ? `,legato_a.eq.${legameDaParola(t)}` : ''}`).order('giorno', { ascending: false }).limit(20)),
   ]);
   if (giro !== CERCA_GIRO) return;
@@ -2694,7 +2836,7 @@ const ICONA_CAL = `<img src="icone/calendario-apple-32.png" width="16" height="1
 // Si salva direttamente da qui (campi `punti` e `link` di azioni/spazi), senza passare dal foglio «Modifica». Le regole stanno in agenda.js.
 const PUNTI_APERTI = new Set(), LINK_APERTI = new Set();   // gli id in cui si sta scrivendo (il riquadro chiuso mostra solo i due bottoni)
 // un indirizzo scritto dentro un punto si può toccare
-const testoConLink = t => esc(t).replace(/https?:\/\/[^\s<]+/g, m => `<a href="${m}" target="_blank" rel="noopener">${m}</a>`);
+const testoConLink = t => testoConTag(t).replace(/https?:\/\/[^\s<"]+/g, m => `<a href="${m}" target="_blank" rel="noopener">${m}</a>`);   // nota 220: anche i #tag
 function puntiHtml(ogg, tabella) {
   const A = MB21Agenda;
   if (!A.conPunti(ogg, tabella)) return '';

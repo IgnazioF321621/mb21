@@ -451,7 +451,7 @@ prova('Ripetizione (05/10): ogni settimana lo stesso giorno, ogni mese lo stesso
   assert.equal(P({ giorno: '2026-10-05', scala: 'settimana', ripeti: 'mese' }, '2026-10-20'), null);
   assert.equal(P({ giorno: '2026-10-05', scala: 'periodo', ripeti: 'mese' }, '2026-10-20'), null);
   assert.equal(P({ giorno: '2026-10-05' }, '2026-10-20'), null);                                          // senza ripetizione niente
-  assert.deepEqual(A.ripetizioniPer('giorno').map(x => x[0]), ['settimana', 'mese']);
+  assert.deepEqual(A.ripetizioniPer('giorno').map(x => x[0]), ['giorno', 'settimana', 'mese']);   // nota 220: + Ogni giorno
   assert.deepEqual(A.ripetizioniPer('settimana').map(x => x[0]), ['settimana']);
   assert.deepEqual(A.ripetizioniPer('mese').map(x => x[0]), ['mese']);
   assert.deepEqual(A.ripetizioniPer('anno'), []);

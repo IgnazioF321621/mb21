@@ -45,7 +45,7 @@ prova('Dopo l\'esito: se il coach non apre niente si apre la domanda del feedbac
   assert.match(IDX, /const riflessione = async \(\) => \{ if \(storico\) return null; const r = await chiediRiflessione\(e, esito\); return r \|\| \(typeof chiediFeedback === 'function' \? chiediFeedback\(e, esito\) : null\); \};/);
   assert.match(PA, /const FEEDBACK_DOPO_ESITO = true;/);
   assert.match(PA, /const mioAppuntamento = e => !!e && !!ST\.utente && e\.user_id === ST\.utente\.id && e\.tipo_azione !== 'Contatto';/);
-  assert.match(PA, /const SEZIONI_WD = \['prossimi', 'compiti', 'feedback', 'chiudere'\];/);
+  assert.match(PA, /const SEZIONI_WD = \['prossimi', 'compiti', ('abitudini', )?'feedback', 'chiudere'(, '[a-z]+')*\];/);
 });
 
 console.log(`\n${ok} prove superate`);

@@ -149,7 +149,7 @@ prova('Tutto si trascina: la telefonata senza orario in cima al giorno va su un\
   assert.match(p, /senza_ora: !!b\.soloGiorno/); assert.match(p, /const prima = \{ inizio: a\.inizio, fine: a\.fine, senza_ora: true \}/);
   assert.match(funzione(PAG, 'function pnBersaglio'), /closest\('\.ag-sett-so'\)/);
   assert.match(PAG, /update\(\{ giorno: b\.giorno, ora: b\.ora, scala: 'giorno' \}\)/);
-  assert.match(PAG, /async function aggiungiCosa\(form\)/);   // il campo del Da fare: una funzione sola per le pagine e per «3 · Da fare»
+  assert.match(PAG, /async function aggiungiCosa\(form(, extra = \{\})?\)/);   // il campo del Da fare: una funzione sola per le pagine e per «3 · Da fare»
 });
 
 prova('«1 · Spazi» è un passo come gli altri (bianco quando è scelto): gli spazi di questi giorni e «Programma questi giorni» con i giorni delle colonne', () => {

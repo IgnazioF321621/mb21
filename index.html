@@ -2910,6 +2910,27 @@
   .fb-esito { font-size: 12px; font-weight: 700; border-radius: 8px; padding: 2px 8px; margin: 4px 0; background: var(--ok-tinta); color: var(--ok); }
   .fb-q { font-size: 12px; color: var(--testo-tenue); margin-top: 4px; }
   .fb-a { font-size: 15px; line-height: 1.35; }
+  /* nota 220: i #tag (pastiglia nel testo dei compiti e nelle note; la sezione Tag) */
+  .tag { display: inline-block; font-weight: 700; color: var(--z-agenda); background: color-mix(in srgb, var(--z-agenda) 12%, transparent); border-radius: 6px; padding: 0 5px; cursor: pointer; }
+  .cosa.fatta .tag { color: inherit; background: transparent; }
+  .tg-fila { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+  .tg-pill { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid var(--bordo); border-radius: 999px; background: var(--card); color: var(--testo); font: inherit; font-size: 14px; font-weight: 700; }
+  .tg-pill b { font-size: 11.5px; color: var(--testo-tenue); }
+  .tg-pill.scelta { background: var(--z-agenda); border-color: var(--z-agenda); color: #fff; }
+  .tg-pill.scelta b { color: rgba(255,255,255,.85); }
+  /* nota 220: le Abitudini (la serie 🔥 e gli ultimi 7 pallini) */
+  .ag-foglio .cosa.ab-riga { align-items: center; }
+  .ab-riga .testo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .ab-riga .testo small { font-size: 12.5px; color: var(--testo-tenue); }
+  .ab-serie.accesa { font-style: normal; font-weight: 700; color: var(--proposta); }
+  .ab-pallini { flex: none; display: flex; gap: 4px; }
+  .ab-pallini i { width: 18px; height: 18px; border-radius: 50%; background: var(--superficie-2); box-shadow: inset 0 0 0 1px var(--bordo); display: inline-flex; align-items: center; justify-content: center; font-style: normal; }
+  .ab-pallini i b { font-size: 9px; font-weight: 700; color: var(--testo-tenue); }
+  .ab-pallini i.si { background: #4fb3a9; box-shadow: none; }
+  .ab-pallini i.si b { color: #fff; }
+  .ab-pallini i.ora { box-shadow: 0 0 0 2px var(--z-agenda); }
+  .ag-foglio .cosa.ab-riga .spunta[disabled] { background: #4fb3a9; color: #fff; }
+  @media (max-width: 420px) { .ab-pallini i { width: 14px; height: 14px; } .ab-pallini i b { display: none; } .ab-pallini { gap: 3px; } }
   .ag-sev.ag-cosa-sev { background: var(--superficie); border: 1.5px dashed #E8890C; color: #7A4504; }
   /* fase 3 Woday, la veste dei Giorni (solo .gg-crono: la Settimana resta com'era): blocchi più morbidi e ariosi, spazi a righe, testata del giorno più grande */
   .gg-crono .ag-sev { border-radius: 9px; padding: 4px 6px; font-size: 11.5px; line-height: 1.25; }

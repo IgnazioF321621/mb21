@@ -370,7 +370,8 @@
   // ── La ripetizione (Ignazio 05/10/2026): una cosa da fare con `ripeti` = 'settimana' o 'mese' ricompare da sola quando la spunti.
   // `ripeti` ha senso per le cose del Giorno (ogni settimana: lo stesso giorno della settimana dopo; ogni mese: lo stesso numero del
   // mese dopo, o l'ultimo giorno se il mese è più corto), della Settimana (ogni settimana) e del Mese (ogni mese). Le altre scale no.
-  const RIPETIZIONI = [['settimana', 'Ogni settimana'], ['mese', 'Ogni mese']];
+  // Nota Pagine 220 (Ignazio 29/11/2026): anche «Ogni giorno», per le abitudini (solo per le cose del Giorno: il giorno dopo)
+  const RIPETIZIONI = [['giorno', 'Ogni giorno'], ['settimana', 'Ogni settimana'], ['mese', 'Ogni mese']];
   const ripetizioniPer = scala => RIPETIZIONI.filter(([k]) => (scala || 'giorno') === 'giorno' || (scala === 'settimana' && k === 'settimana') || (scala === 'mese' && k === 'mese'));
   // Il giorno (e la scala) della prossima volta. Parte sempre dal giorno in cui era fissata e va avanti finché è dopo `fatta` (il giorno in
   // cui si spunta): fatta in anticipo → quella dopo; fatta in ritardo → la prima che non è già passata. Senza ripetizione, null.
@@ -378,6 +379,7 @@
     const r = c && c.ripeti, sc = (c && c.scala) || 'giorno';
     if (!r || !c.giorno || !ripetizioniPer(sc).some(x => x[0] === r)) return null;
     const dopo = n => {
+      if (r === 'giorno') return spostaGiorno(c.giorno, n);
       if (r === 'settimana') return spostaGiorno(c.giorno, 7 * n);
       const m = meseAccanto(c.giorno.slice(0, 8) + '01', n);
       if (sc === 'mese') return m;
@@ -1084,6 +1086,55 @@
     }
     const obiezioni = [...conta].map(([testo, n]) => ({ testo, n })).sort((x, y) => y.n - x.n || x.testo.localeCompare(y.testo));
     return { chiusi: chiusi.length, scritti, daScrivere, obiezioni };
+  };
+  // ── Nota Pagine 220 (Ignazio 29/11/2026, modello Woday): i TAG. Un tag è una #parola scritta nel testo di un compito o nelle note di un
+  // appuntamento («Chiamare Luca #squadra»). Non serve un campo nuovo: il tag sta nel testo. Lettere, numeri, _ e -, da 2 a 30, che
+  // cominciano con una lettera; prima del # niente lettere, numeri, / o & (così «pagina#2», gli indirizzi web e «&#39;» non sono tag).
+  // Si confrontano in minuscolo, senza accenti in più: «#Squadra» e «#squadra» sono lo stesso tag.
+  const RE_TAG = /(^|[^\p{L}\p{N}_/&#-])#(\p{L}[\p{L}\p{N}_-]{1,29})(?![\p{L}\p{N}_-])/gu;
+  api.RE_TAG = RE_TAG;
+  api.tagDi = function (testo) {
+    const visti = new Set();
+    for (const m of String(testo || '').matchAll(RE_TAG)) visti.add(m[2].toLowerCase());
+    return [...visti];
+  };
+  // I tag usati (nei testi dei compiti e nelle note degli appuntamenti), i più usati prima: [{ tag, n }]
+  api.riepilogoTag = function (cose, azioni) {
+    const conta = new Map();
+    for (const t of [...(cose || []).map(c => c && c.testo), ...(azioni || []).map(a => a && a.note)]) for (const g of api.tagDi(t)) conta.set(g, (conta.get(g) || 0) + 1);
+    return [...conta].map(([tag, n]) => ({ tag, n })).sort((x, y) => y.n - x.n || x.tag.localeCompare(y.tag));
+  };
+  // Solo le righe con quel tag
+  api.conTag = (righe, campo, tag) => (righe || []).filter(r => r && api.tagDi(r[campo]).includes(String(tag || '').toLowerCase()));
+  // ── Nota Pagine 220: le ABITUDINI = i compiti che si ripetono (`ripeti`). Ogni volta che se ne spunta uno ne nasce la copia per la prossima
+  // volta (stesso testo e ripetizione): le righe di un'abitudine sono quindi tutte quelle con lo stesso testo e la stessa ripetizione.
+  // abitudini(righe, oggi) → [{ chiave, testo, ripeti, aperta, fatte, serie, fattaOra }] dalla riga ancora da fare (senza, l'abitudine è finita):
+  //   fatte = i giorni in cui è stata fatta (il `giorno` delle righe spuntate) · serie = 🔥 i giorni (le settimane, i mesi) di fila fino a oggi;
+  //   se oggi (questa settimana, questo mese) non è ancora fatta la serie conta da ieri (dalla settimana, dal mese prima) e non si spezza.
+  const chiaveAbitudine = c => `${String(c.testo || '').trim().toLowerCase()}|${c.ripeti}`;
+  const periodoDi = (g, r) => (r === 'settimana' || r === 'mese' ? inizioScala(r, g) : g);
+  const periodoPrima = (p, r) => (r === 'settimana' ? spostaGiorno(p, -7) : r === 'mese' ? meseAccanto(p, -1) : spostaGiorno(p, -1));
+  api.abitudini = function (righe, oggi) {
+    const gruppi = new Map();
+    for (const c of righe || []) {
+      if (!c || !c.ripeti || !c.giorno || !daMBPlan(c)) continue;
+      const k = chiaveAbitudine(c);
+      if (!gruppi.has(k)) gruppi.set(k, []);
+      gruppi.get(k).push(c);
+    }
+    const out = [];
+    for (const [chiave, g] of gruppi) {
+      const aperte = g.filter(c => !c.fatto_il).sort((x, y) => (x.giorno < y.giorno ? -1 : x.giorno > y.giorno ? 1 : 0));
+      if (!aperte.length) continue;
+      const aperta = aperte[0], r = aperta.ripeti;
+      const fatte = [...new Set(g.filter(c => c.fatto_il).map(c => c.giorno))].sort().reverse();
+      const periodi = new Set(fatte.map(x => periodoDi(x, r)));
+      const ora = periodoDi(oggi, r), fattaOra = periodi.has(ora);
+      let p = fattaOra ? ora : periodoPrima(ora, r), serie = 0;
+      while (periodi.has(p) && serie < 1000) { serie++; p = periodoPrima(p, r); }
+      out.push({ chiave, testo: aperta.testo, ripeti: r, aperta, fatte, serie, fattaOra });
+    }
+    return out.sort((x, y) => (x.fattaOra !== y.fattaOra ? (x.fattaOra ? 1 : -1) : x.aperta.giorno < y.aperta.giorno ? -1 : x.aperta.giorno > y.aperta.giorno ? 1 : x.testo.localeCompare(y.testo)));
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Agenda = api;
