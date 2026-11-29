@@ -3698,27 +3698,40 @@ function apriCampoCosa() {
   foglioNuovoCompito(vistaSezione() ? MB21Coda.oggiRoma() : AG.giorno);
 }
 // Il foglio piccolo del «+ Compito» (nota 223): lo stesso campo «Nuovo compito…» con «Tipo ▾» (nuovaCosaHtml, aggiungiCosa), un compito del `giorno`
-// (nei Giorni il primo giorno guardato, nelle sezioni oggi). Salvato, si chiude e la pagina si ridisegna; la freccia ↶ non serve (si toglie dal suo foglio).
+// (nei Giorni il primo giorno guardato, nelle sezioni oggi). Seguito (Ignazio 29/11, sulla foto: «deve avere la possibilità di mettere una data quando
+// svolgere il compito»): «Quando» con Oggi · Domani e il campo data per gli altri giorni, già sul giorno proposto. Salvato, si chiude e la pagina si ridisegna.
 function foglioNuovoCompito(giorno) {
-  const oggi = MB21Coda.oggiRoma();
+  const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), domani = A.spostaGiorno(oggi, 1);
+  let scelto = giorno;
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio"><div class="testa-foglio"><h3>Nuovo compito</h3><button id="nc-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
-    <p class="na5-aiuto" style="margin:0 0 10px">Per ${esc(titoloGiorno(giorno, oggi).toLowerCase())}</p>
-    <div class="ag-foglio">${nuovaCosaHtml('giorno', MB21Agenda.SEGNAPOSTO_COMPITO)}</div></div>`;
+    <div class="ag-foglio">${nuovaCosaHtml('giorno', MB21Agenda.SEGNAPOSTO_COMPITO)}</div>
+    <div class="campo" style="margin-top:12px"><label>Quando <small id="nc-quando-dice"></small></label>
+      <div class="ag-scelte" id="nc-quando"><button type="button" data-g="${oggi}">Oggi</button><button type="button" data-g="${domani}">Domani</button></div>
+      <input type="date" id="nc-data" value="${scelto}" aria-label="Un altro giorno" style="margin-top:8px"></div></div>`;
   document.body.appendChild(velo);
   const chiudi = () => velo.remove();
   velo.onclick = ev => { if (ev.target === velo) chiudi(); };
   velo.querySelector('#nc-x').onclick = chiudi;
   collegaLegamiNuova(velo);
+  const data = velo.querySelector('#nc-data'), campo = velo.querySelector('.ag-cosa-nuova input');
+  const segna = () => {
+    velo.querySelectorAll('#nc-quando [data-g]').forEach(b => b.classList.toggle('scelto', b.dataset.g === scelto));
+    data.value = scelto;
+    velo.querySelector('#nc-quando-dice').textContent = titoloGiorno(scelto, oggi).toLowerCase();
+  };
+  velo.querySelectorAll('#nc-quando [data-g]').forEach(b => { b.onclick = () => { scelto = b.dataset.g; segna(); if (campo) campo.focus(); }; });
+  data.onchange = () => { if (/^\d{4}-\d{2}-\d{2}$/.test(data.value)) scelto = data.value; segna(); };
+  segna();
   const form = velo.querySelector('.ag-cosa-nuova');
   form.onsubmit = async ev => {
     ev.preventDefault();
-    if (!await aggiungiCosa(form, { giorno })) return;
+    if (!await aggiungiCosa(form, { giorno: scelto })) return;
     chiudi();
     disegnaAgenda();
   };
-  const campo = form.querySelector('input'); if (campo) campo.focus();
+  if (campo) campo.focus();
 }
 // «Programmare la settimana» (Agenda P6, Ignazio 23/10/2026; prima nota 005 a numeri e passi, 046, 022): una schermata sola. In cima si sceglie
 // cosa mettere (Piano Marketing già acceso); sotto i giorni che restano: un tocco sul giorno apre il campo ora dell'iPhone (la rotella, già sulla

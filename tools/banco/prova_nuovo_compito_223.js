@@ -44,8 +44,36 @@ prova('Il foglio piccolo usa il campo di sempre (nuovaCosaHtml, «Tipo ▾», ag
   const f = pezzo(PA, 'function foglioNuovoCompito');
   assert.match(f, /<div class="ag-foglio">\$\{nuovaCosaHtml\('giorno', MB21Agenda\.SEGNAPOSTO_COMPITO\)\}<\/div>/);
   assert.match(f, /collegaLegamiNuova\(velo\);/);
-  assert.match(f, /if \(!await aggiungiCosa\(form, \{ giorno \}\)\) return;\n\s*chiudi\(\);\n\s*disegnaAgenda\(\);/);
+  assert.match(f, /if \(!await aggiungiCosa\(form, \{ giorno: scelto \}\)\) return;\n\s*chiudi\(\);\n\s*disegnaAgenda\(\);/);
   assert.match(PA, /\{ k: 'cosa', icona: 'fatto', tinta: '#1F7A30', titolo: 'Un compito'/);   // la voce del «+» che lo apre
+});
+
+// il foglio vero con il finto DOM: `azione(velo)` sceglie il giorno; restituisce il giorno con cui aggiungiCosa salva
+async function salvaDalFoglio(giorno, azione) {
+  const { Nodo } = require('../design/mini_dom.js');
+  let velo, salvato = null;
+  const ctx = { MB21Agenda: A, MB21Coda: { oggiRoma: () => '2026-11-29' }, esc: x => String(x), ic: n => `[${n}]`, AG: { legame: null },
+    nuovaCosaHtml: (sc, ph) => `<form class="ag-cosa-nuova" data-scala="${sc}"><input type="text" placeholder="${ph}"></form>`,
+    titoloGiorno: (g, o) => (g === o ? 'Oggi' : g), collegaLegamiNuova() {}, disegnaAgenda() {},
+    aggiungiCosa: async (form, extra) => { salvato = extra.giorno; return {}; },
+    document: { createElement: () => (velo = new Nodo()), body: { appendChild() {} } } };
+  vm.createContext(ctx);
+  vm.runInContext(pezzo(PA, 'function foglioNuovoCompito') + ';this.f = foglioNuovoCompito;', ctx);
+  ctx.f(giorno);
+  azione(velo);
+  await velo.querySelector('.ag-cosa-nuova').onsubmit({ preventDefault() {} });
+  return { salvato, html: velo.innerHTML };
+}
+prova('«Quando» nel foglio (Ignazio: «deve avere la possibilità di mettere una data»): già sul giorno proposto; Oggi · Domani; il campo data per gli altri giorni', async () => {
+  const a = await salvaDalFoglio('2026-11-29', () => {});
+  assert.equal(a.salvato, '2026-11-29');
+  assert.match(a.html, /<label>Quando <small id="nc-quando-dice"><\/small><\/label>/);
+  assert.match(a.html, /<button type="button" data-g="2026-11-29">Oggi<\/button><button type="button" data-g="2026-11-30">Domani<\/button>/);
+  assert.match(a.html, /<input type="date" id="nc-data" value="2026-11-29"/);
+  assert.equal((await salvaDalFoglio('2026-11-29', v => v.clic('#nc-quando [data-g]', 1))).salvato, '2026-11-30');   // Domani
+  assert.equal((await salvaDalFoglio('2026-12-02', () => {})).salvato, '2026-12-02');   // nei Giorni: il giorno guardato
+  assert.equal((await salvaDalFoglio('2026-11-29', v => { const d = v.querySelector('#nc-data'); d.value = '2026-12-15'; d.onchange(); })).salvato, '2026-12-15');   // un altro giorno
+  assert.equal((await salvaDalFoglio('2026-11-29', v => { const d = v.querySelector('#nc-data'); d.value = ''; d.onchange(); })).salvato, '2026-11-29');   // data cancellata: resta quello di prima
 });
 
 (async () => {
