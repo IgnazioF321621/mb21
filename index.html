@@ -1518,6 +1518,8 @@
   .ag-ore .ag-sev.ag-spazio[data-spazio-id] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }   /* gli spazi si trascinano (28/11/2026) */
   .ag-sev.ag-spazio.trascina { z-index: 6; box-shadow: 0 6px 18px rgba(16,21,31,.22); }
   .ag-ev[data-evento].trascina, .ag-sev[data-evento].trascina { z-index: 6; box-shadow: 0 6px 18px rgba(16,21,31,.22); }
+  /* Woday fase 5: la lineetta del bordo che si tira per cambiare la durata */
+  .ag-ore .si-allunga::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 18px; margin-left: -9px; height: 3px; border-radius: 2px; background: currentColor; opacity: .3; pointer-events: none; }
   .ag-foglio .cosa button { border: 0; background: none; font-family: inherit; color: var(--testo); padding: 0; margin: 0; text-align: left; }
   .ag-foglio .cosa .spunta { flex: none; width: 24px; height: 24px; margin: 9px 0; border-radius: 50%; border: 2px solid #4fb3a9; display: inline-flex; align-items: center; justify-content: center; color: #4fb3a9; }
   .ag-foglio .cosa .spunta svg.ic { width: 24px; height: 24px; }
@@ -4409,7 +4411,7 @@ function spostaAppuntamento(e, dopo) {
 // Il salvataggio dello spostamento, uguale per il foglio «Sposta» e per il trascinamento nella griglia (Woday, fase 1, 28/11/2026):
 // una regola sola (stessa schermata, stesso codice ovunque). `e` = l'appuntamento (anche un incontro con `_persone`), `g` e `o` = giorno e ora
 // nuovi (Roma), `durata` = minuti (0 = senza fine), `dopo(g)` ridisegna chi l'ha chiamato. Il codice qui sotto è quello che stava dentro il «Sposta», identico.
-async function eseguiSposta(e, g, o, durata, dopo) {
+async function eseguiSposta(e, g, o, durata, dopo, testo) {   // `testo`: l'avviso, se non è «Spostato a…» (Woday fase 5: la durata)
   const A = MB21Agenda;
   const dallaCoda = e.tipo_azione === 'Contatto' && !!e.data_scelta;
   const { giorno } = A.partiRoma(dallaCoda ? e.data_scelta : e.inizio);
@@ -4445,7 +4447,7 @@ async function eseguiSposta(e, g, o, durata, dopo) {
     let annullato = false;
     const avvisaTutti = () => tutte.filter(x => x.condiviso_con).forEach(x => supa.functions.invoke('avvisi', { body: { tipo: 'spostato', azione: x.id } }).catch(() => {}));
     if (tutte.some(x => x.condiviso_con)) setTimeout(() => { if (!annullato) avvisaTutti(); }, DURATA_ANNULLA + 500);
-    mostraToast(`Spostato a ${g.split('-').reverse().join('/')} ${o}`, async () => {
+    mostraToast(testo || `Spostato a ${g.split('-').reverse().join('/')} ${o}`, async () => {
       annullato = true;
       const { error: eAnnulla } = await dbqAvvisa('annulla sposta', ids.length === 1 ? supa.from('azioni').update(prima).eq('id', ids[0]) : supa.from('azioni').update(prima).in('id', ids), 'Annullamento non riuscito: controlla la connessione e riprova.');
       if (!eAnnulla) for (const x of tutte) await allineaRigaCoda(x, nuovaData, x.inizio);

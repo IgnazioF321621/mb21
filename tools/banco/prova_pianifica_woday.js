@@ -178,4 +178,18 @@ prova('Woday fase 4: crea trascinando sul vuoto (Giorno, Giorni, Settimana): riq
   assert.match(IDX, /fine: A\.daMinuti\(Math\.min\(1440, A\.inMinuti\(oraIniziale\) \+ \(opz\.durata \|\| 60\)\)\)/);
 });
 
+prova('Woday fase 5: la durata tirando il bordo in basso (Giorno, Giorni, Settimana): l\'inizio resta, la fine a quarti d\'ora, si salva con «Annulla»', () => {
+  assert.match(funzione(PAG, 'function bloccoDa'), /if \(bl\) segnaBordo\(bl, ev\)/);
+  assert.match(funzione(PAG, 'function muoviBlocco'), /if \(b\.bordo\) return muoviBordo\(b, y\)/);
+  assert.match(funzione(PAG, 'async function fineBlocco'), /if \(b\.bordo\) return fineBordo\(b, velo\)/);
+  assert.match(funzione(PAG, 'function muoviBordo'), /Math\.max\(b\.cima \+ 15,/);
+  const f = funzione(PAG, 'async function fineBordo');
+  assert.match(f, /eseguiSposta\(b\.e, b\.giorno, b\.ora0, durata,/); assert.match(f, /update\(\{ durata \}\)/);
+  assert.match(PAG, /function collegaGriglia\(radice, eventi, prima\) \{\n  const A = MB21Agenda;\n  segnaBordi\(radice\);/);
+  assert.match(PAG, /function collegaGrigliaSettimana\(radice, prima\) \{\n  const A = MB21Agenda;\n  segnaBordi\(radice\);/);
+  assert.match(IDX, /async function eseguiSposta\(e, g, o, durata, dopo, testo\)/);
+  assert.match(IDX, /mostraToast\(testo \|\| `Spostato a/);
+  assert.match(IDX, /\.ag-ore \.si-allunga::after/);
+});
+
 console.log(`\n${ok} prove superate`);

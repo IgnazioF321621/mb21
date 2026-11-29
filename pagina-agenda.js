@@ -1387,6 +1387,7 @@ const apriIlGiorno = g => { AG.vista = 'giorno'; AG.aperta = null; AG.portato = 
 // il nome del giorno in cima alla colonna apre il giorno (nota 183, la stessa regola del numero nel Mese e nell'Anno)
 function collegaGrigliaSettimana(radice, prima) {
   const A = MB21Agenda;
+  segnaBordi(radice);   // Woday fase 5
   // nota 195: un impegno ricevuto apre il suo foglio («Partecipi?»), come nel Giorno
   radice.querySelectorAll('.ag-sev[data-ricevuto]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); const r = ricevutoDaChiave(b.dataset.ricevuto); if (r) { prima(); foglioRicevuto(r); } }; });
   radice.querySelectorAll('.ag-sev:not([data-ricevuto])').forEach(b => {
@@ -1456,7 +1457,13 @@ const TR = { riga: null, attr: null, avviato: false, timer: null, x0: 0, y0: 0, 
 // si trascinano su e giù a scatti di 15 minuti; lasciando si salva la nuova ora nella cosa (quel giorno) o nella voce del
 // modello (tutti i giorni). Gli appuntamenti veri non si trascinano.
 function bloccoDa(ev) {
+  const bl = bloccoDaEl(ev.target);
+  if (bl) segnaBordo(bl, ev);
+  return bl;
+}
+function bloccoDaEl(target) {
   if (typeof ST === 'undefined' || ST.tab !== 'agenda') return null;
+  const ev = { target };
   const sp = ev.target.closest && ev.target.closest('.ag-ore .ag-sev.ag-spazio[data-spazio-id]');
   if (sp) return bloccoSpazio(sp);
   const ap = ev.target.closest && ev.target.closest('.ag-ore .ag-ev[data-evento], .ag-ore .ag-sev[data-evento]');
@@ -1515,6 +1522,7 @@ async function finePosaAppuntamento(b, velo) {
 function minutiBlocco(b, top) { return b.da + Math.round(top / b.alt * 60 / 15) * 15; }
 function muoviBlocco(y, x) {
   const b = TR.blocco, A = MB21Agenda;
+  if (b.bordo) return muoviBordo(b, y);
   if (b.sett && x != null) {   // la colonna sotto il dito dice il giorno (le colonne sono larghe uguali: 7 nella Settimana, 2-5 nei Giorni)
     const cols = (b.ore.dataset.giorni || '').split(',').filter(Boolean), n = cols.length || 7;
     const r = b.ore.getBoundingClientRect(), col = Math.max(0, Math.min(n - 1, Math.floor((x - r.left) / r.width * n)));
@@ -1538,6 +1546,7 @@ async function fineBlocco() {
   TR.avviato = false; TR.dopoClic = Date.now();
   b.el.classList.remove('trascina');
   const A = MB21Agenda, id = b.el.dataset.cosaBlocco, velo = b.el.closest('.velo');
+  if (b.bordo) return fineBordo(b, velo);
   if (b.min == null) return;
   if (b.spazio) return finePosaSpazio(b, velo);
   if (b.e) return finePosaAppuntamento(b, velo);
@@ -1560,6 +1569,68 @@ async function fineBlocco() {
   x.ora = ora;
   mostraToast(`${x.testo}: alle ${ora}`);
   ridisegnaDopoBlocco(velo);
+}
+// Modello Woday, fase 5 (Ignazio 29/11/2026, nota Pagine 209): la durata si cambia tirando il bordo in basso del blocco, in Giorno, Giorni e
+// Settimana. Prima la durata si cambiava solo dal modulo («Modifica», «Cambia giorno e ora»). Stesso gesto dello spostamento (dito fermo 450 ms;
+// Mac: premi e trascina), ma preso sul bordo in basso: l'inizio resta, la fine va a scatti di 15 minuti (almeno 15 minuti). Vale per quello che
+// si trascina già (appuntamenti con una fine, spazi, cose da fare con l'ora); si salva come lo spostamento, con «Annulla».
+function durataBlocco(bl) {
+  const A = MB21Agenda;
+  if (bl.e) {
+    const d = durataDi(bl.e), p = A.partiRoma(bl.e.inizio);
+    return d > 0 && p.giorno === bl.giorno && !A.controllaGiorno(bl.giorno) ? { ora: p.ora, durata: d } : null;
+  }
+  const id = bl.el.dataset.cosaBlocco || '';
+  const x = bl.spazio || (id.startsWith('spazio-') ? (AG.spazi || []).find(y => y.id === id.slice(7)) : null);
+  if (x) { const o = MB21Spazi.orario(x); return o.ora && o.durata > 0 ? { ora: o.ora, durata: o.durata, spazio: x } : null; }
+  const c = id && (AG.cose || []).find(y => y.id === id.replace(/^cosa-/, ''));
+  return c && c.ora ? { ora: String(c.ora).slice(0, 5), durata: Number(c.durata) || 30, cosa: c } : null;
+}
+// il bordo preso: gli ultimi pixel del blocco (più larghi col dito), mai più di 4 decimi del blocco
+function segnaBordo(bl, ev) {
+  const t = ev.touches && ev.touches[0], y = t ? t.clientY : ev.clientY, r = bl.el.getBoundingClientRect();
+  if (y == null || y < r.bottom - Math.min(t ? 14 : 8, r.height * 0.4)) return;
+  const d = durataBlocco(bl);
+  if (!d) return;
+  Object.assign(bl, { bordo: true, ora0: d.ora, durata0: d.durata, cima: MB21Agenda.inMinuti(d.ora), alto0: parseFloat(bl.el.style.height) || r.height, cosa: d.cosa, spazioB: d.spazio });
+}
+// il segno del bordo (una lineetta in basso) sui blocchi che si allungano; il Mac mostra la freccia su e giù sopra il bordo
+function segnaBordi(radice) {
+  radice.querySelectorAll('.ag-ore .ag-ev, .ag-ore .ag-sev').forEach(el => {
+    const bl = bloccoDaEl(el);
+    el.classList.toggle('si-allunga', !!(bl && durataBlocco(bl)) && el.offsetHeight >= 22);
+  });
+}
+function muoviBordo(b, y) {
+  const A = MB21Agenda, gap = b.durata0 / 60 * b.alt - b.alto0;
+  const fondo = b.da + (parseFloat(b.ore.style.height) || b.ore.getBoundingClientRect().height) / b.alt * 60;
+  const fine = Math.max(b.cima + 15, Math.min(1440, fondo, Math.round((b.cima + b.durata0 + (y - TR.y0) / b.alt * 60) / 15) * 15));
+  b.fine = fine;
+  b.el.style.height = Math.max(11, Math.round((fine - b.cima) / 60 * b.alt - gap)) + 'px';
+  const eti = b.el.querySelector('small') || b.el.querySelector('b');
+  if (!eti) return;
+  if (!b.testo0) b.testo0 = eti.textContent;
+  eti.textContent = `${b.ora0} – ${A.daMinuti(fine)}` + (eti.tagName === 'B' ? ' · ' + b.testo0 : '');
+}
+async function fineBordo(b, velo) {
+  const A = MB21Agenda, durata = b.fine != null ? b.fine - b.cima : b.durata0, fineOra = A.daMinuti(Math.min(1440, b.cima + durata));
+  if (durata === b.durata0) return ridisegnaDopoBlocco(velo);   // lasciato com'era
+  if (b.e) {
+    if (velo) velo.remove();
+    AG.aperta = null;
+    return eseguiSposta(b.e, b.giorno, b.ora0, durata, async () => { await apriAgenda(AG.giorno); }, `Ora dalle ${b.ora0} alle ${fineOra}`);
+  }
+  const tab = b.spazioB ? 'spazi' : 'cose_da_fare', x = b.spazioB || b.cosa, prima = x.durata;
+  const nome = b.spazioB ? MB21Spazi.titolo(x) : x.testo;
+  const { error } = await dbq('durata', supa.from(tab).update({ durata }).eq('id', x.id));
+  if (error) { mostraToast('Durata non salvata: controlla la connessione e riprova.'); return ridisegnaDopoBlocco(velo); }
+  x.durata = durata;
+  ridisegnaDopoBlocco(velo);
+  mostraToast(`${nome}: dalle ${b.ora0} alle ${fineOra}`, async () => {
+    const { error: e2 } = await dbqAvvisa('annulla durata', supa.from(tab).update({ durata: prima == null ? null : prima }).eq('id', x.id), 'Annullamento non riuscito: controlla la connessione e riprova.');
+    if (!e2) x.durata = prima;
+    disegnaAgenda();
+  });
 }
 // dopo lo spostamento si ridisegna la pagina; se la Timeline era nel pannello (telefono/iPad) si riapre com'era
 function ridisegnaDopoBlocco(velo) {
@@ -1651,6 +1722,10 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     Object.assign(TR, r, { avviato: false, x0: ev.clientX, y0: ev.clientY });
   });
   document.addEventListener('mousemove', ev => {
+    if (!TR.blocco && !ev.buttons) {   // Woday fase 5: sopra il bordo di un blocco che si allunga, la freccia su e giù
+      const el = ev.target.closest && ev.target.closest('.si-allunga');
+      if (el) { const r = el.getBoundingClientRect(); el.style.cursor = ev.clientY >= r.bottom - Math.min(8, r.height * 0.4) ? 'ns-resize' : ''; }
+    }
     if (TR.blocco) {
       if (ev.buttons === 0) return fineBlocco();
       if (!TR.avviato) { if (Math.abs(ev.clientY - TR.y0) < 6 && !(TR.blocco.sett && Math.abs(ev.clientX - TR.x0) >= 6)) return; TR.avviato = true; TR.blocco.el.classList.add('trascina'); document.body.classList.add('sto-trascinando'); }
@@ -1885,6 +1960,7 @@ function foglioCronologia(eventi, opz) {
 // Una funzione sola per tutte le Timeline del giorno: Giorno, pannello di destra, Timeline a tutto foglio.
 function collegaGriglia(radice, eventi, prima) {
   const A = MB21Agenda;
+  segnaBordi(radice);   // Woday fase 5
   const tocca = radice.querySelector('#ag-tocca');
   if (tocca) tocca.onclick = ev => {
     if (vediTutti()) return mostraToast('Con «Tutti» scegli prima il partner nel Partner Select');
