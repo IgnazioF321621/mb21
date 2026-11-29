@@ -1515,6 +1515,12 @@ function bloccoSpazio(el) {
   if (!x || !ore) return null;
   return { el, ore, spazio: x, sett: true, giorno: el.dataset.vai || MB21Spazi.orario(x).giorno, top0: parseFloat(el.style.top) || 0, alt: Number(ore.dataset.alt) || ALT_ORA, da: Number(ore.dataset.da) || 0 };
 }
+// Nota Pagine 216: un trascinamento si rifà con la freccia «↷» rifacendo la stessa scrittura (`scrivi`, false = non riuscita, lo dice lei); rifatto,
+// torna nella freccia «↶» con lo stesso annullamento. `ridisegna` dopo, come la nota 215 (la freccia è pronta prima della rilettura).
+function azioneDaRifare(testo, annulla, scrivi, ridisegna) {
+  const rifai = async () => { if ((await scrivi()) === false) return; mostraToast(testo, annulla, rifai); await ridisegna(); };
+  return mostraToast(testo, annulla, rifai);
+}
 async function finePosaSpazio(b, velo) {
   const A = MB21Agenda, S = MB21Spazi, x = b.spazio, ora = A.daMinuti(b.min), g = b.giorno, o = S.orario(x);
   if (g === o.giorno && ora === o.ora) return ridisegnaDopoBlocco(velo);   // lasciato dov'era
@@ -1523,11 +1529,16 @@ async function finePosaSpazio(b, velo) {
   if (error) { mostraToast('Non spostato: controlla la connessione e riprova.'); return ridisegnaDopoBlocco(velo); }
   x.inizio = inizio;
   ridisegnaDopoBlocco(velo);
-  mostraToast(`${S.titolo(x)}: ${giornoBreve(g).toLowerCase()} alle ${ora}`, async () => {
+  azioneDaRifare(`${S.titolo(x)}: ${giornoBreve(g).toLowerCase()} alle ${ora}`, async () => {
     const { error: e2 } = await dbqAvvisa('annulla sposta spazio', supa.from('spazi').update({ inizio: prima }).eq('id', x.id), 'Annullamento non riuscito: controlla la connessione e riprova.');
     if (!e2) x.inizio = prima;
     disegnaAgenda();
-  });
+    if (e2) return false;
+  }, async () => {
+    const { error: e3 } = await dbqAvvisa('rifai sposta spazio', supa.from('spazi').update({ inizio }).eq('id', x.id));
+    if (e3) return false;
+    x.inizio = inizio;
+  }, disegnaAgenda);
 }
 // Nota Pagine 212: il blocco «3 telefonate» si trascina tutto insieme (nel Giorno su e giù, in Giorni e Settimana anche di giorno): ogni telefonata
 // si sposta degli stessi minuti, la durata resta; «Annulla» le rimette tutte com'erano. Aperto col tocco, ognuna si trascina da sola come sempre.
@@ -1551,10 +1562,12 @@ async function finePosaTelefonate(b, velo) {
   const scrivi = righe => Promise.all(righe.map(r => dbq('sposta telefonate', supa.from('azioni').update({ inizio: r.inizio, fine: r.fine, confermato_il: r.confermato_il }).eq('id', r.id))));
   if (velo) velo.remove();
   if ((await scrivi(dopo)).some(r => r.error)) { mostraToast('Non spostate: controlla la connessione e riprova.'); return apriAgenda(AG.giorno); }
-  mostraToast(`${b.tel.length} telefonate: ${giornoBreve(b.giorno).toLowerCase()} dalle ${A.partiRoma(dopo[0].inizio).ora}`, async () => {
+  azioneDaRifare(`${b.tel.length} telefonate: ${giornoBreve(b.giorno).toLowerCase()} dalle ${A.partiRoma(dopo[0].inizio).ora}`, async () => {
     if ((await scrivi(prima)).some(r => r.error)) { mostraToast('Annullamento non riuscito: controlla la connessione e riprova.'); await apriAgenda(AG.giorno); return false; }
     await apriAgenda(AG.giorno);
-  });   // nota 215: la freccia ↶ pronta prima della rilettura
+  }, async () => {   // nota 216: «↷» le rimette dove le avevi trascinate
+    if ((await scrivi(dopo)).some(r => r.error)) { mostraToast('Non spostate: controlla la connessione e riprova.'); return false; }
+  }, () => apriAgenda(AG.giorno));   // nota 215: la freccia ↶ pronta prima della rilettura
   await apriAgenda(AG.giorno);
 }
 async function finePosaAppuntamento(b, velo) {
@@ -1610,12 +1623,16 @@ async function fineBlocco() {
     x.inizio = inizio;
     ridisegnaDopoBlocco(velo);
     // nota Pagine 215: anche lo spazio spostato nel Giorno si annulla con la freccia ↶ (prima il messaggio era senza «Annulla»), come in Giorni e Settimana
-    return mostraToast(`${MB21Spazi.titolo(x)}: alle ${ora}`, async () => {
+    return azioneDaRifare(`${MB21Spazi.titolo(x)}: alle ${ora}`, async () => {
       const { error: e2 } = await dbqAvvisa('annulla sposta spazio', supa.from('spazi').update({ inizio: primaS }).eq('id', x.id), 'Annullamento non riuscito: controlla la connessione e riprova.');
       if (e2) return false;
       x.inizio = primaS;
       disegnaAgenda();
-    });
+    }, async () => {
+      const { error: e3 } = await dbqAvvisa('rifai sposta spazio', supa.from('spazi').update({ inizio }).eq('id', x.id));
+      if (e3) return false;
+      x.inizio = inizio;
+    }, disegnaAgenda);
   }
   const vero = id.replace(/^cosa-/, '');
   const x = AG.cose.find(c => c.id === vero);
@@ -1686,11 +1703,16 @@ async function fineBordo(b, velo) {
   if (error) { mostraToast('Durata non salvata: controlla la connessione e riprova.'); return ridisegnaDopoBlocco(velo); }
   x.durata = durata;
   ridisegnaDopoBlocco(velo);
-  mostraToast(`${nome}: dalle ${b.ora0} alle ${fineOra}`, async () => {
+  azioneDaRifare(`${nome}: dalle ${b.ora0} alle ${fineOra}`, async () => {
     const { error: e2 } = await dbqAvvisa('annulla durata', supa.from(tab).update({ durata: prima == null ? null : prima }).eq('id', x.id), 'Annullamento non riuscito: controlla la connessione e riprova.');
     if (!e2) x.durata = prima;
     disegnaAgenda();
-  });
+    if (e2) return false;
+  }, async () => {
+    const { error: e3 } = await dbqAvvisa('rifai durata', supa.from(tab).update({ durata }).eq('id', x.id));
+    if (e3) return false;
+    x.durata = durata;
+  }, disegnaAgenda);
 }
 // dopo lo spostamento si ridisegna la pagina; se la Timeline era nel pannello (telefono/iPad) si riapre com'era
 function ridisegnaDopoBlocco(velo) {

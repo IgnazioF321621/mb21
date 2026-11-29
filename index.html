@@ -3715,34 +3715,46 @@ function mostraTab() {
 // (annulla_esito nel database per gli esiti, la categoria riletta per «Da catalogare»): se non si può, lo dice e la freccia resta.
 // Tutti i messaggi con «Annulla» passano di qui (mostraToast con le frecce nella pagina → segnaAzione); `rifai` (il terzo argomento) accende «avanti»:
 // dove manca, dopo «indietro» la freccia «avanti» resta spenta. Con un foglio aperto le frecce non si vedono: lì resta il messaggio di prima.
-const FRECCE = { pagina: null, indietro: null, avanti: null, occupato: false };
+// Nota Pagine 216 (Ignazio 29/11/2026: «Mi annulla solo l'ultima azione, ma non mi fa andare oltre quella…»; «si ok»): la freccia «indietro» ricorda le
+// ultime 10 azioni della pagina (FRECCE_MAX) e ogni tocco ne annulla una, dalla più recente; «avanti» le rifà in ordine. `indietro` e `avanti` sono pile
+// (l'ultima in fondo). Un'azione nuova svuota «avanti»; una rifatta con «avanti» no (FRECCE.rifacendo). Cambiando pagina o chiudendo l'app si riparte da zero.
+const FRECCE = { pagina: null, indietro: [], avanti: [], occupato: false, rifacendo: false, segnate: 0 };   // `segnate`: quante azioni segnate finora
+const FRECCE_MAX = 10;
 const frecceQui = () => !!document.getElementById('frecce') && !document.querySelector('.velo');
 function frecceHtml(pagina = ST.vistaCatalogo ? 'catalogo' : ST.tab) {
-  if (FRECCE.pagina !== pagina) Object.assign(FRECCE, { pagina, indietro: null, avanti: null });
-  const spenta = x => (x && !FRECCE.occupato ? '' : ' disabled');
+  if (FRECCE.pagina !== pagina) Object.assign(FRECCE, { pagina, indietro: [], avanti: [] });
+  const spenta = x => (x.length && !FRECCE.occupato ? '' : ' disabled');
   return `<span class="frecce" id="frecce"><button type="button" class="freccia5" id="fr-indietro" aria-label="Indietro: annulla l'ultima azione"${spenta(FRECCE.indietro)}>${ic('indietro')}</button><button type="button" class="freccia5" id="fr-avanti" aria-label="Avanti: rifà l'azione annullata"${spenta(FRECCE.avanti)}>${ic('avanti')}</button></span>`;
 }
-function scordaFrecce() { Object.assign(FRECCE, { pagina: null, indietro: null, avanti: null }); }
+function scordaFrecce() { Object.assign(FRECCE, { pagina: null, indietro: [], avanti: [] }); }
 // La riga in alto delle pagine bianche: «‹ …» a sinistra, le frecce a destra (accanto al tondo del feedback, che sta in alto a destra da solo)
 const rigaSuHtml = indietro => `<div class="riga-su">${indietro}${frecceHtml()}</div>`;
 function aggiornaFrecce() {
   const i = document.getElementById('fr-indietro'), a = document.getElementById('fr-avanti');
-  if (i) i.disabled = !FRECCE.indietro || FRECCE.occupato;
-  if (a) a.disabled = !FRECCE.avanti || FRECCE.occupato;
+  if (i) i.disabled = !FRECCE.indietro.length || FRECCE.occupato;
+  if (a) a.disabled = !FRECCE.avanti.length || FRECCE.occupato;
 }
+// annulla la più recente; non riuscita (nel frattempo è cambiato), resta dov'era. Annullata senza «rifai», «avanti» non può più rifare quelle dopo: si svuota
 async function frecciaIndietro() {
-  const u = FRECCE.indietro;
+  const u = FRECCE.indietro[FRECCE.indietro.length - 1];
   if (!u || FRECCE.occupato) return;
   FRECCE.occupato = true; aggiornaFrecce();
   let ok = false;
   try { ok = (await u.annulla()) !== false; } finally { FRECCE.occupato = false; }
-  if (ok) { FRECCE.indietro = null; FRECCE.avanti = u.rifai ? u : null; }
+  if (ok) {
+    const i = FRECCE.indietro.lastIndexOf(u); if (i >= 0) FRECCE.indietro.splice(i, 1);
+    if (u.rifai) FRECCE.avanti.push(u); else FRECCE.avanti = [];
+  }
   aggiornaFrecce();
 }
-async function frecciaAvanti() {   // rifatta l'azione, `segnaAzione` la rimette in «indietro»; se il foglio si chiude senza scegliere, «avanti» resta
-  const u = FRECCE.avanti;
+// rifà la più recente annullata: rifatta, `segnaAzione` la rimette in «indietro» e qui esce da «avanti»; se il foglio si chiude senza scegliere, resta
+async function frecciaAvanti() {
+  const u = FRECCE.avanti[FRECCE.avanti.length - 1];
   if (!u || FRECCE.occupato) return;
-  await u.rifai();
+  const prima = FRECCE.segnate;
+  FRECCE.rifacendo = true;
+  try { await u.rifai(); } finally { FRECCE.rifacendo = false; }
+  if (FRECCE.segnate > prima) { const i = FRECCE.avanti.lastIndexOf(u); if (i >= 0) FRECCE.avanti.splice(i, 1); }
   aggiornaFrecce();
 }
 // un ascoltatore solo per tutte le pagine: le frecce si ridisegnano con la pagina e restano collegate
@@ -3755,7 +3767,9 @@ document.addEventListener('click', e => {
 function segnaAzione(testo, annulla, rifai) {
   if (!frecceQui()) return mostraToast(testo, annulla);
   document.querySelectorAll('.toast').forEach(t => t.remove());
-  Object.assign(FRECCE, { indietro: { annulla, rifai }, avanti: null });
+  FRECCE.indietro.push({ annulla, rifai }); FRECCE.segnate++;   // nota 216: in fila, al massimo le ultime 10
+  if (FRECCE.indietro.length > FRECCE_MAX) FRECCE.indietro.shift();
+  if (!FRECCE.rifacendo) FRECCE.avanti = [];   // un'azione nuova: niente più da rifare
   aggiornaFrecce();
 }
 
@@ -4436,7 +4450,7 @@ async function eseguiSposta(e, g, o, durata, dopo, testo) {   // `testo`: l'avvi
         await dbqAvvisa('annulla sposta', supa.rpc('annulla_modifica_azione', { p_prima: prima }), 'Annullamento non riuscito: controlla la connessione e riprova.');
         await aggiornaRiga(e.contatto_id);
         await dopo(giorno);
-      }, () => spostaAppuntamento(e, dopo));
+      }, () => eseguiSposta(e, g, o, durata, dopo, testo));   // nota 216: «↷» rifà lo stesso spostamento (prima riapriva il foglio «Sposta»)
       await dopo(g);
       return fatto;
     }
@@ -4460,7 +4474,7 @@ async function eseguiSposta(e, g, o, durata, dopo, testo) {   // `testo`: l'avvi
       else avvisaTutti();   // l'annullamento non è riuscito: lo spostamento resta, e chi lo riceve lo sa
       await dopo(giorno);
       if (eAnnulla) return false;
-    }, () => spostaAppuntamento(e, dopo));
+    }, () => eseguiSposta(e, g, o, durata, dopo, testo));   // nota 216: «↷» rifà lo stesso spostamento
     await dopo(g);   // nota 215: la rilettura dopo, la freccia ↶ è già pronta
   }
 }
@@ -5212,6 +5226,7 @@ async function foglioAzione(id, opz = {}) {
     <div id="fa-avviso"></div>
     <div class="campo"><label>Note</label><textarea id="fa-note" rows="2" maxlength="${Math.max(A.MAX_NOTA, (a.note || '').length)}">${esc(a.note || '')}</textarea></div>
     </div>
+    ${senzaOra ? `<button type="button" class="link elimina-qui" id="fa-elimina">${ic('elimina')} Elimina questa telefonata</button>` : ''}
     <div class="errore" id="fa-errore"></div>
     <div class="mc-fondo">${opz.ritorno ? '<button class="link" id="fa-contatto">' + ic('persona') + ' Apri contatto</button>' : '<button class="link" id="fa-no">Annulla</button>'}
       <button class="primario" id="fa-si">Salva</button></div>
@@ -5223,6 +5238,9 @@ async function foglioAzione(id, opz = {}) {
   $('fa-x').onclick = chiudi;
   if ($('fa-no')) $('fa-no').onclick = chiudi;
   if ($('fa-contatto')) $('fa-contatto').onclick = () => { chiudi(); apriContattoDa(st.contatto.id, opz.ritorno); };
+  // Nota Pagine 216 (Ignazio 29/11: la telefonata senza orario in cima al giorno «Non mi dà proprio l'opzione» di eliminarla): «Elimina» con la funzione di tutti
+  // gli appuntamenti (eliminaAppuntamento: conferma, copia per «Annulla», freccia ↶ e ↷)
+  if ($('fa-elimina')) $('fa-elimina').onclick = () => { chiudi(); eliminaAppuntamento({ ...a }, opz.dopo || (() => (typeof apriAgenda === 'function' ? apriAgenda() : null))); };
   const disegnaPersone = () => {
     const riga = (etichetta, persona, cmd, extra = '') => `<div class="campo"><label>${etichetta}</label>
       <div class="fa-persona"><span>${persona}</span>${cmd}</div>${extra}</div>`;

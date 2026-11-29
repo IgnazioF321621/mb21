@@ -49,7 +49,7 @@ prova('2 · Durante la rilettura niente «Carico l\'Agenda…» se MB Plan è gi
 
 prova('2 · Lo spazio spostato nel Giorno ha la freccia ↶ (prima il messaggio era senza annullamento)', () => {
   const fb = pezzo(PA, 'async function fineBlocco');
-  assert.match(fb, /return mostraToast\(`\$\{MB21Spazi\.titolo\(x\)\}: alle \$\{ora\}`, async \(\) => \{\n\s*const \{ error: e2 \} = await dbqAvvisa\('annulla sposta spazio', supa\.from\('spazi'\)\.update\(\{ inizio: primaS \}\)\.eq\('id', x\.id\)/);
+  assert.match(fb, /return azioneDaRifare\(`\$\{MB21Spazi\.titolo\(x\)\}: alle \$\{ora\}`, async \(\) => \{\n\s*const \{ error: e2 \} = await dbqAvvisa\('annulla sposta spazio', supa\.from\('spazi'\)\.update\(\{ inizio: primaS \}\)\.eq\('id', x\.id\)/);
 });
 
 prova('3 · Nei Giorni il tocco resta nei Giorni: appuntamento → il suo foglio, blocco telefonate → si apre al suo posto, spazio → il suo foglio, compito → spunta', () => {

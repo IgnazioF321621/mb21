@@ -115,7 +115,7 @@ prova('un posto solo: la riga in alto delle testate colorate (testataV5) e, nell
 prova('«avanti» nei punti principali: esiti di Agenda e scheda, cambio esito, sposta, elimina, conferma, archivia, Dati, Da completare', () => {
   assert.equal((IDX.match(/annulla(Tel)?\((null|creato)\), rifai\)/g) || []).length, 6);
   assert.match(IDX, /\}, \(\) => cambiaEsito\(a, esito, dopo, testo\)\);/);
-  assert.equal((IDX.match(/\}, \(\) => spostaAppuntamento\(e, dopo\)\);/g) || []).length, 2);
+  assert.equal((IDX.match(/\}, \(\) => eseguiSposta\(e, g, o, durata, dopo, testo\)\);/g) || []).length, 2);   // nota 216: «↷» rifà lo stesso spostamento
   assert.match(IDX, /\}, \(\) => eliminaAppuntamento\(e, dopo\)\);/);
   assert.match(IDX, /\}, \(\) => eliminaIncontro\(inc, ridisegna\)\);/);
   assert.match(PD, /\}, \(\) => confermaAppuntamento\(c\)\);/);
