@@ -1601,10 +1601,14 @@ function segnaBordi(radice) {
     el.classList.toggle('si-allunga', !!(bl && durataBlocco(bl)) && el.offsetHeight >= 22);
   });
 }
+// Nota Pagine 212 (29/11/2026): il bordo si ferma ai limiti del database (spazi.durata 5-720, cose_da_fare.durata 5-600): oltre, il salvataggio
+// era rifiutato e l'app diceva «Durata non salvata: controlla la connessione». Gli appuntamenti non hanno un limite.
+const DURATA_MAX_BORDO = { spazio: 720, cosa: 600 };
+const durataMaxBordo = b => (b.spazioB ? DURATA_MAX_BORDO.spazio : b.cosa ? DURATA_MAX_BORDO.cosa : Infinity);
 function muoviBordo(b, y) {
   const A = MB21Agenda, gap = b.durata0 / 60 * b.alt - b.alto0;
   const fondo = b.da + (parseFloat(b.ore.style.height) || b.ore.getBoundingClientRect().height) / b.alt * 60;
-  const fine = Math.max(b.cima + 15, Math.min(1440, fondo, Math.round((b.cima + b.durata0 + (y - TR.y0) / b.alt * 60) / 15) * 15));
+  const fine = Math.max(b.cima + 15, Math.min(1440, fondo, b.cima + durataMaxBordo(b), Math.round((b.cima + b.durata0 + (y - TR.y0) / b.alt * 60) / 15) * 15));
   b.fine = fine;
   b.el.style.height = Math.max(11, Math.round((fine - b.cima) / 60 * b.alt - gap)) + 'px';
   const eti = b.el.querySelector('small') || b.el.querySelector('b');
