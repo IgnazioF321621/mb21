@@ -1039,6 +1039,20 @@
     const prossimi = buone.filter(r => r.rientro_il >= oggi).sort((x, y) => (x.rientro_il < y.rientro_il ? -1 : x.rientro_il > y.rientro_il ? 1 : 0) || nome(x, y));
     return { scaduti, prossimi, totale: scaduti.length + prossimi.length };
   };
+  // Nota Pagine 218 (Ignazio 29/11/2026, modello Woday): i Compiti in colonne. «Oggi» = quelli del Giorno di oggi (anche i non fatti dei giorni prima,
+  // come nel Giorno: coseDelGiorno); «Questa settimana» = i giorni dopo oggi fino a domenica, poi quelli della Settimana; «Questo mese» = i giorni dopo
+  // questa settimana fino a fine mese, poi quelli del Mese; «Fatti» = i fatti di queste tre. Le righe dei modelli, dei progetti e del Core restano fuori.
+  api.colonneCompiti = function (cose, oggi) {
+    const lun = settimana(oggi)[0], dom = spostaGiorno(lun, 6), mese0 = oggi.slice(0, 8) + '01', fineMese = spostaGiorno(meseAccanto(mese0, 1), -1);
+    const delGiorno = c => c && daMBPlan(c) && (!c.scala || c.scala === 'giorno');
+    const ord = (x, y) => (x.giorno < y.giorno ? -1 : x.giorno > y.giorno ? 1 : 0) || String(x.ora || '99').localeCompare(String(y.ora || '99'))
+      || (x.ordine || 0) - (y.ordine || 0) || ((x.creato_il || '') < (y.creato_il || '') ? -1 : 1);
+    const colOggi = coseDelGiorno(cose, oggi, oggi);
+    const sett = [...(cose || []).filter(c => delGiorno(c) && c.giorno > oggi && c.giorno <= dom).sort(ord), ...coseDellaScala(cose, 'settimana', lun, lun)];
+    const mese = [...(cose || []).filter(c => delGiorno(c) && c.giorno > dom && c.giorno <= fineMese).sort(ord), ...coseDellaScala(cose, 'mese', mese0, mese0)];
+    const aperte = l => l.filter(c => !c.fatto_il);
+    return { oggi: aperte(colOggi), settimana: aperte(sett), mese: aperte(mese), fatti: [...colOggi, ...sett, ...mese].filter(c => c.fatto_il), lun, dom, mese0 };
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Agenda = api;
 })(this);

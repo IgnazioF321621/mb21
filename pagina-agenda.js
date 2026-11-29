@@ -20,6 +20,7 @@ async function apriAgenda(giorno) {
   AG.oggiVisto = MB21Coda.oggiRoma();   // il giorno di Roma in cui è stata disegnata: serve a capire se al ritorno nell'app è passata la notte
   const mia = AG.richiesta = (AG.richiesta || 0) + 1;   // due aperture ravvicinate: disegna solo l'ultima (nota 021)
   if (!AG.vista) AG.vista = vistaSalvata();   // cantiere 37: si riapre come l'hai lasciata
+  if (vistaSezione()) AG.giorno = AG.oggiVisto;   // nota 218: Prossimi, Compiti e Da chiudere partono sempre da oggi
   // nota Pagine 215: «Carico l'Agenda…» solo se MB Plan non è già sullo schermo (qualsiasi vista: il titolo .sc-titolo c'è in tutte). Prima guardava solo la
   // striscia della settimana del Giorno: nei Giorni e nella Settimana, dopo ogni trascinamento, la pagina (con le frecce ↶ ↷) spariva per la rilettura
   if (!app.querySelector('.ag-settimana, .sc-titolo')) app.innerHTML = `<h1>Agenda</h1><div class="vuoto">Carico l'Agenda…</div>`;
@@ -155,12 +156,12 @@ const ALT_ORA_SETT = 42;   // nella settimana: compressa, ma un impegno di mezz'
 const CHIAVE_GIORNI = 'mb21-agenda-giorni';
 function quantiGiorni() { try { const n = Number(localStorage.getItem(CHIAVE_GIORNI)); if (n >= 2 && n <= 5) return n; } catch (e) {} return 3; }
 function vistaSalvata() {
-  try { const v = localStorage.getItem(CHIAVE_VISTA); if (VISTE.includes(v)) return v; } catch (e) {}
+  try { const v = localStorage.getItem(CHIAVE_VISTA); if (VISTE.includes(v) || SEZIONI_WD.includes(v)) return v; } catch (e) {}   // nota 218: anche le sezioni
   return 'giorno';
 }
 function cambiaVista(v) {
   AG.vista = v;
-  try { localStorage.setItem(CHIAVE_VISTA, v); } catch (e) {}
+  try { localStorage.setItem(CHIAVE_VISTA, v); if (VISTE.includes(v)) localStorage.setItem(CHIAVE_VISTA_CAL, v); } catch (e) {}   // nota 218: l'ultima scala del Calendario
   AG.portato = null;   // la griglia si riposiziona su «adesso»
   // si ricarica: l'Anno legge i suoi dati solo nel caricamento (prima si apriva senza puntini: Ignazio 23/09)
   apriAgenda(AG.giorno);
@@ -714,6 +715,9 @@ function disegnaAgenda() {
   const opz = { mioId: vediTutti() ? null : visto().id, admin: eAdmin() };   // con «Tutti» il nome del partner su ogni riga
   const punti = A.puntiGiorni(conRicevuti(AG.azioni, AG.ricevuti), AG.settimana);   // nota 195: anche i ricevuti
   const conCose = giorniConCose(AG.cose, oggi);
+  if (AG.vista === 'prossimi') return disegnaProssimi();   // nota 218: le sezioni nuove
+  if (AG.vista === 'compiti') return disegnaCompiti();
+  if (AG.vista === 'chiudere') return disegnaChiudere();
   if (AG.vista === 'mese') return disegnaMese();
   if (AG.vista === 'settimana') return disegnaSettimana();
   if (AG.vista === 'giorni') return disegnaGiorni();
@@ -755,7 +759,7 @@ function disegnaAgenda() {
     + (AG.vista === 'giorno' ? `<button class="mb-linguetta dx" id="mb-ling-dx" aria-label="Apri il mese e la Timeline">${ic('freccia')}</button>` : '');
   if (tre) html = `<div class="mb-3col"><aside class="mb-lato ag-lato">${menuAgendaHtml()}</aside><section class="mb-centro">${html}</section>
     <aside class="mb-destra">${meseHtml(AG.giorno, oggi)}<div class="mb-crono"><div class="mb-crono-titolo">${ic('orario')} Timeline</div>${grigliaGiorno(eventi, opz)}</div></aside></div>`;
-  app.innerHTML = html + versione();
+  scriviAgenda(html);   // nota 218: con la barra delle sezioni, se c'è posto
   collegaAgenda(eventi);
   collegaCose(oggi);
   collegaDaSeguireAgenda();
@@ -807,7 +811,7 @@ function disegnaMese() {
     </div>`;
   if (!tre) html += senzaLinguette() ? '' : `<button class="mb-linguetta sx" id="mb-ling-sx" aria-label="Apri il menu dell'Agenda">${ic('freccia')}</button>`;
   else html = `<div class="mb-3col mese"><aside class="mb-lato ag-lato">${menuAgendaHtml()}</aside><section class="mb-centro">${html}</section></div>`;
-  app.innerHTML = html + versione();
+  scriviAgenda(html);   // nota 218: con la barra delle sezioni, se c'è posto
   collegaAgenda([]);
   collegaCose(oggi);
   if (tre) collegaMenuAgenda(app, () => {});
@@ -912,7 +916,7 @@ function montaScala(html, prima, dopo) {
   const tre = largo();
   if (!tre) html += senzaLinguette() ? '' : `<button class="mb-linguetta sx" id="mb-ling-sx" aria-label="Apri il menu dell'Agenda">${ic('freccia')}</button>`;
   else html = `<div class="mb-3col mese"><aside class="mb-lato ag-lato">${menuAgendaHtml()}</aside><section class="mb-centro">${html}</section></div>`;
-  app.innerHTML = html + versione();
+  scriviAgenda(html);   // nota 218: con la barra delle sezioni, se c'è posto
   collegaAgenda([]);
   collegaCose(MB21Coda.oggiRoma());
   if (tre) collegaMenuAgenda(app, () => {});
@@ -995,7 +999,7 @@ function disegnaSettimana() {
   // v5 (Ignazio 26/10): niente linguette; la settimana a orario è la Timeline dell'interruttore in testa (Elenco = la Settimana di sempre)
   if (!tre) html += senzaLinguette() ? '' : `<button class="mb-linguetta sx" id="mb-ling-sx" aria-label="Apri il menu dell'Agenda">${ic('freccia')}</button><button class="mb-linguetta dx" id="mb-ling-dx" aria-label="Apri la settimana a orario">${ic('freccia')}</button>`;
   else html = `<div class="mb-3col"><aside class="mb-lato ag-lato">${menuAgendaHtml()}</aside><section class="mb-centro">${html}</section><aside class="mb-destra">${griglia}</aside></div>`;
-  app.innerHTML = html + versione();
+  scriviAgenda(html);   // nota 218: con la barra delle sezioni, se c'è posto
   collegaAgenda([]);
   collegaCose(oggi);
   if (tre) { collegaMenuAgenda(app, () => {}); collegaGrigliaSettimana(app, () => {}); }
@@ -1037,6 +1041,250 @@ function disegnaGiorni() {
     try { localStorage.setItem(CHIAVE_GIORNI, b.dataset.quanti); } catch (e) {}
     disegnaGiorni();
   }; });
+}
+// ── Nota Pagine 218 (Ignazio 29/11/2026, «mi piace molto», modello Woday): le SEZIONI dell'Agenda ──
+// Oggi (il Giorno di oggi) · Prossimi 7 giorni · Calendario (l'ultima scala guardata: Giorno, Giorni 2-5, Settimana, Mese, Anno, come prima) · Compiti
+// (in colonne) · Da chiudere. Sul Mac e sull'iPad in orizzontale (≥ 1000 px) stanno nella barra a sinistra, con «Cerca… ⌘K»; sull'iPhone e sull'iPad
+// in verticale in una fila di pastiglie nella testata blu. Prossimi e Compiti sono viste nuove (AG.vista 'prossimi', 'compiti', 'chiudere'): leggono quello
+// che l'Agenda legge già per oggi (nessuna lettura in più) e si trascinano: un impegno o un compito su un altro giorno, un compito su un'altra colonna.
+const SEZIONI_WD = ['prossimi', 'compiti', 'chiudere'];
+const CHIAVE_VISTA_CAL = 'mb21-agenda-vista-cal';   // l'ultima scala del Calendario, per tornarci dalla sezione «Calendario»
+const vistaSezione = () => SEZIONI_WD.includes(AG.vista);
+const barraLato = () => giornoV5() && typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(min-width: 1000px)').matches;
+function vistaCalendario() { try { const v = localStorage.getItem(CHIAVE_VISTA_CAL); if (VISTE.includes(v)) return v; } catch (e) {} return 'settimana'; }
+function sezioneAttiva() {
+  if (vistaSezione()) return AG.vista;
+  return AG.vista === 'giorno' && AG.giorno === MB21Coda.oggiRoma() ? 'oggi' : 'calendario';
+}
+const daChiudereTutti = () => MB21Agenda.incontri((AG.passati || []).filter(a => !a.esito)).sort((x, y) => (x.inizio < y.inizio ? -1 : x.inizio > y.inizio ? 1 : 0));
+function vociSezioni() {
+  const chiudere = daChiudereTutti().length, col = vediTutti() ? null : MB21Agenda.colonneCompiti(AG.cose, MB21Coda.oggiRoma());
+  const compiti = col ? col.oggi.length + col.settimana.length + col.mese.length : 0;
+  return [['oggi', 'Oggi', 'scala-giorno', ''], ['prossimi', 'Prossimi 7 giorni', 'prossimo', ''], ['calendario', 'Calendario', 'agenda', ''],
+    ['compiti', 'Compiti', 'fatto', compiti || ''], ['chiudere', 'Da chiudere', 'orario', chiudere ? (chiudere >= LIMITE_SENZA_ESITO ? `${chiudere}+` : chiudere) : '']];
+}
+// iPhone e iPad in verticale: la fila di pastiglie nella testata (testaAgendaV5, pagina-oggi.js)
+function sezioniWdHtml() {
+  if (barraLato()) return '';
+  const su = sezioneAttiva();
+  return `<div class="wd-chips" role="tablist" aria-label="Sezioni dell'Agenda">${vociSezioni().map(([k, t, i, n]) =>
+    `<button data-wd-sezione="${k}"${k === su ? ' class="scelta" aria-selected="true"' : ''}>${ic(i)}<span>${esc(k === 'prossimi' ? 'Prossimi' : t)}</span>${n ? `<b>${n}</b>` : ''}</button>`).join('')}</div>`;
+}
+// Mac e iPad in orizzontale: la barra a sinistra. La testata blu resta in cima, larga come prima; sotto, barra e pagina affiancate.
+function barraWdHtml() {
+  const su = sezioneAttiva();
+  return `<button class="wd-cerca" id="wd-cerca">${ic('cerca')}<span>Cerca…</span><kbd>⌘K</kbd></button>
+    ${vociSezioni().map(([k, t, i, n]) => `<button class="wd-voce${k === su ? ' scelta' : ''}${k === 'chiudere' && n ? ' rossa' : ''}" data-wd-sezione="${k}">${ic(i)}<span>${esc(t)}</span>${n ? `<b>${n}</b>` : ''}</button>`).join('')}`;
+}
+// Tutte le viste scrivono la pagina da qui: poi, se c'è posto, la barra a sinistra (i tasti li collega collegaAgenda, come quelli della testata)
+function scriviAgenda(html) {
+  app.innerHTML = html + versione();
+  if (!barraLato()) return;
+  const testa = [...app.children].find(x => x.classList.contains('v5-testa'));
+  const lay = document.createElement('div');
+  lay.className = 'wd-lay' + (vistaSezione() ? ' wd-sez' : '');
+  lay.innerHTML = `<aside class="wd-barra" aria-label="Sezioni dell'Agenda">${barraWdHtml()}</aside><div class="wd-centro"></div>`;
+  const centro = lay.lastElementChild;
+  [...app.children].filter(x => x !== testa && !x.classList.contains('versione')).forEach(x => centro.appendChild(x));
+  if (testa) testa.after(lay); else app.prepend(lay);
+}
+function vaiSezione(k) {
+  const oggi = MB21Coda.oggiRoma();
+  AG.portato = null; AG.aperta = null;
+  if (k === 'calendario') return cambiaVista(vistaCalendario());
+  AG.vista = k === 'oggi' ? 'giorno' : k;
+  try { localStorage.setItem(CHIAVE_VISTA, AG.vista); if (k === 'oggi') localStorage.setItem(CHIAVE_VISTA_CAL, 'giorno'); } catch (e) {}
+  window.scrollTo(0, 0);
+  apriAgenda(oggi);
+}
+function collegaSezioni(radice) {
+  radice.querySelectorAll('[data-wd-sezione]').forEach(b => { b.onclick = () => vaiSezione(b.dataset.wdSezione); });
+  const c = radice.querySelector('#wd-cerca'); if (c) c.onclick = foglioCercaAgenda;
+  const fila = radice.querySelector('.wd-chips'), scelta = fila && fila.querySelector('.scelta');   // la pastiglia scelta si vede sempre
+  if (scelta) fila.scrollLeft = Math.max(0, scelta.getBoundingClientRect().left - fila.getBoundingClientRect().left + fila.scrollLeft - 16);
+}
+// ⌘K (Ctrl+K) apre la ricerca dell'Agenda, come in Woday
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', ev => {
+  if (!(ev.metaKey || ev.ctrlKey) || String(ev.key).toLowerCase() !== 'k' || typeof ST === 'undefined' || ST.tab !== 'agenda' || document.querySelector('.velo')) return;
+  ev.preventDefault(); foglioCercaAgenda();
+});
+// girando l'iPad (o allargando la finestra del Mac) barra ↔ pastiglie
+if (typeof window !== 'undefined' && window.matchMedia) {
+  const mq = window.matchMedia('(min-width: 1000px)');
+  const cambia = () => { if (typeof ST !== 'undefined' && ST.tab === 'agenda' && AG.giorno && !document.querySelector('.velo')) disegnaAgenda(); };
+  if (mq.addEventListener) mq.addEventListener('change', cambia); else if (mq.addListener) mq.addListener(cambia);
+}
+const titoloSezione = (titolo, sotto) => `<div class="wd-titolo"><h1 class="ag-titolo sc-titolo">${esc(titolo)}</h1>${sotto ? `<small>${esc(sotto)}</small>` : ''}</div>`;
+const nienteCompitiTutti = () => '<div class="vuoto">I Compiti sono di una persona: nel «Tu ▾» in alto scegli te o un partner.</div>';
+const rigaImpWd = (e, opz, g) => {
+  const A = MB21Agenda, r = A.riga(e, opz), cat = (e.contatti && e.contatti.categoria) || e.categoria;
+  return `<button class="ag-imp${e.completata ? ' fatta' : ''}" data-evento="${esc(e.id)}" data-wd-giorno="${g}"${A.siTrascina(e) && !vediTutti() ? ' data-wd-sposta="1"' : ''}><i class="${classeCat(cat)}"></i><span>${esc(r.titolo)}</span><b>${esc(A.orario(e))}</b></button>`;
+};
+const sottoCosaWd = (c, oggi) => (c.giorno && c.giorno !== oggi && (!c.scala || c.scala === 'giorno') ? (c.giorno < oggi ? `da ${Number(c.giorno.slice(8))}/${Number(c.giorno.slice(5, 7))}` : giornoBreve(c.giorno).toLowerCase()) : '');
+
+// Prossimi 7 giorni: oggi e i sei dopo, un riquadro per giorno con gli impegni (anche spazi e impegni ricevuti) e i compiti del giorno
+function disegnaProssimi() {
+  const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), opz = { mioId: vediTutti() ? null : visto().id, admin: eAdmin() };
+  const giorni = Array.from({ length: 7 }, (_, i) => A.spostaGiorno(oggi, i)).filter(g => !AG.lettiA || g < AG.lettiA);
+  const tutti = [];
+  const giornoHtml = g => {
+    const prog = A.programmaDelGiorno({ azioni: AG.azioni, ricevuti: vediTutti() ? [] : AG.ricevuti, giorno: g, opz });
+    tutti.push(...prog.eventi);
+    const righe = prog.eventi.map(e => ({ t: Date.parse(e.quando || e.inizio), h: rigaImpWd(e, opz, g) }))
+      .concat(spaziDelGiorno(g).map(x => ({ t: Date.parse(x.inizio), h: rigaSpazioHtml(x) })), ricevutiDelGiornoMB(g).map(x => ({ t: Date.parse(x.inizio), h: rigaRicevutoHtml(x) })))
+      .sort((x, y) => x.t - y.t);
+    const cose = vediTutti() ? [] : A.coseDelGiorno(AG.cose, g, oggi).filter(c => !c.fatto_il);
+    const n = righe.length + cose.length;
+    const nome = g === oggi ? `Oggi · ${giornoBreve(g).toLowerCase()}` : g === A.spostaGiorno(oggi, 1) ? `Domani · ${giornoBreve(g).toLowerCase()}` : titoloGiorno(g, oggi);
+    return `<section class="a5-gr wd-giorno" style="--gc:${g === oggi ? 'var(--z-agenda)' : 'var(--testo-soft)'}" data-wd-posto="g:${g}">
+      <div class="a5-gr-testa"><button class="a5-gr-apri" data-vai="${g}"><b>${esc(nome)}</b><span>${n || ''}</span></button></div>
+      <div class="a5-gr-dentro">${righe.length ? `<div class="ag-impegni">${righe.map(x => x.h).join('')}</div>` : ''}
+      ${cose.length ? `<div class="ag-foglio">${cose.map(c => rigaCosaHtml(c, 'data-wd-cosa', c.riportata ? `da ${Number(c.riportata.slice(8))}/${Number(c.riportata.slice(5, 7))}` : '')).join('')}</div>` : ''}
+      ${n ? '' : '<p class="wd-vuoto">Giornata libera</p>'}</div></section>`;
+  };
+  const corpo = giorni.map(giornoHtml).join('');
+  scriviAgenda(`${testaScala(false)}${titoloSezione('Prossimi 7 giorni', 'Trascina un impegno o un compito su un altro giorno')}${partnerSelectAgenda()}<div class="wd-vista wd-prossimi">${corpo}</div>`);
+  collegaAgenda(tutti);
+  collegaVistaWd(oggi);
+}
+// Compiti in colonne: Oggi · Questa settimana · Questo mese · Fatti ▸ (MB21Agenda.colonneCompiti); in ognuna «+ Un compito» di quella scala
+function disegnaCompiti() {
+  const A = MB21Agenda, oggi = MB21Coda.oggiRoma();
+  let corpo;
+  if (vediTutti()) corpo = nienteCompitiTutti();
+  else {
+    const col = A.colonneCompiti(AG.cose, oggi), su = !!(AG.fatteAperte && AG.fatteAperte.wd);
+    const colonna = (k, titolo, cose, scala) => `<section class="wd-col" data-wd-posto="c:${k}"><h2><span>${esc(titolo)}</span><b>${cose.length || ''}</b></h2>
+      <div class="ag-foglio">${cose.map(c => rigaCosaHtml(c, 'data-wd-cosa', sottoCosaWd(c, oggi))).join('')}
+      ${AG.cosaAperta === 'wd-' + k ? nuovaCosaHtml(scala, scala === 'giorno' ? MB21Agenda.SEGNAPOSTO_COMPITO : `Un compito per ${scala === 'mese' ? 'questo mese' : 'questa settimana'}…`) : `<button class="link wd-piu" data-wd-piu="${k}">+ Un compito</button>`}</div></section>`;
+    corpo = `<div class="wd-colonne">${colonna('oggi', 'Oggi', col.oggi, 'giorno')}${colonna('settimana', 'Questa settimana', col.settimana, 'settimana')}${colonna('mese', 'Questo mese', col.mese, 'mese')}
+      <section class="wd-col fatti" data-wd-posto="c:fatti"><h2><button class="wd-fatti" data-wd-fatti="1" aria-expanded="${su}">Fatti ${su ? '▾' : '▸'}</button><b>${col.fatti.length || ''}</b></h2>
+      <div class="ag-foglio">${su ? col.fatti.map(c => rigaCosaHtml(c, 'data-wd-cosa', '')).join('') : ''}</div></section></div>`;
+  }
+  scriviAgenda(`${testaScala(false)}${titoloSezione('Compiti', vediTutti() ? '' : 'Trascina un compito su un\'altra colonna per cambiargli il giorno')}${partnerSelectAgenda()}<div class="wd-vista wd-compiti">${corpo}</div>`);
+  collegaAgenda([]);
+  collegaCose(oggi);   // «+ Un compito»: il campo di sempre (aggiungiCosa), con la scala della colonna
+  collegaVistaWd(oggi);
+  app.querySelectorAll('[data-wd-piu]').forEach(b => { b.onclick = () => { AG.cosaAperta = 'wd-' + b.dataset.wdPiu; disegnaCompiti(); const c = app.querySelector('.wd-col .ag-cosa-nuova input'); if (c) c.focus(); }; });
+  const f = app.querySelector('[data-wd-fatti]'); if (f) f.onclick = () => { AG.fatteAperte = { ...(AG.fatteAperte || {}), wd: !(AG.fatteAperte && AG.fatteAperte.wd) }; disegnaCompiti(); };
+}
+// Da chiudere: tutti gli appuntamenti passati senza esito (gli stessi di «Da chiudere» del Giorno e del Programma), i più vecchi in alto
+function disegnaChiudere() {
+  const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), opz = { mioId: vediTutti() ? null : visto().id, admin: eAdmin() };
+  const lista = daChiudereTutti();
+  const corpo = lista.length ? `<div class="ag-impegni">${lista.map(a => `<button class="ag-imp" data-chiudere="${esc(a.id)}"><i class="${classeCat((a.contatti && a.contatti.categoria) || a.categoria)}"></i><span>${esc(A.riga(a, opz).titolo)}</span><b>${esc(quandoChiudereV5(a, oggi))} ›</b></button>`).join('')}</div>`
+    : '<div class="vuoto">Niente da chiudere: tutti gli appuntamenti passati hanno il loro esito.</div>';
+  scriviAgenda(`${testaScala(false)}${titoloSezione('Da chiudere', lista.length ? 'Tocca un appuntamento per dire com\'è andata' : '')}${partnerSelectAgenda()}<div class="wd-vista wd-chiudere">${corpo}</div>`);
+  collegaAgenda([]);
+  collegaGiornoV5([]);   // [data-chiudere] apre «Com'è andata?» (foglioEvento), come nel Giorno
+}
+function collegaVistaWd(oggi) {
+  const cosa = el => AG.cose.find(x => x.id === el.parentElement.dataset.wdCosa);
+  app.querySelectorAll('.wd-vista .cosa[data-wd-cosa] .spunta').forEach(b => { const c = cosa(b); if (c) b.onclick = () => spuntaCosa(c, { giorno: c.giorno > oggi ? c.giorno : oggi }); });
+  app.querySelectorAll('.wd-vista .cosa[data-wd-cosa] .testo').forEach(b => { const c = cosa(b); if (c) b.onclick = () => foglioCosa(c, oggi); });
+}
+
+// Il trascinamento delle viste nuove: dito fermo 450 ms (iPhone, iPad), sul Mac premi e trascina. Si lascia su un giorno (Prossimi) o su una colonna (Compiti).
+const WD = { t: null };
+function wdPresa(ev) {
+  if (typeof ST === 'undefined' || ST.tab !== 'agenda' || !vistaSezione() || document.querySelector('.velo') || vediTutti() || (typeof soloGuardo === 'function' && soloGuardo())) return null;
+  const el = ev.target.closest && ev.target.closest('.wd-vista .cosa[data-wd-cosa], .wd-vista .ag-imp[data-wd-sposta]');
+  if (!el || ev.target.closest('.spunta')) return null;
+  return el;
+}
+function wdPosto(x, y) {
+  const el = document.elementFromPoint(x, y), p = el && el.closest && el.closest('[data-wd-posto]');
+  return p ? { el: p, chi: p.dataset.wdPosto } : null;
+}
+function wdInizia() {
+  const t = WD.t, f = t.el.cloneNode(true);
+  f.classList.add('pn-fantasma', 'wd-fantasma'); f.classList.remove('presa'); f.removeAttribute('data-wd-cosa'); f.removeAttribute('data-evento');
+  f.style.width = Math.min(260, t.el.offsetWidth) + 'px';
+  document.body.appendChild(f);
+  t.el.classList.add('presa'); document.body.classList.add('sto-trascinando');
+  Object.assign(t, { avviato: true, fantasma: f });
+  try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+  wdMuovi(t.x, t.y);
+}
+function wdMuovi(x, y) {
+  const t = WD.t; t.x = x; t.y = y;
+  if (!t.avviato) return;
+  if (y < 90) window.scrollBy(0, -14); else if (y > window.innerHeight - 110) window.scrollBy(0, 14);   // vicino al bordo la pagina scorre (iPhone: le colonne sono una sotto l'altra)
+  t.fantasma.style.left = (x - 30) + 'px'; t.fantasma.style.top = (y - 20) + 'px';
+  if (t.acceso) t.acceso.classList.remove('pn-bersaglio');
+  t.posto = wdPosto(x, y);
+  t.acceso = t.posto ? t.posto.el : null;
+  if (t.acceso) t.acceso.classList.add('pn-bersaglio');
+}
+async function wdLascia() {
+  const t = WD.t; WD.t = null;
+  if (!t) return;
+  clearTimeout(t.timer);
+  if (!t.avviato) return;
+  TR.dopoClic = Date.now();   // il clic che segue il rilascio non apre il foglio
+  t.fantasma.remove(); t.el.classList.remove('presa'); if (t.acceso) t.acceso.classList.remove('pn-bersaglio');
+  document.body.classList.remove('sto-trascinando');
+  if (!t.posto) return;
+  const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), [tipo, dove] = t.posto.chi.split(':');
+  if (t.el.dataset.wdCosa) {
+    const c = AG.cose.find(x => x.id === t.el.dataset.wdCosa);
+    if (!c) return;
+    if (dove === 'fatti') return c.fatto_il ? null : spuntaCosa(c, { giorno: c.giorno > oggi ? c.giorno : oggi });
+    const col = A.colonneCompiti(AG.cose, oggi);
+    const dopo = tipo === 'g' ? { giorno: dove, scala: 'giorno', fatto_il: null }
+      : dove === 'oggi' ? { giorno: oggi, scala: 'giorno', fatto_il: null }
+      : dove === 'settimana' ? { giorno: col.lun, scala: 'settimana', ora: null, fatto_il: null }
+      : { giorno: col.mese0, scala: 'mese', ora: null, fatto_il: null };
+    if (tipo === 'g' && dove < oggi) return mostraToast('Questo giorno è già passato');
+    const prima = { giorno: c.giorno, scala: c.scala || 'giorno', ora: c.ora || null, fatto_il: c.fatto_il || null };
+    if (Object.keys(dopo).every(k => (dopo[k] || null) === (prima[k] || null))) return;   // lasciato dov'era
+    const scrivi = v => dbq('sposta compito', supa.from('cose_da_fare').update(v).eq('id', c.id));
+    if ((await scrivi(dopo)).error) return mostraToast('Non spostato: controlla la connessione e riprova.');
+    Object.assign(c, dopo);
+    const dove2 = tipo === 'g' ? giornoBreve(dove).toLowerCase() : { oggi: 'oggi', settimana: 'questa settimana', mese: 'questo mese' }[dove];
+    azioneDaRifare(`«${c.testo}»: ${dove2}`, async () => {
+      if ((await scrivi(prima)).error) { mostraToast('Annullamento non riuscito: controlla la connessione e riprova.'); return false; }
+      Object.assign(c, prima); disegnaAgenda();
+    }, async () => { if ((await scrivi(dopo)).error) return false; Object.assign(c, dopo); }, disegnaAgenda);
+    return disegnaAgenda();
+  }
+  // un impegno (Prossimi): stesso orario, un altro giorno; lo spostamento di sempre (eseguiSposta, con «Annulla»)
+  if (tipo !== 'g') return;
+  const e = eventoDaBlocco(t.el.dataset.evento, t.el.dataset.wdGiorno);
+  if (!e) return;
+  const p = A.partiRoma(e.tipo_azione === 'Contatto' && e.data_scelta ? e.data_scelta : e.inizio);
+  if (p.giorno === dove) return;
+  if (A.controllaGiorno(dove)) return mostraToast(A.controllaGiorno(dove));
+  return eseguiSposta(e, dove, p.ora, durataDi(e), async () => { await apriAgenda(oggi); });
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('touchstart', ev => {
+    const el = wdPresa(ev); if (!el || ev.touches.length > 1) return;
+    const t = ev.touches[0];
+    WD.t = { el, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, avviato: false, timer: setTimeout(() => { if (WD.t && WD.t.el === el) wdInizia(); }, 450) };
+  }, { passive: true });
+  document.addEventListener('touchmove', ev => {
+    const p = WD.t; if (!p) return;
+    const t = ev.touches[0];
+    if (!p.avviato) { if (Math.abs(t.clientX - p.x0) > 8 || Math.abs(t.clientY - p.y0) > 8) { clearTimeout(p.timer); WD.t = null; } return; }   // scorre la pagina
+    ev.preventDefault();
+    wdMuovi(t.clientX, t.clientY);
+  }, { passive: false });
+  document.addEventListener('touchend', () => { if (WD.t) wdLascia(); });
+  document.addEventListener('touchcancel', () => { if (WD.t) { WD.t.posto = null; wdLascia(); } });
+  document.addEventListener('mousedown', ev => {
+    if (ev.button !== 0 || (ev.sourceCapabilities && ev.sourceCapabilities.firesTouchEvents)) return;
+    const el = wdPresa(ev); if (!el) return;
+    WD.t = { el, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, avviato: false, mouse: true };
+  });
+  document.addEventListener('mousemove', ev => {
+    const p = WD.t; if (!p || !p.mouse) return;
+    if (!ev.buttons) { WD.t = null; return; }
+    if (!p.avviato) { if (Math.abs(ev.clientX - p.x0) + Math.abs(ev.clientY - p.y0) < 6) return; p.x = ev.clientX; p.y = ev.clientY; wdInizia(); }
+    ev.preventDefault();
+    wdMuovi(ev.clientX, ev.clientY);
+  });
+  document.addEventListener('mouseup', () => { if (WD.t && WD.t.mouse) wdLascia(); });
 }
 // ── Modello Woday, fase 3 (Ignazio 28/11/2026, «ok, proviamo così»): «Pianifica la settimana», un metodo solo per programmare e pianificare ──
 // Due passi: «1 · Spazi» è «Programmare la settimana» di sempre (preparaSettimana: PM, Consulenze, serate, Telefonate); «2 · Persone» è nuovo: chi ha il
@@ -2995,6 +3243,7 @@ function collegaAgenda(eventi) {
   collegaPartnerSelect();
   su('ag-nuovo', foglioAggiungi);   // nota 005: un solo ingresso, a livelli
   su('ag-cerca', foglioCercaAgenda);   // v5: la lente della testata (nota 098)
+  collegaSezioni(app);   // nota 218: la barra delle sezioni (o le pastiglie) e «Cerca… ⌘K»
   // v5 (testaAgendaV5): «‹ Oggi», il feedback, Giorno · Settimana · Mese · Anno (cambiaVista, come dal menu)
   su('v5-indietro', () => { ST.tab = 'oggi'; LS.ritorno = null; vaiAlPrimoLivello(); mostraTab(); window.scrollTo(0, 0); });
   su('o5-feedback', () => foglioSegnala());

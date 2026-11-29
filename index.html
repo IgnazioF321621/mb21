@@ -2831,6 +2831,52 @@
   .pn-fantasma .pn-dove { flex-basis: 100%; font-size: 12px; font-weight: 700; color: var(--z-agenda); padding-left: 40px; }
   .pn-fantasma .pn-dove:empty { display: none; }
   .ag-sev.pn-bersaglio { outline: 2.5px solid var(--z-agenda); outline-offset: 1px; z-index: 5; }
+  /* ── Nota Pagine 218 (Ignazio 29/11/2026, modello Woday): le sezioni dell'Agenda. iPhone e iPad in verticale: una fila di pastiglie nella testata;
+     Mac e iPad in orizzontale (≥ 1000 px): la barra a sinistra. Prossimi 7 giorni (un riquadro per giorno), Compiti in colonne, Da chiudere. ── */
+  .wd-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 10px; padding: 0 16px; }
+  .wd-chips::-webkit-scrollbar { display: none; }
+  .wd-chips button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255,255,255,.2); color: #fff; font: inherit; font-size: 13.5px; font-weight: 700; }
+  .wd-chips button svg.ic { width: 16px; height: 16px; }
+  .wd-chips button b { font-size: 11.5px; background: rgba(255,255,255,.3); border-radius: 999px; padding: 1px 7px; }
+  .wd-chips button.scelta { background: #fff; color: var(--zc); }
+  .wd-chips button.scelta b { background: var(--sfondo); }
+  .wd-lay { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 16px; }
+  .wd-barra { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; background: var(--superficie); border-radius: var(--raggio-card); box-shadow: var(--ombra-card); padding: 10px; }
+  .wd-cerca { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; margin-bottom: 6px; border: 1px solid var(--bordo); border-radius: 12px; background: var(--superficie-2); color: var(--testo-tenue); font: inherit; font-size: 14px; cursor: pointer; }
+  .wd-cerca svg.ic { width: 16px; height: 16px; flex: none; }
+  .wd-cerca span { flex: 1; text-align: left; }
+  .wd-cerca kbd { font: inherit; font-size: 11px; border: 1px solid var(--bordo); background: var(--superficie); border-radius: 6px; padding: 1px 6px; }
+  .wd-voce { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: var(--testo); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+  .wd-voce svg.ic { width: 19px; height: 19px; flex: none; }
+  .wd-voce span { flex: 1; }
+  .wd-voce b { font-size: 12.5px; font-weight: 600; color: var(--testo-tenue); }
+  .wd-voce.rossa b { background: var(--pericolo); color: #fff; border-radius: 999px; padding: 1px 7px; }
+  .wd-voce:hover { background: var(--superficie-2); }
+  .wd-voce.scelta { background: #E6F0FB; color: var(--z-agenda); }
+  .wd-voce.scelta b { color: var(--z-agenda); }
+  .wd-lay .pn-lay { grid-template-columns: minmax(0, 1fr) 260px; }   /* con la barra a sinistra, «Pianifica» va a destra (come l'Inbox di Woday) */
+  .wd-lay .pn-lay > .pn-col { order: 2; }
+  .wd-titolo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 14px 0 12px; }
+  .wd-titolo h1 { margin: 0; }
+  .wd-titolo small { color: var(--testo-soft); font-size: 13px; }
+  .wd-giorno .a5-gr-apri span { color: var(--testo-tenue); font-weight: 600; }
+  .wd-giorno .ag-impegni { box-shadow: none; padding: 0; margin: 0; border-radius: 0; background: none; }
+  .wd-giorno .ag-foglio { margin: 0; }
+  .wd-vuoto { color: var(--testo-tenue); font-size: 13.5px; margin: 4px 0 6px; }
+  .wd-colonne { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+  .wd-col { background: var(--superficie); border-radius: 18px; box-shadow: var(--ombra-card); padding: 10px 12px 6px; min-height: 80px; }
+  .wd-col h2 { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 800; color: var(--testo-soft); text-transform: uppercase; letter-spacing: .04em; margin: 2px 0 2px; }
+  .wd-col h2 b { font-weight: 700; color: var(--testo-tenue); }
+  .wd-col .ag-foglio { margin: 0; }
+  .wd-col.fatti { background: var(--superficie-2); box-shadow: none; border: 1px solid var(--bordo); }
+  .wd-fatti { border: 0; background: none; font: inherit; color: inherit; padding: 0; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+  .wd-piu { display: block; margin: 4px 0 6px; }
+  .wd-vista .cosa[data-wd-cosa]:not(.fatta), .wd-vista .ag-imp[data-wd-sposta] { cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .wd-vista .presa { opacity: .35; }
+  .wd-vista .pn-bersaglio { outline: 2.5px solid var(--z-agenda); outline-offset: 2px; }
+  .wd-fantasma { padding: 6px 12px; border-radius: 14px; display: flex; align-items: center; gap: 10px; }
+  .wd-fantasma .spunta { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #4fb3a9; background: none; }
+  .wd-fantasma button { border: 0; background: none; font: inherit; text-align: left; padding: 0; }
   .ag-sev.ag-cosa-sev { background: var(--superficie); border: 1.5px dashed #E8890C; color: #7A4504; }
   /* fase 3 Woday, la veste dei Giorni (solo .gg-crono: la Settimana resta com'era): blocchi più morbidi e ariosi, spazi a righe, testata del giorno più grande */
   .gg-crono .ag-sev { border-radius: 9px; padding: 4px 6px; font-size: 11.5px; line-height: 1.25; }
@@ -3018,6 +3064,7 @@
     html.v5 body { overflow-x: clip; }
     html.v5 main { max-width: 760px; }
     html.v5 main:has(.pn-lay) { max-width: none; }   /* fase 3 Woday: iPad verticale con la colonna «Pianifica» */
+    html.v5 .wd-colonne { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* nota 218: i Compiti in colonne, due per riga sull'iPad in verticale */
     html.v5 nav { left: calc(50% - 260px); right: calc(50% - 260px); }
     html.v5 .v5-testa { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); padding-left: calc(50vw - 50% + 16px); padding-right: calc(50vw - 50% + 16px); }
     html.v5 .o5-riquadri { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
@@ -3039,6 +3086,9 @@
     html.v5 main:has(.o5), html.v5 main:has(.o5-tessere), html.v5 main:has(.ss-giorni), html.v5 main:has(.mm-griglia) { max-width: 1120px; }
     html.v5 main:has(.pn-lay) { max-width: 1280px; }   /* fase 3 Woday: colonna «Pianifica» + griglia */
     html.v5 .pn-lay { grid-template-columns: 280px minmax(0, 1fr); }
+    html.v5 main:has(.wd-lay) { max-width: 1360px; }   /* nota 218: la barra delle sezioni a sinistra */
+    html.v5 .wd-colonne { grid-template-columns: repeat(4, minmax(0, 1fr)); }   /* e le quattro colonne dei Compiti affiancate */
+    html.v5 .wd-lay .pn-lay { grid-template-columns: minmax(0, 1fr) 270px; }
     html.v5 .o5-riquadri { grid-template-columns: repeat(6, minmax(0, 1fr)); }   /* sei parti: Contatti e Agenda metà riga ciascuno, le altre un terzo */
     html.v5 .o5-riquadri > .o5-contatti, html.v5 .o5-riquadri > .o5-agenda { grid-column: span 3; }
     html.v5 .o5-coppia > .o5-r, html.v5 .o5-coppia.uno > .o5-r { grid-column: span 2; }
