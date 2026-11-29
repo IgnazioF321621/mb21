@@ -138,7 +138,7 @@ const fs = require('node:fs'), path = require('node:path');
 
   prova('Nota 168: la sessione di telefonate senza persone entra come «[MB] Sessione di telefonate», senza nome; lo stesso elenco dei tipi in calendario_righe', () => {
     const r = F.eventoSpazio(sp({ tipo: 'Telefonate', nome: 'non si usa', durata: 90 }), ADESSO);
-    assert.equal(campo(r, 'SUMMARY'), 'SUMMARY:[MB] Sessione di telefonate');
+    assert.equal(campo(r, 'SUMMARY'), 'SUMMARY:[MB] Lista e Contatti');   // nota 222: il nome nuovo
     assert.equal(campo(r, 'DTEND'), 'DTEND;TZID=Europe/Rome:20261007T213000');   // un'ora e mezza
     assert.ok(F.TIPI_SPAZIO_NEL_CALENDARIO.includes('Telefonate'));
     const mig = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261101211000_calendario_telefonate.sql'), 'utf8');

@@ -73,7 +73,7 @@ export function evento(a: Azione, adesso: Date, persone: Azione[] = [a]) {
 // Nota Pagine 168 (Ignazio 01/11, «si»): anche la «Sessione di telefonate» (tipo `Telefonate`) finché è senza persone; con le persone è un appuntamento.
 // Lo stesso elenco sta in `calendario_righe` (migrazione 20261101211000): si cambiano insieme.
 export const TIPI_SPAZIO_NEL_CALENDARIO = ['Team', 'LOS', 'SdS/OPEN', 'Telefonate'];
-const NOME_SPAZIO: Record<string, string> = { 'Team': 'Incontro di Team', 'LOS': 'Incontro LdS', 'SdS/OPEN': 'SdS/OPEN', 'Telefonate': 'Sessione di telefonate' };
+const NOME_SPAZIO: Record<string, string> = { 'Team': 'Incontro di Team', 'LOS': 'Incontro LdS', 'SdS/OPEN': 'SdS/OPEN', 'Telefonate': 'Lista e Contatti' };   // nota Pagine 222: il nome che si legge (il tipo resta 'Telefonate')
 export type Spazio = { id: string; tipo: string; inizio: string; durata: number | null; nome?: string | null; luogo?: string | null };
 export function eventoSpazio(s: Spazio, adesso: Date) {
   const nomeTipo = NOME_SPAZIO[s.tipo] || s.tipo;

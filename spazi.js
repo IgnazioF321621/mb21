@@ -18,7 +18,9 @@
     'SdS/OPEN': { nome: 'SdS/OPEN', corto: 'SdS/OPEN', plurale: 'SdS/OPEN', sotto: 'Serata di sponsorizzazione / OPEN' },
     // Nota Pagine 168 (Ignazio 01/11, «si va bene»): un tempo per le proprie telefonate, da soli; aggiunte le persone (chi lavora con lui) diventa un
     // appuntamento «Appuntamento · Lista/Contatti» (PERSONE_DOPO) e lo spazio si toglie, come «Metti un nome» dei Piani Marketing
-    'Telefonate': { nome: 'Sessione di telefonate', corto: 'Telefonate', plurale: 'Sessioni di telefonate', f: true, uno: 'la sessione di telefonate', tanti: 'sessioni di telefonate', piccolo: 'sessione di telefonate', sotto: 'Le tue telefonate' },
+    // Nota Pagine 222 (Ignazio 29/11/2026: «le sessioni di telefonate devono diventare Lista e Contatti»): cambia solo il nome che si legge, ovunque (anche il
+    // calendario, formato.ts); nel database il tipo resta 'Telefonate'. Nella griglia stretta il corto «Lista».
+    'Telefonate': { nome: 'Lista e Contatti', corto: 'Lista', plurale: 'Lista e Contatti', f: true, uno: 'la Lista e Contatti', tanti: 'Lista e Contatti', piccolo: 'Lista e Contatti', sotto: 'Le tue telefonate' },
   };
   const CON_PERSONA = ['Piano Marketing', 'Consulenza PRD'];   // spazi da riempire con un nome
   const DI_GRUPPO = ['Team', 'LOS'];

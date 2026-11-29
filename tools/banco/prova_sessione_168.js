@@ -15,18 +15,18 @@ const SETT = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-0
 
 prova('la sessione di telefonate: un tipo in più nel foglio, in fondo; senza persona e senza nome; dopo diventa «Appuntamento · Lista/Contatti»', () => {
   assert.deepEqual(S.DA_PREPARARE.at(-1), 'Telefonate');
-  assert.equal(S.nome('Telefonate'), 'Sessione di telefonate');
+  assert.equal(S.nome('Telefonate'), 'Lista e Contatti');   // nota 222: il nome nuovo
   assert.equal(S.daRiempire('Telefonate'), false); assert.equal(S.puoAvereNome('Telefonate'), false);
   assert.deepEqual(S.PERSONE_DOPO.Telefonate, { tipo: 'Appuntamento', modalita: 'Lista/Contatti' });
   assert.ok(A.tipiPer('Partner').includes('Appuntamento') && A.sottotipiPer('Appuntamento').includes('Lista/Contatti'));   // tipo e sottotipo esistono già
   const r = S.righeNuove('io', SETT, [{ tipo: 'Telefonate', giorno: '2026-11-03', ora: '18:00' }], [], '2026-11-02', { sds: false });
   assert.deepEqual(r.map(x => [x.tipo, x.durata, 'nome' in x]), [['Telefonate', 60, false]]);
-  assert.equal(S.riassunto(r), '1 sessione di telefonate');
+  assert.equal(S.riassunto(r), '1 Lista e Contatti');
 });
 prova('nella card «Programma della settimana» e tra quello che c\'è già nel giorno', () => {
   const sp = { id: 's1', tipo: 'Telefonate', inizio: A.isoDaRoma('2026-11-03', '18:00'), durata: 90 };
-  assert.deepEqual(S.programma(SETT, [], [sp]).righe.map(x => x.testo), ['Sessione di telefonate: mar 3 alle 18:00']);
-  assert.deepEqual(S.giaNelGiorno('2026-11-03', [sp], [], []), [{ ora: '18:00', testo: 'Sessione di telefonate' }]);
+  assert.deepEqual(S.programma(SETT, [], [sp]).righe.map(x => x.testo), ['Lista e Contatti: mar 3 alle 18:00']);
+  assert.deepEqual(S.giaNelGiorno('2026-11-03', [sp], [], []), [{ ora: '18:00', testo: 'Lista e Contatti' }]);
 });
 prova('il difetto visto: un Piano Marketing con due persone è UNA riga «Piano Marketing · fissato» (come nell\'Agenda); due PM diversi restano due', () => {
   const pm = (id, contatto, ora = '21:00', modalita = 'PM Casa/Pull') => ({ id, user_id: 'io', contatto_id: contatto, tipo_azione: 'Piano Marketing', modalita, inizio: A.isoDaRoma('2026-11-04', ora) });
@@ -40,13 +40,13 @@ prova('il foglio della sessione: «Aggiungi persone» apre il modulo già compil
   try {
     P.foglioSpazio('st1'); await attendi();
     const f = P.fogli.at(-1);
-    assert.match(f.innerHTML, /<h3>Sessione di telefonate<\/h3>/);
+    assert.match(f.innerHTML, /<h3>Lista e Contatti<\/h3>/);
     assert.match(f.innerHTML, /id="sp-persone">\[?[^<]*<?[\s\S]*?Aggiungi persone<\/button>/);
     assert.match(f.innerHTML, /id="sp-togli">Togli la sessione<\/button>/);
     assert.doesNotMatch(f.innerHTML, /id="sp-nome"|id="sp-serata"/);
     await f.clic('#sp-persone'); await attendi(); await attendi();
     const v = P.fogli.at(-1);
-    assert.match(v.innerHTML, /<small>Sessione di telefonate<\/small>/); assert.match(v.innerHTML, /Con chi\?/);   // prima la persona, come nel modulo nuovo
+    assert.match(v.innerHTML, /<small>Lista e Contatti<\/small>/); assert.match(v.innerHTML, /Con chi\?/);   // prima la persona, come nel modulo nuovo
     const persona = P.finto.contatti.find(c => c.categoria === 'Partner');
     P.scelta.persona = persona; await v.clic('#na-scegli'); await attendi(); await attendi(); P.scelta.persona = null;
     const ap = v.querySelector('#na-altro-apri'); if (ap && /aria-expanded="false"/.test(v.innerHTML)) await ap.onclick();

@@ -12,7 +12,7 @@ const blocchi = h => [...h.matchAll(/<button class="ag-sev[^"]*"[^>]*>([\s\S]*?)
 
 prova('le parole brevi: quelle del conto per gli appuntamenti, una per tipo di spazio', () => {
   assert.deepEqual(['Piano Marketing', 'Consulenza PRD', 'Appuntamento', 'Follow Up', 'Contatto', 'Laboratorio'].map(A.tipoCorto), ['PM', 'Consulenza', 'Appuntamento', 'Follow Up', 'Contatto', 'Laboratorio']);
-  assert.deepEqual(Object.keys(S.TIPI).map(t => S.TIPI[t].corto), ['PM', 'Consulenza', 'Team', 'LdS', 'SdS/OPEN', 'Telefonate']);
+  assert.deepEqual(Object.keys(S.TIPI).map(t => S.TIPI[t].corto), ['PM', 'Consulenza', 'Team', 'LdS', 'SdS/OPEN', 'Lista']);   // nota 222: «Lista» per la Lista e Contatti
 });
 prova('spazi e appuntamenti dicono cos\'è; un PM con due persone li nomina tutti e due; il conto ha incontri e spazi, il PM a due una volta', () => {
   const s = P.AG.settimana, prima = { spazi: P.AG.spazi, azioni: P.AG.azioni };
