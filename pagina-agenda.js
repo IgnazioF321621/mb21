@@ -2928,7 +2928,10 @@ function foglioEvento(e, solo) {
   const velo = document.createElement('div');
   velo.className = 'velo';
   document.body.appendChild(velo);
-  const chiudi = () => velo.remove();
+  // Nota Pagine 217 (Ignazio 29/11/2026, modello Woday: l'appuntamento si porta dietro i suoi compiti): se un compito della persona cambia qui,
+  // chiudendo il foglio l'Agenda dietro si rilegge (i Compiti del giorno la mostrano)
+  let compitiCambiati = false;
+  const chiudi = () => { velo.remove(); if (compitiCambiati) apriAgenda(AG.giorno); };
   velo.onclick = ev => { if (ev.target === velo) chiudi(); };
   // toccando un esito il foglio sparisce subito: il resto del flusso (prossimo appuntamento, vendita…) trova la scena libera
   velo.addEventListener('click', ev => { if (ev.target.closest('[data-esito]')) velo.style.display = 'none'; }, true);
@@ -2937,14 +2940,24 @@ function foglioEvento(e, solo) {
     velo.innerHTML = `<div class="foglio alto ${classeCat(cat)}">
       <div class="testa-foglio"><h3>${esc(r.titolo)}</h3><button id="fe-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
       <p>${esc(dataLunga(giorno))} · ${esc(A.orario(e))} · ${escIcone(r.sotto)}</p>
-      ${extraEvento(e)}</div>`;
+      ${extraEvento(e)}
+      ${e.contatto_id ? `<div class="fe-compiti"><h4>Compiti di ${esc((e.contatti && e.contatti.nome) || 'questa persona')}</h4><div id="fe-cose"></div></div>` : ''}</div>`;
     velo.querySelector('#fe-x').onclick = chiudi;
+    compitiEvento();
     collegaComandiEvento(velo, e, async () => {
       chiudi();
       await apriAgenda(giorno);
       const agg = AG.azioni.find(x => x.id === e.id);   // se manca un passo (PM «Fatto» → risultato) si riapre
       if (agg && A.esitoDaDare(agg, FATTO_APERTO.has(e.id))) foglioEvento({ ...agg, quando: e.quando }, solo);   // nota 144: regola condivisa con la scheda
     }, disegna);
+  };
+  // Nota 217: i compiti aperti della persona (e quelli fatti oggi) con la spunta e «+ Un compito» già legato a lei: lo stesso pezzo della scheda
+  // della Lista e di «Prossimo» in Oggi (cosePersonaHtml), una lettura piccola all'apertura del foglio
+  const compitiEvento = () => {
+    const posto = velo.querySelector('#fe-cose');
+    if (!posto || typeof cosePersonaHtml !== 'function') return;
+    cosePersonaHtml({ id: e.contatto_id, user_id: e.user_id || visto().id }, { posto, dentro: true, ancora: () => velo.isConnected,
+      ridisegna: async () => { compitiCambiati = true; compitiEvento(); } });
   };
   disegna();
 }

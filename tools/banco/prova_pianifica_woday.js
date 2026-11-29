@@ -192,4 +192,12 @@ prova('Woday fase 5: la durata tirando il bordo in basso (Giorno, Giorni, Settim
   assert.match(IDX, /\.ag-ore \.si-allunga::after/);
 });
 
+prova('Nota 217: nel foglio dell\'appuntamento i compiti della persona («Compiti di …»), con lo stesso pezzo della scheda (cosePersonaHtml); chiuso, l\'Agenda si rilegge se sono cambiati', () => {
+  const f = funzione(PAG, 'function foglioEvento');
+  assert.match(f, /e\.contatto_id \? `<div class="fe-compiti"><h4>Compiti di \$\{esc\(\(e\.contatti && e\.contatti\.nome\) \|\| 'questa persona'\)\}<\/h4><div id="fe-cose"><\/div><\/div>` : ''/);
+  assert.match(f, /cosePersonaHtml\(\{ id: e\.contatto_id, user_id: e\.user_id \|\| visto\(\)\.id \}, \{ posto, dentro: true, ancora: \(\) => velo\.isConnected,/);
+  assert.match(f, /const chiudi = \(\) => \{ velo\.remove\(\); if \(compitiCambiati\) apriAgenda\(AG\.giorno\); \};/);
+  assert.match(IDX, /\.fe-compiti \{ margin-top: 14px;/);
+});
+
 console.log(`\n${ok} prove superate`);
