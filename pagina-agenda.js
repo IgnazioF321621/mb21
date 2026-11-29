@@ -3683,11 +3683,42 @@ async function foglioAggiungi(da) {
   return nuovoAppuntamento({ ...quando, ...(k === 'team' ? { condividi: 'team' } : {}) });   // con `durata` se trascinato (Woday fase 4)
 }
 
-// «Una cosa da fare» dal «+» (v5, nota 098): apre il campo di sempre del Da fare della vista che si guarda (nel Giorno «+ Una cosa da fare»)
+// «Una cosa da fare» dal «+» (v5, nota 098): apre il campo di sempre del Da fare della vista che si guarda (nel Giorno «+ Una cosa da fare»).
+// Nota Pagine 223 (Ignazio 29/11/2026, sulla sezione Compiti: «se si clicca sul + e compito non si apre nulla»): prima cercava solo il campo con la scala
+// della vista, che nelle sezioni nuove (nota 218) e nei Giorni non c'è. Ora: in Compiti il campo della colonna «Oggi», in Abitudini «+ Un'abitudine»;
+// dove la vista non ha un campo (Giorni, Prossimi 7 giorni, Feedback, Da chiudere, Tag) un foglio piccolo con il campo di sempre (foglioNuovoCompito).
+// Giorno, Settimana, Mese e Anno come prima.
 function apriCampoCosa() {
   if (AG.vista === 'giorno') { AG.cosaAperta = AG.giorno; disegnaAgenda(); }
-  const campo = app.querySelector(`.ag-cosa-nuova[data-scala="${AG.vista || 'giorno'}"] input`);
-  if (campo) { if (campo.scrollIntoView) campo.scrollIntoView({ block: 'center' }); campo.focus(); }
+  if (AG.vista === 'compiti') { AG.cosaAperta = 'wd-oggi'; disegnaAgenda(); }
+  const sel = AG.vista === 'compiti' ? '.wd-col .ag-cosa-nuova input' : AG.vista === 'abitudini' ? '.ab-nuova input' : `.ag-cosa-nuova[data-scala="${AG.vista || 'giorno'}"] input`;
+  const campo = app.querySelector(sel);
+  if (campo) { if (campo.scrollIntoView) campo.scrollIntoView({ block: 'center' }); campo.focus(); return; }
+  if (AG.vista === 'abitudini') return;   // le abitudini si stanno leggendo (o si guarda soltanto): il campo arriva con loro
+  foglioNuovoCompito(vistaSezione() ? MB21Coda.oggiRoma() : AG.giorno);
+}
+// Il foglio piccolo del «+ Compito» (nota 223): lo stesso campo «Nuovo compito…» con «Tipo ▾» (nuovaCosaHtml, aggiungiCosa), un compito del `giorno`
+// (nei Giorni il primo giorno guardato, nelle sezioni oggi). Salvato, si chiude e la pagina si ridisegna; la freccia ↶ non serve (si toglie dal suo foglio).
+function foglioNuovoCompito(giorno) {
+  const oggi = MB21Coda.oggiRoma();
+  const velo = document.createElement('div');
+  velo.className = 'velo';
+  velo.innerHTML = `<div class="foglio"><div class="testa-foglio"><h3>Nuovo compito</h3><button id="nc-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
+    <p class="na5-aiuto" style="margin:0 0 10px">Per ${esc(titoloGiorno(giorno, oggi).toLowerCase())}</p>
+    <div class="ag-foglio">${nuovaCosaHtml('giorno', MB21Agenda.SEGNAPOSTO_COMPITO)}</div></div>`;
+  document.body.appendChild(velo);
+  const chiudi = () => velo.remove();
+  velo.onclick = ev => { if (ev.target === velo) chiudi(); };
+  velo.querySelector('#nc-x').onclick = chiudi;
+  collegaLegamiNuova(velo);
+  const form = velo.querySelector('.ag-cosa-nuova');
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    if (!await aggiungiCosa(form, { giorno })) return;
+    chiudi();
+    disegnaAgenda();
+  };
+  const campo = form.querySelector('input'); if (campo) campo.focus();
 }
 // «Programmare la settimana» (Agenda P6, Ignazio 23/10/2026; prima nota 005 a numeri e passi, 046, 022): una schermata sola. In cima si sceglie
 // cosa mettere (Piano Marketing già acceso); sotto i giorni che restano: un tocco sul giorno apre il campo ora dell'iPhone (la rotella, già sulla

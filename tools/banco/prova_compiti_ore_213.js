@@ -12,7 +12,7 @@ const prova = (nome, fn) => prove.push([nome, fn]);
 
 prova('«Nuovo compito…» in tutti i campi dei Compiti: Giorno, Oggi, Settimana/Mese, Pianifica e scheda contatto', () => {
   assert.equal(A.SEGNAPOSTO_COMPITO, 'Nuovo compito…');
-  assert.equal((PA.match(/nuovaCosaHtml\('giorno', MB21Agenda\.SEGNAPOSTO_COMPITO\)/g) || []).length, 2);
+  assert.equal((PA.match(/nuovaCosaHtml\('giorno', MB21Agenda\.SEGNAPOSTO_COMPITO\)/g) || []).length, 3);   // nota 223: anche il foglio piccolo del «+ Compito»
   assert.match(PA, /nuovaCosaHtml\(scala, MB21Agenda\.SEGNAPOSTO_COMPITO\)/);
   assert.match(PA, /nuovaCosaHtml\('settimana', MB21Agenda\.SEGNAPOSTO_COMPITO\)/);
   assert.match(PL, /<input type="text" placeholder="\$\{esc\(MB21Agenda\.SEGNAPOSTO_COMPITO\)\}" autocomplete="off">/);
