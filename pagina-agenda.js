@@ -996,8 +996,8 @@ function disegnaSettimana() {
     ${senzaLinguette() ? `<div class="a5-modo-riga">${colonnaSett ? '' : pianificaTastoHtml()}${interruttoreProgramma(modoProgramma())}</div>` : ''}
     ${richiamiAgenda(oggi)}
     ${senzaLinguette() && modoProgramma() === 'timeline' ? pianificaLayout(colonnaSett, `<div class="a5-crono s5">${grigliaSettimana(opz)}</div>`) : giorniSettimanaHtml(opz, oggi)}
-    <div class="ag-foglio">${scalaSopraHtml('mese', oggi)}${elencoDaFareHtml(senzaLinguette() ? 'Compiti' : 'Compiti di questa settimana', cose, 'settimana', g => `da sett. ${A.numeroSettimana(g)}`)}
-    </div>`;
+    ${colonnaSett ? '' : `<div class="ag-foglio">${scalaSopraHtml('mese', oggi)}${elencoDaFareHtml(senzaLinguette() ? 'Compiti' : 'Compiti di questa settimana', cose, 'settimana', g => `da sett. ${A.numeroSettimana(g)}`)}
+    </div>`}`;   // nota Pagine 224 (Ignazio 29/11: «visto che i compiti sono di lato a dx in calendario, li dobbiamo togliere da sotto»): con la colonna «Pianifica» a lato (3 · Compiti) sotto la griglia niente Compiti né riga del mese
   const griglia = `<div class="mb-crono ss-destra"><div class="mb-crono-titolo">${ic('agenda')} La settimana a orario</div>${grigliaSettimana(opz)}</div>`;
   // v5 (Ignazio 26/10): niente linguette; la settimana a orario è la Timeline dell'interruttore in testa (Elenco = la Settimana di sempre)
   if (!tre) html += senzaLinguette() ? '' : `<button class="mb-linguetta sx" id="mb-ling-sx" aria-label="Apri il menu dell'Agenda">${ic('freccia')}</button><button class="mb-linguetta dx" id="mb-ling-dx" aria-label="Apri la settimana a orario">${ic('freccia')}</button>`;
