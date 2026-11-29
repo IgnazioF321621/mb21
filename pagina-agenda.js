@@ -13,11 +13,16 @@ const AG = { telAperti: new Set(), giorno: null, settimana: [], azioni: [], pass
 
 
 async function apriAgenda(giorno) {
+  // nota Pagine 215 (Ignazio 29/11: dai Giorni il tocco «mi riporta nella schermata giorno»): nella vista Giorni un giorno già tra le colonne non le sposta
+  // (dopo un foglio, un esito o uno spostamento nello stesso tratto si resta con le stesse colonne); un giorno fuori le fa partire da lì, come prima
+  if (AG.vista === 'giorni' && giorno && AG.giorno && giorno > AG.giorno && giorno < MB21Agenda.spostaGiorno(AG.giorno, quantiGiorni())) giorno = AG.giorno;
   AG.giorno = giorno || AG.giorno || MB21Coda.oggiRoma();
   AG.oggiVisto = MB21Coda.oggiRoma();   // il giorno di Roma in cui è stata disegnata: serve a capire se al ritorno nell'app è passata la notte
   const mia = AG.richiesta = (AG.richiesta || 0) + 1;   // due aperture ravvicinate: disegna solo l'ultima (nota 021)
   if (!AG.vista) AG.vista = vistaSalvata();   // cantiere 37: si riapre come l'hai lasciata
-  if (!document.querySelector('.ag-settimana')) app.innerHTML = `<h1>Agenda</h1><div class="vuoto">Carico l'Agenda…</div>`;
+  // nota Pagine 215: «Carico l'Agenda…» solo se MB Plan non è già sullo schermo (qualsiasi vista: il titolo .sc-titolo c'è in tutte). Prima guardava solo la
+  // striscia della settimana del Giorno: nei Giorni e nella Settimana, dopo ogni trascinamento, la pagina (con le frecce ↶ ↷) spariva per la rilettura
+  if (!app.querySelector('.ag-settimana, .sc-titolo')) app.innerHTML = `<h1>Agenda</h1><div class="vuoto">Carico l'Agenda…</div>`;
   try { await caricaAgenda(); }
   catch (e) {
     console.error('[MB21] MB Plan', e);
@@ -1390,11 +1395,23 @@ function collegaGrigliaSettimana(radice, prima) {
   segnaBordi(radice);   // Woday fase 5
   // nota 195: un impegno ricevuto apre il suo foglio («Partecipi?»), come nel Giorno
   radice.querySelectorAll('.ag-sev[data-ricevuto]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); const r = ricevutoDaChiave(b.dataset.ricevuto); if (r) { prima(); foglioRicevuto(r); } }; });
+  const neiGiorni = AG.vista === 'giorni';
   radice.querySelectorAll('.ag-sev:not([data-ricevuto])').forEach(b => {
     b.onclick = async ev => {
       ev.stopPropagation(); prima();
       if (b.dataset.tel) AG.telAperti.add(b.dataset.tel);   // nota 212: il blocco «3 tel.» apre il giorno con le telefonate già aperte
       const g = b.dataset.giorno || b.dataset.vai, id = b.dataset.evento;
+      // Nota Pagine 215 (Ignazio 29/11: «se io tocco il contatto, l'appuntamento, mi riporta nella schermata giorno, pur essendo in quella dei giorni»): nei
+      // Giorni si resta nei Giorni, stesso giorno e stesse colonne, come nel Giorno: l'appuntamento apre il suo foglio, il blocco telefonate si apre al suo
+      // posto, lo spazio apre il suo foglio, il compito con l'ora si spunta. «N impegni» (molti) apre il giorno come prima; la Settimana come prima (nota 183).
+      if (neiGiorni) {
+        if (b.dataset.tel) return disegnaAgenda();
+        if (b.dataset.spazioId) return foglioSpazio(b.dataset.spazioId);
+        const c = b.dataset.cosaSev && (AG.cose || []).find(x => x.id === b.dataset.cosaSev);
+        if (c) return spuntaCosa(c);
+        const e = id && AG.azioni.find(x => x.id === id);
+        if (e) return foglioEvento(A.eventiDelGiorno([e], g)[0] || e);
+      }
       AG.vista = 'giorno'; AG.aperta = id || null; AG.portato = null;
       await apriAgenda(g);
       const e = id && AG.azioni.find(x => x.id === id);
@@ -1534,11 +1551,11 @@ async function finePosaTelefonate(b, velo) {
   const scrivi = righe => Promise.all(righe.map(r => dbq('sposta telefonate', supa.from('azioni').update({ inizio: r.inizio, fine: r.fine, confermato_il: r.confermato_il }).eq('id', r.id))));
   if (velo) velo.remove();
   if ((await scrivi(dopo)).some(r => r.error)) { mostraToast('Non spostate: controlla la connessione e riprova.'); return apriAgenda(AG.giorno); }
-  await apriAgenda(AG.giorno);
   mostraToast(`${b.tel.length} telefonate: ${giornoBreve(b.giorno).toLowerCase()} dalle ${A.partiRoma(dopo[0].inizio).ora}`, async () => {
-    if ((await scrivi(prima)).some(r => r.error)) mostraToast('Annullamento non riuscito: controlla la connessione e riprova.');
+    if ((await scrivi(prima)).some(r => r.error)) { mostraToast('Annullamento non riuscito: controlla la connessione e riprova.'); await apriAgenda(AG.giorno); return false; }
     await apriAgenda(AG.giorno);
-  });
+  });   // nota 215: la freccia ↶ pronta prima della rilettura
+  await apriAgenda(AG.giorno);
 }
 async function finePosaAppuntamento(b, velo) {
   const A = MB21Agenda, e = b.e, ora = A.daMinuti(b.min), g = b.giorno;
@@ -1589,9 +1606,16 @@ async function fineBlocco() {
     const inizio = A.isoDaRoma(AG.giorno, ora);
     const { error } = await dbq('sposta spazio', supa.from('spazi').update({ inizio }).eq('id', x.id));
     if (error) { mostraToast('Ora non salvata: riprova.'); return ridisegnaDopoBlocco(velo); }
+    const primaS = x.inizio;
     x.inizio = inizio;
-    mostraToast(`${MB21Spazi.titolo(x)}: alle ${ora}`);
-    return ridisegnaDopoBlocco(velo);
+    ridisegnaDopoBlocco(velo);
+    // nota Pagine 215: anche lo spazio spostato nel Giorno si annulla con la freccia ↶ (prima il messaggio era senza «Annulla»), come in Giorni e Settimana
+    return mostraToast(`${MB21Spazi.titolo(x)}: alle ${ora}`, async () => {
+      const { error: e2 } = await dbqAvvisa('annulla sposta spazio', supa.from('spazi').update({ inizio: primaS }).eq('id', x.id), 'Annullamento non riuscito: controlla la connessione e riprova.');
+      if (e2) return false;
+      x.inizio = primaS;
+      disegnaAgenda();
+    });
   }
   const vero = id.replace(/^cosa-/, '');
   const x = AG.cose.find(c => c.id === vero);
@@ -2198,7 +2222,7 @@ function grigliaSettimana(opz, colonne = AG.settimana) {   // colonne: i giorni 
     // («da riempire» per gli spazi dei PM); con un blocco basso, tutto su una riga. `testoSev` è la regola sola per appuntamenti e spazi.
     for (const b of spaziSett[i]) h += `<button class="ag-sev ag-spazio" data-vai="${g}" data-spazio-id="${esc(b.x.id)}" style="--tinta:${coloreSpazio(b.x.tipo)};top:${y(b.cima)}px;height:${Math.max(11, y(b.cima + b.alta) - y(b.cima) - 2)}px;left:calc(${sinG}% + 1px);width:calc(${larga}% - 2px)"
       aria-label="${MB21Spazi.orario(b.x).ora} ${esc(MB21Spazi.titolo(b.x))}${MB21Spazi.daRiempire(b.x.tipo) ? ' da riempire' : ''}">${testoSev(MB21Spazi.TIPI[b.x.tipo].corto, MB21Spazi.daRiempire(b.x.tipo) ? 'da riempire' : MB21Spazi.pulisciNome(b.x.nome) || '', y(b.cima + b.alta) - y(b.cima) - 2)}</button>`;
-    for (const b of coseSett[i]) h += `<button class="ag-sev ag-cosa-sev${b.c.fatto_il ? ' fatta' : ''}" data-vai="${g}" style="top:${y(b.cima)}px;height:${Math.max(11, y(b.cima + b.alta) - y(b.cima) - 2)}px;left:calc(${sinG}% + 1px);width:calc(${larga}% - 2px)"
+    for (const b of coseSett[i]) h += `<button class="ag-sev ag-cosa-sev${b.c.fatto_il ? ' fatta' : ''}" data-vai="${g}" data-cosa-sev="${esc(b.c.id)}" style="top:${y(b.cima)}px;height:${Math.max(11, y(b.cima + b.alta) - y(b.cima) - 2)}px;left:calc(${sinG}% + 1px);width:calc(${larga}% - 2px)"
       aria-label="${esc(String(b.c.ora).slice(0, 5))} ${esc(b.c.testo)}">${testoSev(String(b.c.ora).slice(0, 5), b.c.testo, Math.max(11, y(b.cima + b.alta) - y(b.cima) - 2))}</button>`;   // fase 3
     for (const b of ricSett[i]) h += `<button class="ag-sev ag-ricevuto${b.r.risposta === 'non_ci_sono' ? ' noci' : ''}" data-ricevuto="${esc(A.chiaveRicevuto(b.r))}" style="top:${y(b.cima)}px;height:${Math.max(11, y(b.cima + b.alta) - y(b.cima) - 2)}px;left:calc(${sinG}% + 1px);width:calc(${larga}% - 2px)"
       aria-label="${esc(A.orario(b.r))} ${esc(A.titoloRicevuto(b.r))}">${testoSev(b.r.titolo, 'da ' + String(b.r.da_nome || '—').split(' ')[0], Math.max(11, y(b.cima + b.alta) - y(b.cima) - 2))}</button>`;   // nota 195

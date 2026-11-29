@@ -4430,12 +4430,15 @@ async function eseguiSposta(e, g, o, durata, dopo, testo) {   // `testo`: l'avvi
         p_inizio: e.inizio, p_fine: e.fine || null, p_ospite: e.ospite || null, p_note: e.note || null, p_cambia_scelta: true, p_data_scelta: nuovaData }));
       if (error) return mostraToast('Non spostato: controlla la connessione e riprova.');
       await aggiornaRiga(e.contatto_id);   // la riga della Lista cambia (coda); non si rilegge tutta
-      await dopo(g);
-      return mostraToast(`Spostato a ${g.split('-').reverse().join('/')} ${o}${prima.rientro_cambiato ? ' · coda aggiornata' : ''}`, async () => {
+      // nota Pagine 215: la freccia ↶ (o «Annulla») è pronta appena il salvataggio è riuscito, PRIMA di rileggere l'Agenda: prima arrivava dopo la
+      // rilettura e per un secondo il tocco sulla freccia non annullava (o annullava l'azione di prima)
+      const fatto = mostraToast(`Spostato a ${g.split('-').reverse().join('/')} ${o}${prima.rientro_cambiato ? ' · coda aggiornata' : ''}`, async () => {
         await dbqAvvisa('annulla sposta', supa.rpc('annulla_modifica_azione', { p_prima: prima }), 'Annullamento non riuscito: controlla la connessione e riprova.');
         await aggiornaRiga(e.contatto_id);
         await dopo(giorno);
       }, () => spostaAppuntamento(e, dopo));
+      await dopo(g);
+      return fatto;
     }
     const nuovo = { inizio: nuovaData, fine: durata ? new Date(Date.parse(nuovaData) + durata * 60000).toISOString() : null, confermato_il: null };
     const prima = { inizio: e.inizio, fine: e.fine, confermato_il: e.confermato_il || null };
@@ -4445,7 +4448,6 @@ async function eseguiSposta(e, g, o, durata, dopo, testo) {   // `testo`: l'avvi
     const { error } = await dbq('sposta appuntamento', ids.length === 1 ? supa.from('azioni').update(nuovo).eq('id', ids[0]) : supa.from('azioni').update(nuovo).in('id', ids));
     if (error) return mostraToast('Non spostato: controlla la connessione e riprova.');
     for (const x of tutte) await allineaRigaCoda(x, x.inizio, nuovaData);   // la riga «PM Fissato» dalla coda segue l'appuntamento (nota 035)
-    await dopo(g);
     // Nota Pagine 077 (Ignazio 25/10/2026, «A»): spostato un appuntamento condiviso, a chi lo riceve arriva subito un avviso sul telefono. La richiesta
     // parte quando «Annulla» non si può più toccare (DURATA_ANNULLA): con «Annulla» non arriva niente. Il resto lo controlla la funzione `avvisi` ('spostato').
     let annullato = false;
@@ -4459,6 +4461,7 @@ async function eseguiSposta(e, g, o, durata, dopo, testo) {   // `testo`: l'avvi
       await dopo(giorno);
       if (eAnnulla) return false;
     }, () => spostaAppuntamento(e, dopo));
+    await dopo(g);   // nota 215: la rilettura dopo, la freccia ↶ è già pronta
   }
 }
 

@@ -996,13 +996,17 @@
   // ognuna alta almeno MINIMO_VISTA) diventano un blocco solo «3 telefonate», un impegno finto con `_telefonate` (le righe vere) e `id` = «tel-» + la
   // prima. Entrano solo le telefonate con un orario che si trascinano (siTrascina), non dalla coda e non condivise. `aperti`: le chiavi dei gruppi
   // aperti col tocco, che restano telefonate separate. Gli altri impegni passano uguali.
+  // Nota Pagine 215 (Ignazio 29/11/2026, «A»): si uniscono anche le telefonate a meno di un'ora l'una dall'altra, dalla fine della precedente all'inizio
+  // della successiva (prima solo quelle che si toccavano): 10:30, 11:00 e 12:00 da 15 minuti → un blocco solo 10:30–12:15.
+  const TEL_VICINE_MIN = 60;
+  api.TEL_VICINE_MIN = TEL_VICINE_MIN;
   api.raggruppaTelefonate = function (eventi, aperti) {
     const si = e => e && e.tipo_azione === 'Contatto' && !e.data_scelta && !e.condiviso_con && siTrascina(e) && !(e._persone && e._persone.length > 1);
     const tel = (eventi || []).filter(si).map(e => ({ e, f: fascia(e) })).sort((x, y) => (x.f.da - y.f.da) || String(x.e.id).localeCompare(String(y.e.id)));
     const gruppi = [], aperto = new Map();   // per persona dell'agenda: il gruppo che si sta riempiendo e dove arriva
     for (const t of tel) {
-      const chi = t.e.user_id || '', g = aperto.get(chi), giu = t.f.da + Math.max(t.f.durata, MINIMO_VISTA);
-      if (g && t.f.da <= g.giu) { g.righe.push(t); g.giu = Math.max(g.giu, giu); continue; }
+      const chi = t.e.user_id || '', g = aperto.get(chi), giu = t.f.da + t.f.durata;   // `giu`: dove finisce davvero la telefonata
+      if (g && t.f.da - g.giu < TEL_VICINE_MIN) { g.righe.push(t); g.giu = Math.max(g.giu, giu); continue; }
       const nuovo = { righe: [t], giu }; gruppi.push(nuovo); aperto.set(chi, nuovo);
     }
     const via = new Set(), finti = [];

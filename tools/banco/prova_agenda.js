@@ -873,7 +873,7 @@ prova('Nota 141: le schede con lo stesso codice Amway (titolare e collaboratore)
   assert.deepEqual(A.stessoCodiceDi({ id: null, nome: 'scheda nuova' }, schede), []);
 });
 
-prova('Nota 212: le telefonate vicine della stessa persona diventano un blocco solo «N telefonate»; aperte col tocco tornano separate; il resto resta uguale', () => {
+prova('Note 212 e 215: le telefonate a meno di un\'ora della stessa persona diventano un blocco solo «N telefonate»; aperte col tocco tornano separate; il resto resta uguale', () => {
   const z = (h, m) => new Date(Date.UTC(2026, 10, 30, h - 1, m)).toISOString();
   const t = (id, h, m, o = {}) => ({ id, user_id: 'u1', tipo_azione: 'Contatto', inizio: z(h, m), fine: z(h, m + 5), completata: false, esito: null, contatti: { nome: id }, ...o });
   const pm = { id: 'pm', user_id: 'u1', tipo_azione: 'Piano Marketing', inizio: z(10, 0), fine: z(11, 0) };
@@ -881,11 +881,11 @@ prova('Nota 212: le telefonate vicine della stessa persona diventano un blocco s
   const r = A.raggruppaTelefonate(ev, new Set());
   const g = r.filter(e => e._telefonate);
   assert.equal(g.length, 1);
-  assert.deepEqual(g[0]._telefonate.map(e => e.id), ['a', 'b', 'c']);   // c tocca il blocco (ognuna alta almeno 20 minuti); d è lontana
-  assert.equal(g[0].id, 'tel-a'); assert.equal(g[0].inizio, z(10, 0)); assert.equal(g[0].fine, z(10, 25));
-  assert.deepEqual(r.filter(e => !e._telefonate).map(e => e.id).sort(), ['d', 'pm', 'q', 'x']);   // un'altra persona, dalla coda e appuntamenti restano a sé
+  assert.deepEqual(g[0]._telefonate.map(e => e.id), ['a', 'b', 'c', 'd']);   // nota 215: d comincia 35 minuti dopo la fine di c, meno di un'ora
+  assert.equal(g[0].id, 'tel-a'); assert.equal(g[0].inizio, z(10, 0)); assert.equal(g[0].fine, z(11, 5));
+  assert.deepEqual(r.filter(e => !e._telefonate).map(e => e.id).sort(), ['pm', 'q', 'x']);   // un'altra persona, dalla coda e appuntamenti restano a sé
   assert.deepEqual(A.raggruppaTelefonate(ev, new Set(['tel-a'])), ev);   // aperto: come prima
-  assert.deepEqual(A.raggruppaTelefonate([t('a', 10, 0), t('d', 11, 0)], new Set()).map(e => e.id), ['a', 'd']);   // una sola non fa gruppo
+  assert.deepEqual(A.raggruppaTelefonate([t('a', 10, 0), t('d', 11, 10)], new Set()).map(e => e.id), ['a', 'd']);   // un'ora o più dalla fine: ognuna a sé
   const PAG = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../pagina-agenda.js'), 'utf8');
   assert.match(PAG, /A\.disposizioneGiorno\(\[\.\.\.A\.raggruppaTelefonate\(eventi, AG\.telAperti\), \.\.\.blocchiCose\]\)/);
   assert.match(PAG, /A\.disposizioneGiorno\(A\.raggruppaTelefonate\(A\.incontri\(A\.eventiDelGiorno\(AG\.azioni, g\)\), AG\.telAperti\)/);
