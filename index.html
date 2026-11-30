@@ -4711,7 +4711,7 @@ async function nuovoAppuntamento(opz = {}) {
   if (st.condividi === 'linea' && !st.linea && frontali().length === 1) st.linea = frontali()[0].partner_id;   // una sola Prima Linea: già scelta
   const persone = () => (typeof personeAppDelGruppo === 'function' ? personeAppDelGruppo() : []);   // P5b: a chi si può mandare (dai dati)
   if (!CONDIVISIONE_LINEE && st.condividi === 'linea' && !st.linea && persone().length === 1) st.linea = persone()[0].partner_id;
-  const puoInCoda = () => st.tipo === 'Contatto' && st.modalita === 'Telefonata' && !st.spazio;
+  const puoInCoda = () => st.tipo === 'Contatto' && A.MODI_SENZA_ORA.includes(st.modalita) && !st.spazio;   // nota 225: anche Messaggio e Di persona
   // I passi suggeriti guardano la persona (nota Azioni 055): con un Partner e un Appuntamento si legge una volta la sua riga dell'Avvio
   // (concluso / in pausa / passi spuntati); finché non arriva, i passi del tipo. Letta, si ridisegna.
   const passiOfferti = () => A.passiSuggeriti(st.categoria, st.tipo, st.modalita, st.avvio && st.avvio.id === (st.contatto && st.contatto.id) ? MB21Lista.situazioneAvvio(st.avvio) : null);
@@ -5209,7 +5209,8 @@ async function nuovoAppuntamento(opz = {}) {
         completata: false, portato_da: st.portato && st.portato.id !== v.contatto_id ? st.portato.id : null, note: v.note || null,
         su_cosa: st.suCosa.length ? passiOfferti().filter(x => st.suCosa.includes(x)) || null : null,   // nell'ordine dei passi offerti (nota 055)
         // una telefonata scelta a mano entra in coda (nota 012): dal giorno scelto, finché non ha un esito; con l'ora sta anche in Agenda
-        scelta_a_mano: v.tipo_azione === 'Contatto' && v.modalita === 'Telefonata', senza_ora: soloGiorno,
+        // nota 225: anche un Messaggio o un contatto Di persona «senza orario» entra in coda (con l'ora, come prima, solo la telefonata)
+        scelta_a_mano: v.tipo_azione === 'Contatto' && (v.modalita === 'Telefonata' || soloGiorno), senza_ora: soloGiorno,
         // «Dove» (link o posto) e i punti da trattare (nota 026): solo se scritti
         ...(soloGiorno ? { link: null, luogo: null } : A.doveDa(campi.dove)), punti: soloGiorno ? null : A.puntiDaRighe(campi.punti) };
       const btn = velo.querySelector('#na-si');
@@ -5336,7 +5337,7 @@ async function foglioAzione(id, opz = {}) {
     <div id="fa-avviso"></div>
     <div class="campo"><label>Note</label><textarea id="fa-note" rows="2" maxlength="${Math.max(A.MAX_NOTA, (a.note || '').length)}">${esc(a.note || '')}</textarea></div>
     </div>
-    ${senzaOra ? `<button type="button" class="link elimina-qui" id="fa-elimina">${ic('elimina')} Elimina questa telefonata</button>` : ''}
+    ${senzaOra ? `<button type="button" class="link elimina-qui" id="fa-elimina">${ic('elimina')} Elimina ${esc(A.contattoDiModo(a.modalita).questo)}</button>` : ''}
     <div class="errore" id="fa-errore"></div>
     <div class="mc-fondo">${opz.ritorno ? '<button class="link" id="fa-contatto">' + ic('persona') + ' Apri contatto</button>' : '<button class="link" id="fa-no">Annulla</button>'}
       <button class="primario" id="fa-si">Salva</button></div>

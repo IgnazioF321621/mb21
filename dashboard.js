@@ -551,7 +551,8 @@
       ...(rio || []).map(riga('rio', 'chiudere', 'Riordino')),
       ...(ds || []).map(riga('ds', 'chiudere', 'Dare Seguito')),
       ...(coda || []).filter(x => !x.richiamo).map(riga('coda', 'contattare', 'Telefonata')),
-      ...(scelte || []).map(riga('scelta', 'contattare', 'Telefonata · scelta')),
+      // nota Pagine 225: la targhetta secondo il modo (anche Messaggio e Di persona scelti senza orario); MB21Agenda.contattoDiModo, nel browser c'è sempre
+      ...(scelte || []).map(x => riga('scelta', 'contattare', `${typeof MB21Agenda !== 'undefined' && MB21Agenda.contattoDiModo ? MB21Agenda.contattoDiModo(x.modalita).nome : 'Telefonata'} · scelta`)(x)),
     ];
     const fatti = (fatte || []).length, totale = fatti + righe.length;
     return {

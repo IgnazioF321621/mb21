@@ -840,7 +840,13 @@
   const DURATA_NORMALE = 60;                 // tutto il resto, come il link a Google Calendar
   const durataPredefinita = tipo => (tipo === 'Contatto' ? DURATA_CONTATTO : DURATA_NORMALE);
   // L'avviso dopo il Salva di «Nuovo appuntamento» (Agenda e scheda, lo stesso): una telefonata scelta a mano (nota 012) va in coda, non «in Agenda»
-  const avvisoFissato = a => (a && a.scelta_a_mano ? (a.senza_ora ? 'Telefonata in coda: la trovi in Oggi, nei Contatti del giorno' : 'Telefonata fissata: in Agenda e in coda') : 'Appuntamento fissato');
+  // Nota Pagine 225 (Ignazio 30/11/2026: «Se anche scelgo messaggio, devo avere la possibilità di scegliere senza orario»; «A»): «Senza orario · solo in coda»
+  // per tutti i modi di un Contatto (Telefonata, Messaggio, Di persona). Il segno e le parole secondo il modo, una regola sola per Agenda, Oggi e fogli.
+  const MODI_SENZA_ORA = ['Telefonata', 'Messaggio', 'Presenza'];
+  const CONTATTI_DI_MODO = { Telefonata: { segno: '✆', nome: 'Telefonata', questo: 'questa telefonata' }, Messaggio: { segno: '✉', nome: 'Messaggio', questo: 'questo messaggio' },
+    Presenza: { segno: '🗣️', nome: 'Di persona', questo: 'questo contatto di persona' } };
+  const contattoDiModo = m => CONTATTI_DI_MODO[m] || CONTATTI_DI_MODO.Telefonata;
+  const avvisoFissato = a => (a && a.scelta_a_mano ? (a.senza_ora ? `${contattoDiModo(a.modalita).nome} in coda: la trovi in Oggi, nei Contatti del giorno` : 'Telefonata fissata: in Agenda e in coda') : 'Appuntamento fissato');
 
   const inMinuti = hhmm => Number(String(hhmm).slice(0, 2)) * 60 + Number(String(hhmm).slice(3, 5));
   // 0 → «00:00», 1425 → «23:45», 1440 → «24:00» (si vede solo come etichetta della griglia)
@@ -988,7 +994,7 @@
   const api = { ESITI_NON_ANDATI, ESITI_SENZA_DIALOGO, conDialogo, esitiInDueRighe, ESITI_CON_GIORNO, fineSlittata, SOTTOTIPI, TIPI, CATEGORIE, DURATE, COLORI, GIORNI, tipiPer, sottotipiPer, fasiPer, suCosaPer, passiSuggeriti, passiAmmessi, TUTTI_I_PASSI, PASSI_RIPRESA, nomePasso, NOMI_PASSO, conOspite, sceltePerModifica, ETICHETTE_SOTTOTIPO, etichettaSottotipo,
     partiRoma, isoDaRoma, spostaGiorno, settimana, titoloMese, eventiDelGiorno, riga, orario,
     oraProposta, passatiSenzaEsito, validaAppuntamento, tipoDaCoda, senzaDoppioniCoda, ORE_CONFERMA, confermeDaFare, testoConferma, rispostaValida, confermeConRisposte, quandoBreve, risposteNuove, riordiniDaSentire, INIZIO_RIORDINI_GLIDE, ESITO_ATTESA_ORDINE,
-    SEGNAPOSTO_COMPITO, ORA_DA, ORA_A, PASSO_MIN, MINIMO_VISTA, DURATA_CONTATTO, DURATA_NORMALE, durataPredefinita, avvisoFissato, inMinuti, daMinuti, alQuarto,
+    SEGNAPOSTO_COMPITO, MODI_SENZA_ORA, contattoDiModo, ORA_DA, ORA_A, PASSO_MIN, MINIMO_VISTA, DURATA_CONTATTO, DURATA_NORMALE, durataPredefinita, avvisoFissato, inMinuti, daMinuti, alQuarto,
     fascia, disposizioneGiorno, estremiGriglia, oreUtili, puntiGiorni, contaPerTipo, tipoCorto, ORDINE_TIPI, sovrapposti, stessoIncontro, incontri, fasceLibere, oreProposte,
     AVVENUTO, RISULTATI, daChiudere, passiEsito, passiIncontro, vociIncontro, esitoDaVoci, ESITO_ALTRO, NON_AVVENUTI_INCONTRO, passiFatti, esitoDaiPassi, senzaApp, ramoDellaLinea, parteDi, schedeDelCodice, stessoCodiceDi, frontaleDi, personeConApp, domandaEsito, dopoTelefonata, fattoDi, esitoDaDare, ESITI_CHIUSURA, GIORNI_CHIUSURA, GIORNI_RELAZIONE, GIORNI_NO_RISPOSTA, GIORNI_TELEFONO_SPENTO, GIORNI_STORICO, nelPassato, chiudeRelazione, giorniRisentire, proponeVendita, ICONE_TIPO, controllaGiorno,
     coseDelGiorno, LEGAMI, legameDi, campiLegame, coseDelMese, coseDellaScala, senzaPeriodo, numeroSettimana, meseAccanto, mesiTra, giorniTra, testoCosa, testoTroppoLungo, MAX_COSA, MAX_VOCE, daMBPlan, MAX_PUNTO, MAX_PUNTI, MAX_LINK, MAX_NOTA, puntiDi, aggiungiPunto, puntiDaRighe, spuntaPunto, togliPunto, contoPunti, linkChiamata, legamePunti, conPunti, MAX_LUOGO, doveDa, testoDove, linkMappa,

@@ -557,7 +557,7 @@ function disegnaPersonaLV() {
   const chiContatto = tipo === 'coda' || tipo === 'ds' ? id : tipo === 'rio' ? (RIO.righe.find(y => y.id === id) || {}).contatto_id : tipo === 'scelta' ? (SCE.righe.find(y => y.id === id) || {}).contatto_id : null;
   // Tappa 7 (Ignazio 22/10): una scheda sola, uguale per tutti i motivi: il motivo (le parole dell'elenco), il nome, la riga di sotto
   // dell'elenco; poi contatti ed esiti. Cambiano solo i tasti. La testata interna delle card (nome ripetuto, striscia, freccia) la nasconde `.lv-scheda`.
-  const chip = { conf: 'Conferma', rio: 'Riordino', ds: 'Dare Seguito', coda: 'Telefonata', scelta: 'Telefonata · scelta' }[tipo];
+  const chip = { conf: 'Conferma', rio: 'Riordino', ds: 'Dare Seguito', coda: 'Telefonata', scelta: `${MB21Agenda.contattoDiModo(dato && dato.modalita).nome} · scelta` }[tipo];   // nota 225: anche Messaggio e Di persona
   app.innerHTML = indietroLV() + `<div><span class="lv-chip">${esc(chip)}</span></div><h1 style="margin-top:2px">${esc(nome)}${segnoCoach(chiContatto, nome)}</h1>`
     + `<div class="sotto">${esc(sottoOggi({ motivo: tipo, dato }))}</div><div class="lv-scheda">${corpo}</div>` + versione();
   attaccaIndietroLV();

@@ -80,7 +80,7 @@ prova('I trascinamenti si rifanno con la stessa scrittura: spostamento, blocco t
 
 prova('La telefonata senza orario: nel suo foglio «Elimina questa telefonata», con la funzione di tutti gli appuntamenti', () => {
   const fa = IDX.slice(IDX.indexOf('async function foglioAzione'), IDX.indexOf('async function foglioAzione') + 20000);
-  assert.match(fa, /\$\{senzaOra \? `<button type="button" class="link elimina-qui" id="fa-elimina">\$\{ic\('elimina'\)\} Elimina questa telefonata<\/button>` : ''\}/);
+  assert.match(fa, /\$\{senzaOra \? `<button type="button" class="link elimina-qui" id="fa-elimina">\$\{ic\('elimina'\)\} Elimina \$\{esc\(A\.contattoDiModo\(a\.modalita\)\.questo\)\}<\/button>` : ''\}/);   // nota 225: «questa telefonata», «questo messaggio»…
   assert.match(fa, /if \(\$\('fa-elimina'\)\) \$\('fa-elimina'\)\.onclick = \(\) => \{ chiudi\(\); eliminaAppuntamento\(\{ \.\.\.a \}, opz\.dopo \|\| /);
   assert.match(PA, /\.ag-so-giorno \.ag-so\[data-so\]'\)\.forEach\(b => \{ b\.onclick = \(\) => foglioAzione\(b\.dataset\.so, \{ ritorno: null, dopo: \(\) => apriAgenda\(\) \}\); \}\);/);
   assert.match(IDX, /\}, \(\) => eliminaAppuntamento\(e, dopo\)\);/);   // «Elimina» ha già la ↶ e la ↷

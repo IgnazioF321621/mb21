@@ -554,7 +554,8 @@ prova('129: con il tipo «Contatto» solo quando, note e portato da — niente D
     await altro(v);
     const h = v.innerHTML;
     assert.doesNotMatch(h, /data-tendina="durata"|id="na-dove"|id="na-punti"|<label>Condividi con<\/label>|data-tendina="come:/, modalita);
-    assert.match(h, /id="na-giorno"[\s\S]*id="na-ora"/); assert.match(h, /<small>Note, portato da<\/small>/);
+    // nota 225: anche Messaggio e Di persona partono «Senza orario · solo in coda» (come la Telefonata), con il solo giorno; «A un'ora» c'è nella tendina
+    assert.match(h, /data-tendina="quando"[^>]*><b>Senza orario · solo in coda<\/b>/); assert.match(h, /id="na-giorno"/); assert.match(h, /<small>Note, portato da<\/small>/);
   }
 });
 

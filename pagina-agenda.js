@@ -189,7 +189,8 @@ function richiamiAgenda(oggi) {
 // in cima alla colonna); il tocco apre la telefonata, con «Metti un orario»
 function senzaOraGiornoHtml() {
   const l = MB21Agenda.senzaOraDelGiorno(AG.senzaOra, AG.giorno);
-  return l.length ? `<div class="ag-so-giorno">${l.map(a => `<button type="button" class="ag-so" data-so="${esc(a.id)}"><i aria-hidden="true">✆</i><span>${esc((a.contatti && a.contatti.nome) || 'Telefonata')} · senza orario</span></button>`).join('')}</div>` : '';
+  const m = a => MB21Agenda.contattoDiModo(a.modalita);   // nota 225: il segno e la parola del modo (✆ telefonata, ✉ messaggio, 🗣️ di persona)
+  return l.length ? `<div class="ag-so-giorno">${l.map(a => `<button type="button" class="ag-so" data-so="${esc(a.id)}" title="${esc(m(a).nome)} senza orario"><i aria-hidden="true">${m(a).segno}</i><span>${esc((a.contatti && a.contatti.nome) || m(a).nome)} · senza orario</span></button>`).join('')}</div>` : '';
 }
 
 // ── Compie gli anni (Lista Nomi L10, Ignazio 23/10): nell'Agenda di oggi, sotto «Chi sento oggi?», chi compie gli anni con i bottoni per scrivere
@@ -1754,7 +1755,7 @@ async function posaTelefonata(id, b) {
   const prima = { inizio: a.inizio, fine: a.fine, senza_ora: true };
   const { error } = await dbq('sposta telefonata', supa.from('azioni').update(nuovo).eq('id', a.id));
   if (error) return mostraToast('Non spostata: controlla la connessione e riprova.');
-  const nome = (a.contatti && a.contatti.nome) || 'Telefonata';
+  const nome = (a.contatti && a.contatti.nome) || A.contattoDiModo(a.modalita).nome;   // nota 225
   await apriAgenda(AG.giorno);
   mostraToast(b.soloGiorno ? `${nome}: ${giornoBreve(b.giorno).toLowerCase()}, senza orario` : `${nome}: ${giornoBreve(b.giorno).toLowerCase()} alle ${ora}`, async () => {
     await dbqAvvisa('annulla telefonata', supa.from('azioni').update(prima).eq('id', a.id), 'Non annullato: controlla la connessione e riprova.');
@@ -2710,8 +2711,8 @@ function grigliaSettimana(opz, colonne = AG.settimana) {   // colonne: i giorni 
     `<button type="button" class="${g === oggi ? 'oggi' : ''} ${g === AG.giorno ? 'scelto' : ''}" data-testa-giorno="${g}" aria-label="Apri il giorno ${Number(g.slice(8))}">${lettera(g)}<b>${Number(g.slice(8))}</b></button>`).join('')}</div>`;   // nota 183: il nome del giorno apre il giorno
   // Ignazio 28/11/2026: le telefonate senza orario del giorno, in cima alla colonna (come le giornate intere): nella griglia non hanno un posto
   const senzaOra = colonne.map(g => A.senzaOraDelGiorno(AG.senzaOra, g));
-  if (senzaOra.some(x => x.length)) h += `<div class="ag-sett-so">${senzaOra.map(l => `<div>${l.map(a => { const n = (a.contatti && a.contatti.nome) || 'Telefonata';
-    return `<button type="button" class="ag-so" data-so="${esc(a.id)}" title="Telefonata senza orario · ${esc(n)}"><i aria-hidden="true">✆</i><span>${esc(nCol > 5 ? n.split(' ')[0] : n)}</span></button>`; }).join('')}</div>`).join('')}</div>`;
+  if (senzaOra.some(x => x.length)) h += `<div class="ag-sett-so">${senzaOra.map(l => `<div>${l.map(a => { const mo = A.contattoDiModo(a.modalita), n = (a.contatti && a.contatti.nome) || mo.nome;   // nota 225
+    return `<button type="button" class="ag-so" data-so="${esc(a.id)}" title="${esc(mo.nome)} senza orario · ${esc(n)}"><i aria-hidden="true">${mo.segno}</i><span>${esc(nCol > 5 ? n.split(' ')[0] : n)}</span></button>`; }).join('')}</div>`).join('')}</div>`;
   h += `<div class="ag-griglia sett${nCol < 7 ? ' pochi' : ''}"><div class="ag-ore" data-da="${da}" data-alt="${ALT_ORA_SETT}" data-giorni="${colonne.join(',')}" style="height:${y(a)}px">`;
   for (let m = da; m <= a; m += 60) {
     h += `<div class="ag-lin" style="top:${y(m)}px"><b>${m === 1440 ? '24' : m / 60}</b></div>`;
