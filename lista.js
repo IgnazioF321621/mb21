@@ -752,7 +752,69 @@
   const eInattivo = (c, codici) => !!c && c.categoria === 'Ex Partner/Cliente' && !!(c.codice_amway || (codici && codici.has(c.id)));
   const nomeCategoriaDi = (c, codici) => (!c || !c.categoria ? '' : eInattivo(c, codici) ? 'Partner' : nomeCategoria(c.categoria));
 
-  const api = { cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  // Nota Pagine 228 (Ignazio 02/12/2026): la «Libreria Prompt» della scheda Partner. I testi stanno nella tabella `prompt_templates` con i segnaposto
+  // {{campo}}; qui si preparano i dati del partner (`datiPrompt`) e si compila il testo (`compilaPrompt`): un segnaposto senza dato resta [DA COMPILARE].
+  const DA_COMPILARE = '[DA COMPILARE]';
+  const compilaPrompt = (testo, dati) => String(testo || '').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, k) => {
+    const v = dati && dati[k];
+    return v === undefined || v === null || String(v).trim() === '' ? DA_COMPILARE : String(v);
+  });
+  const MESI_PROMPT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+  const ggmm = iso => (iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) : '');
+  const ggmmaaaa = iso => (iso ? ggmm(iso) + '/' + String(iso).slice(0, 4) : '');
+  const intero = n => Math.round(Number(n) || 0).toLocaleString('it-IT');
+  const percento = n => String(Number(n) || 0).replace('.', ',') + '%';
+  // quante generazioni sotto chi guarda: 1 = prima linea (catena degli sponsor nella `squadra` del file Amway); null se non è nel suo gruppo
+  function generazioneDi(squadra, partnerId, mio) {
+    if (!partnerId || !mio || partnerId === mio) return null;
+    const per = new Map((squadra || []).map(s => [s.partner_id, s]));
+    let n = 0, x = per.get(partnerId);
+    while (x && n < 50) { n++; if (x.sponsor_id === mio) return n; x = per.get(x.sponsor_id); }
+    return null;
+  }
+  const testoGenerazione = n => (!n ? '' : n === 1 ? '1ª linea' : `${n}° livello del gruppo`);
+  // `volumi`: le righe di `volumi_mese` del partner (mese = 202612) · `azioni`: le sue azioni, dalla più recente · `traguardo`: `utenti.prossimo_traguardo`
+  // (solo se usa l'app e chi guarda lo può leggere) · `generazione`: da generazioneDi · `oggi`: 'AAAA-MM-GG' (Roma) · `adesso`: ISO
+  function datiPrompt({ nome, partner, sponsor, volumi, azioni, traguardo, generazione, oggi, adesso }) {
+    const vol = (volumi || []).slice().sort((a, b) => b.mese - a.mese);
+    const meseOra = Number(String(oggi).slice(0, 4) + String(oggi).slice(5, 7));
+    const mesePrima = meseOra % 100 === 1 ? meseOra - 89 : meseOra - 1;
+    const riga = m => vol.find(v => Number(v.mese) === m);
+    // {{ruolo}} (Ignazio 02/12: «il massimo che ha totalizzato e che abbiamo noi registrato, sia come bonus sia come VPP», anche di mesi diversi)
+    const conBonus = vol.filter(v => v.bonus !== null && v.bonus !== undefined), conVpp = vol.filter(v => v.vpp !== null && v.vpp !== undefined);
+    const ruolo = [conBonus.length ? 'Bonus ' + percento(Math.max(...conBonus.map(v => Number(v.bonus)))) : '',
+      conVpp.length ? intero(Math.max(...conVpp.map(v => Number(v.vpp)))) + ' VPP' : ''].filter(Boolean);
+    const linea = testoGenerazione(generazione);
+    const ora = riga(meseOra);
+    const target = traguardo && traguardo.nome
+      ? traguardo.nome + ((traguardo.mancano || []).length ? ': mancano ' + traguardo.mancano.join(', ') : '')
+      : ora && Number(ora.al_livello_successivo) > 0 ? `mancano ${intero(ora.al_livello_successivo)} punti al livello successivo` : '';
+    const meseTesto = m => MESI_PROMPT[(m % 100) - 1] + ' ' + Math.floor(m / 100);
+    const report = [meseOra, mesePrima].map(m => { const v = riga(m); if (!v) return '';
+      return meseTesto(m) + ': ' + [intero(v.vpp) + ' VPP', intero(v.vpg) + ' VPG', 'Bonus ' + percento(v.bonus),
+        v.clienti !== null && v.clienti !== undefined ? intero(v.clienti) + (Number(v.clienti) === 1 ? ' cliente' : ' clienti') : '', v.ordini !== null && v.ordini !== undefined ? intero(v.ordini) + (Number(v.ordini) === 1 ? ' ordine' : ' ordini') : ''].filter(Boolean).join(' · ');
+    }).filter(Boolean).join('; ');
+    // le azioni con lui degli ultimi 30 giorni, già passate, al massimo 5
+    const dal = new Date(Date.parse(oggi + 'T12:00:00Z') - 30 * 864e5).toISOString().slice(0, 10);
+    const passate = (azioni || []).filter(a => a.inizio && a.inizio <= adesso).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
+    const recenti = passate.filter(a => giornoRoma(a.inizio) >= dal).slice(0, 5).map(a =>
+      [ggmm(giornoRoma(a.inizio)), a.tipo_azione + (a.modalita ? ` (${a.modalita})` : ''), a.esito || (a.completata ? 'fatto' : 'senza esito')].join(' · ')).join('; ');
+    const ultima = passate.find(a => a.completata);
+    const punti = ultima && Array.isArray(ultima.punti) ? ultima.punti.map(p => p && p.t).filter(Boolean) : [];
+    const feedback = ultima && Array.isArray(ultima.riflessione) ? ultima.riflessione.map(r => r && r.risposta).filter(Boolean) : [];
+    const impegni = [punti.length ? 'punti da trattare: ' + punti.join('; ') : '', feedback.length ? 'feedback: ' + feedback.join('; ') : ''].filter(Boolean).join(' — ');
+    return {
+      nome: nome || '',
+      ruolo: ruolo.length ? 'Massimo raggiunto: ' + [...ruolo, linea].filter(Boolean).join(' · ') : linea,
+      target, azioni_recenti: recenti, report,
+      data_ingresso: partner && partner.data_ingresso ? ggmmaaaa(partner.data_ingresso) : '',
+      sponsor: sponsor || '',
+      data_call: ggmmaaaa(ultima ? giornoRoma(ultima.inizio) : oggi),
+      impegni_scorsa_call: impegni,
+    };
+  }
+
+  const api = { DA_COMPILARE, compilaPrompt, generazioneDi, datiPrompt, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

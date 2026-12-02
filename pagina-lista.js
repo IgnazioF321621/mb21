@@ -648,7 +648,7 @@ function apriScheda(id, { daLista = false, giro = false } = {}) {
   if (!LS.contatto) return;
   LS.sezione = MB21Lista.sezioneIniziale(LS.contatto);
   if (LS.apriSezione) { if (sezioniPer(LS.contatto).some(([k]) => k === LS.apriSezione)) LS.sezione = LS.apriSezione; LS.apriSezione = null; }   // chiesta da un avviso o dalla Dashboard
-  LS.dopoCategoria = null; LS.azioni = null; LS.azAperta = null; LS.note = null; LS.sv = null; LS.vendite = null; LS.avvio = null; LS.account = null; LS.accountLettura = null; LS.stessoOrdine = null;
+  LS.dopoCategoria = null; LS.azioni = null; LS.azAperta = null; LS.note = null; LS.sv = null; LS.vendite = null; LS.avvio = null; LS.account = null; LS.accountLettura = null; LS.stessoOrdine = null; LS.promptDati = null;
   if (!giro) {
     LS.scrollLista = ST.tab === 'lista' && !LS.ritorno ? window.scrollY : 0;   // per tornare al punto della Lista da cui si è aperta
     LS.giro = daLista ? nomiDellElenco().map(r => r.id) : null;   // nota 158: l'elenco di quel momento, nello stesso ordine
@@ -761,6 +761,78 @@ async function avvioDellaScheda(c) {
   return (LS.avvio = { id: c.id, concluso: data.avvio_concluso_il || null, pausa: data.avvio_in_pausa_dal || null, ingresso: (p && p.data_ingresso) || null, altra, sa, perche });
 }
 
+// Nota Pagine 228 (Ignazio 02/12/2026: «apriamo tutto anche a [la partner] … tutto va per tutte e due»): nella testata delle schede Partner, sotto
+// «🚀 Avvio», la riga «Prompt». Il tocco apre l'elenco dei prompt (tabella `prompt_templates`, letta una volta sola); scelto un prompt si vede il testo
+// già compilato con i dati del partner (MB21Lista.datiPrompt: Mappa Amway, volumi, azioni con lui), si può ritoccare e «Copia» lo mette negli appunti
+// da incollare in Claude. Nessuna chiamata a servizi esterni. Se la tabella non c'è (o è vuota) la riga non compare.
+async function leggiPrompt() {
+  if (LS.prompt) return LS.prompt;
+  const { data, error } = await dbq('prompt', supa.from('prompt_templates').select('codice, titolo, testo, ordine').eq('attivo', true).order('ordine'));
+  return (LS.prompt = error || !data ? [] : data.slice().sort((a, b) => (a.ordine || 0) - (b.ordine || 0)));
+}
+function mostraPrompt(c) {
+  const posto = document.getElementById('prompt-posto');
+  if (!posto || c.categoria !== 'Partner') return;
+  leggiPrompt().then(voci => {
+    const qui = document.getElementById('prompt-posto');
+    if (!qui || !voci.length || !LS.contatto || LS.contatto.id !== c.id) return;
+    qui.innerHTML = `<button class="app-riga" id="prompt-riga"><span class="ico">${ic('lampo')}</span>
+      <div>Prompt<small>${voci.length} tracce da copiare in Claude, già con i suoi dati</small></div><span class="freccia">›</span></button>`;
+    document.getElementById('prompt-riga').onclick = () => foglioPrompt(c);
+  }).catch(() => {});
+}
+// I dati del partner per i segnaposto: si leggono al primo tocco, una volta per scheda (LS.promptDati)
+async function datiPromptDi(c) {
+  if (LS.promptDati && LS.promptDati.id === c.id) return LS.promptDati.dati;
+  const [sch, sq, az] = await Promise.all([
+    dbq('codice del partner', supa.from('contatti').select('codice_amway').eq('id', c.id).maybeSingle()),
+    dbq('squadra', supa.from('squadra').select('partner_id, sponsor_id, nome, data_ingresso')),
+    dbq('azioni del partner', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, punti, riflessione').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
+  ]);
+  const squadra = sq.error ? [] : sq.data || [];
+  const p = squadra.length ? MB21Mappa.partnerDellaScheda({ nome: c.nome, codice_amway: sch.data && sch.data.codice_amway }, squadra) : null;
+  let volumi = [], traguardo = null;
+  if (p) {
+    const [vo, ut] = await Promise.all([
+      dbq('volumi del partner', supa.from('volumi_mese').select('mese, vpp, vpg, bonus, clienti, ordini, al_livello_successivo').eq('partner_id', p.partner_id)),
+      // il prossimo traguardo lo salva l'app di chi la usa; lo legge solo l'Admin (regole di `utenti`)
+      eAdmin() ? dbq('traguardo del partner', supa.from('utenti').select('prossimo_traguardo').eq('partner_id', p.partner_id).limit(1)) : Promise.resolve({ data: [] }),
+    ]);
+    volumi = vo.error ? [] : vo.data || [];
+    traguardo = !ut.error && ut.data && ut.data[0] ? ut.data[0].prossimo_traguardo : null;
+  }
+  const sponsor = p && p.sponsor_id ? squadra.find(x => x.partner_id === p.sponsor_id) : null;
+  const mio = (visto() || {}).partner_id || (ST.utente && ST.utente.partner_id);
+  const dati = MB21Lista.datiPrompt({ nome: c.nome, partner: p, sponsor: sponsor ? MB21Mappa.nomeLeggibile(sponsor.nome) : '', volumi,
+    azioni: az.error ? [] : az.data, traguardo, generazione: p ? MB21Lista.generazioneDi(squadra, p.partner_id, mio) : null,
+    oggi: MB21Coda.oggiRoma(), adesso: new Date().toISOString() });
+  if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati };
+  return dati;
+}
+async function foglioPrompt(c) {
+  const voci = await leggiPrompt();
+  const scelta = await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
+  if (!scelta) return;
+  const dati = await datiPromptDi(c);
+  const testo = MB21Lista.compilaPrompt(scelta.voce.testo, dati);
+  const vuoti = (testo.match(/\[DA (COMPILARE|INCOLLARE)[^\]]*\]/g) || []).length;
+  const velo = document.createElement('div');
+  velo.className = 'velo';
+  velo.innerHTML = `<div class="foglio alto"><h3>${ic('lampo')} ${esc(scelta.voce.titolo)}</h3>
+    <p class="pr-aiuto">Con i dati di ${esc(c.nome)}.${vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): qui o dopo, in Claude.` : ''}</p>
+    <textarea class="pr-testo" id="pr-testo" rows="14">${esc(testo)}</textarea>
+    <button class="primario" id="pr-copia">${ic('copia')} Copia</button><div class="pr-sotto"><button class="link" id="pr-altri">‹ Altri prompt</button><button class="link" id="pr-chiudi">Chiudi</button></div></div>`;
+  document.body.appendChild(velo);
+  const chiudi = () => velo.remove();
+  velo.onclick = e => { if (e.target === velo) chiudi(); };
+  velo.querySelector('#pr-chiudi').onclick = chiudi;
+  velo.querySelector('#pr-altri').onclick = () => { chiudi(); foglioPrompt(c); };
+  velo.querySelector('#pr-copia').onclick = async () => {
+    const t = velo.querySelector('#pr-testo');
+    if (await copiaTesto(t.value, 'Prompt copiato: incollalo in Claude', t, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
+  };
+}
+
 function disegnaScheda() {
   const c = LS.contatto;
   app.innerHTML = `
@@ -778,7 +850,7 @@ function disegnaScheda() {
         ${contattaHtml(c.telefono)}
         ${eAdmin() && c.user_id !== ST.utente.id ? `<div class="sotto" style="margin:10px 0 0">Nome di ${esc(c.partner)}</div>` : ''}
         <div class="vn-brand-testata" id="vn-brand-testata"></div>
-        ${c.categoria === 'Partner' ? '<span id="invita-posto"></span><span id="avvio-posto"></span>' : ''}
+        ${c.categoria === 'Partner' ? '<span id="invita-posto"></span><span id="avvio-posto"></span><span id="prompt-posto"></span>' : ''}
         ${c.categoria === 'Cliente' ? '<div id="account-posto"></div>' : ''}
       </div>
     </div>
@@ -809,6 +881,7 @@ function disegnaScheda() {
   };
   mostraInvito(c);
   mostraAvvio(c);
+  mostraPrompt(c);
   mostraAccountCliente(c);
   app.querySelectorAll('.sezioni button[data-s]').forEach(b => b.onclick = () => { LS.sezione = b.dataset.s; disegnaScheda(); });
   if (LS.sv && LS.sv.id === c.id) mostraTarghe(LS.sv);
