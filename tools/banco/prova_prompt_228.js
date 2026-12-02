@@ -114,7 +114,7 @@ prova('La riga «Prompt» sotto «Avvio» nelle schede Partner, per tutte e due 
   assert.match(pag, /mostraAvvio\(c\);\n  mostraPrompt\(c\);/);
   const corpo = pag.slice(pag.indexOf('function mostraPrompt('), pag.indexOf('// I dati del partner per i segnaposto'));
   assert.doesNotMatch(corpo, /eAdmin/);
-  assert.match(corpo, /c\.categoria !== 'Partner'/);
+  assert.equal(L.statoPrompt({ categoria: 'Partner' }, '2026-12-02'), 'partner');   // dalla nota 229 la riga vale anche per i Prospect: per i Partner sempre
   assert.match(pag, /LS\.promptDati = null;/);   // una scheda nuova rilegge i dati
   assert.match(pag, /copiaTesto\(t\.value, 'Prompt copiato: incollalo in Claude', t,/);
 });

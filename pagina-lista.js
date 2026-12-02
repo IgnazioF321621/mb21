@@ -767,23 +767,40 @@ async function avvioDellaScheda(c) {
 // da incollare in Claude. Nessuna chiamata a servizi esterni. Se la tabella non c'è (o è vuota) la riga non compare.
 async function leggiPrompt() {
   if (LS.prompt) return LS.prompt;
-  const { data, error } = await dbq('prompt', supa.from('prompt_templates').select('codice, titolo, testo, ordine').eq('attivo', true).order('ordine'));
+  const { data, error } = await dbq('prompt', supa.from('prompt_templates').select('codice, titolo, categoria, testo, ordine').eq('attivo', true).order('ordine'));
   return (LS.prompt = error || !data ? [] : data.slice().sort((a, b) => (a.ordine || 0) - (b.ordine || 0)));
 }
+// Nota Pagine 229: anche nelle schede Prospect, con i prompt del suo momento (MB21Lista.statoPrompt: mai contattato → «Il primo contatto»;
+// no, rimandato o «Non ora» → «Riprendere un no» e «Perché ha detto no»; in corso → niente riga). Le schede Partner come nella 228.
+const statoPromptDi = c => MB21Lista.statoPrompt(c, MB21Coda.oggiRoma());
 function mostraPrompt(c) {
   const posto = document.getElementById('prompt-posto');
-  if (!posto || c.categoria !== 'Partner') return;
-  leggiPrompt().then(voci => {
-    const qui = document.getElementById('prompt-posto');
+  const stato = statoPromptDi(c);
+  if (!posto || !stato) return;
+  leggiPrompt().then(tutte => {
+    const qui = document.getElementById('prompt-posto'), voci = MB21Lista.vociPrompt(tutte, stato);
     if (!qui || !voci.length || !LS.contatto || LS.contatto.id !== c.id) return;
+    const sotto = stato === 'mai' ? 'Come fare il primo contatto: da copiare in Claude, già con i suoi dati'
+      : stato === 'no' ? 'Per riprendere il suo no: da copiare in Claude, già con i suoi dati'
+        : `${voci.length} tracce da copiare in Claude, già con i suoi dati`;
     qui.innerHTML = `<button class="app-riga" id="prompt-riga"><span class="ico">${ic('lampo')}</span>
-      <div>Prompt<small>${voci.length} tracce da copiare in Claude, già con i suoi dati</small></div><span class="freccia">›</span></button>`;
+      <div>Prompt<small>${sotto}</small></div><span class="freccia">›</span></button>`;
     document.getElementById('prompt-riga').onclick = () => foglioPrompt(c);
   }).catch(() => {});
 }
 // I dati del partner per i segnaposto: si leggono al primo tocco, una volta per scheda (LS.promptDati)
 async function datiPromptDi(c) {
   if (LS.promptDati && LS.promptDati.id === c.id) return LS.promptDati.dati;
+  if (c.categoria === 'Prospect') {   // nota 229: la scheda, il tipo di lavoro (non è nella Lista) e le sue azioni
+    const [sch, az] = await Promise.all([
+      dbq('lavoro del contatto', supa.from('contatti').select('lavoro').eq('id', c.id).maybeSingle()),
+      dbq('azioni del contatto', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, note, punti, riflessione').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
+    ]);
+    const dati = MB21Lista.datiPromptProspect({ contatto: { ...c, lavoro: sch.data ? sch.data.lavoro : null }, azioni: az.error ? [] : az.data,
+      oggi: MB21Coda.oggiRoma(), adesso: new Date().toISOString() });
+    if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati };
+    return dati;
+  }
   const [sch, sq, az] = await Promise.all([
     dbq('codice del partner', supa.from('contatti').select('codice_amway').eq('id', c.id).maybeSingle()),
     dbq('squadra', supa.from('squadra').select('partner_id, sponsor_id, nome, data_ingresso')),
@@ -810,8 +827,9 @@ async function datiPromptDi(c) {
   return dati;
 }
 async function foglioPrompt(c) {
-  const voci = await leggiPrompt();
-  const scelta = await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
+  const voci = MB21Lista.vociPrompt(await leggiPrompt(), statoPromptDi(c));
+  // con un prompt solo (nota 229, «Il primo contatto») si apre subito, senza elenco
+  const scelta = voci.length === 1 ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
   if (!scelta) return;
   const dati = await datiPromptDi(c);
   const testo = MB21Lista.compilaPrompt(scelta.voce.testo, dati);
@@ -821,12 +839,12 @@ async function foglioPrompt(c) {
   velo.innerHTML = `<div class="foglio alto"><h3>${ic('lampo')} ${esc(scelta.voce.titolo)}</h3>
     <p class="pr-aiuto">Con i dati di ${esc(c.nome)}.${vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): qui o dopo, in Claude.` : ''}</p>
     <textarea class="pr-testo" id="pr-testo" rows="14">${esc(testo)}</textarea>
-    <button class="primario" id="pr-copia">${ic('copia')} Copia</button><div class="pr-sotto"><button class="link" id="pr-altri">‹ Altri prompt</button><button class="link" id="pr-chiudi">Chiudi</button></div></div>`;
+    <button class="primario" id="pr-copia">${ic('copia')} Copia</button><div class="pr-sotto">${voci.length > 1 ? '<button class="link" id="pr-altri">‹ Altri prompt</button>' : '<span></span>'}<button class="link" id="pr-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
   const chiudi = () => velo.remove();
   velo.onclick = e => { if (e.target === velo) chiudi(); };
   velo.querySelector('#pr-chiudi').onclick = chiudi;
-  velo.querySelector('#pr-altri').onclick = () => { chiudi(); foglioPrompt(c); };
+  if (voci.length > 1) velo.querySelector('#pr-altri').onclick = () => { chiudi(); foglioPrompt(c); };
   velo.querySelector('#pr-copia').onclick = async () => {
     const t = velo.querySelector('#pr-testo');
     if (await copiaTesto(t.value, 'Prompt copiato: incollalo in Claude', t, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
@@ -851,6 +869,7 @@ function disegnaScheda() {
         ${eAdmin() && c.user_id !== ST.utente.id ? `<div class="sotto" style="margin:10px 0 0">Nome di ${esc(c.partner)}</div>` : ''}
         <div class="vn-brand-testata" id="vn-brand-testata"></div>
         ${c.categoria === 'Partner' ? '<span id="invita-posto"></span><span id="avvio-posto"></span><span id="prompt-posto"></span>' : ''}
+        ${c.categoria === 'Prospect' ? '<span id="prompt-posto"></span>' : ''}
         ${c.categoria === 'Cliente' ? '<div id="account-posto"></div>' : ''}
       </div>
     </div>

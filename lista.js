@@ -814,7 +814,58 @@
     };
   }
 
-  const api = { DA_COMPILARE, compilaPrompt, generazioneDi, datiPrompt, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  // Nota Pagine 229 (Ignazio 02/12/2026): i prompt delle schede Prospect. Quale gruppo vale per una scheda (`statoPrompt`):
+  //   'partner' — scheda Partner: i 4 prompt della nota 228 (categoria 'Partner')
+  //   'mai'     — Prospect senza nessuna azione e senza «Non ora»: «Il primo contatto»
+  //   'no'      — Prospect con l'ultimo esito «No Interesse», «Rimandato» o «No BuonFine», o messo in «Non ora» (rientro più avanti di oggi): i 2 prompt del no
+  //   null      — gli altri (in corso): niente riga
+  // `c` è la riga della Lista (`contatti_lista`: ultimo_tipo, ultima_fase = esito dell'ultima azione, rientro_il).
+  const ESITI_NO = ['No Interesse', 'Rimandato', 'No BuonFine'];
+  const PROMPT_STATO = { mai: ['primo_contatto'], no: ['ripresa_no', 'perche_no'] };
+  function statoPrompt(c, oggi) {
+    if (!c) return null;
+    if (c.categoria === 'Partner') return 'partner';
+    if (c.categoria !== 'Prospect') return null;
+    if (c.rientro_il && c.rientro_il > oggi) return 'no';
+    if (!c.ultimo_tipo && !c.ultima_il) return 'mai';
+    return ESITI_NO.includes(c.ultima_fase) ? 'no' : null;
+  }
+  // i prompt attivi (righe di `prompt_templates`) per quello stato, nell'ordine della tabella
+  const vociPrompt = (voci, stato) => (voci || []).filter(v => (stato === 'partner' ? v.categoria === 'Partner'
+    : v.categoria === 'Prospect' && (PROMPT_STATO[stato] || []).includes(v.codice)));
+  // I dati di una scheda Prospect per i segnaposto. `contatto`: la riga della Lista più `lavoro` · `azioni`: le sue azioni (note, punti, riflessione)
+  function datiPromptProspect({ contatto, azioni, oggi, adesso }) {
+    const c = contatto || {};
+    const passate = (azioni || []).filter(a => a.inizio && a.inizio <= adesso).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
+    const quando = a => ggmmaaaa(giornoRoma(a.inizio));
+    const nomeAzione = a => a.tipo_azione + (a.modalita ? ` (${a.modalita})` : '');
+    const no = passate.find(a => ESITI_NO.includes(a.esito));
+    const nonOra = c.rientro_il && c.rientro_il > oggi ? `«Non ora», da ricontattare dal ${ggmmaaaa(c.rientro_il)}` : '';
+    const esito = [no ? no.esito : '', nonOra].filter(Boolean).join(' · ');
+    const conEsito = no || passate.find(a => a.esito) || passate[0];
+    const storia = passate.slice(0, 5).map(a => [ggmm(giornoRoma(a.inizio)), nomeAzione(a), a.esito || (a.completata ? 'fatto' : 'senza esito')].join(' · ')).join('; ');
+    const ultimaNota = (passate.find(a => a.note && String(a.note).trim()) || {}).note;
+    const note = [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — ');
+    // l'ultimo incontro (un appuntamento, non una telefonata o un messaggio) con i suoi punti da trattare e il feedback
+    const incontro = passate.find(a => a.tipo_azione && a.tipo_azione !== 'Contatto');
+    const punti = incontro && Array.isArray(incontro.punti) ? incontro.punti.map(p => p && p.t).filter(Boolean) : [];
+    const feedback = incontro && Array.isArray(incontro.riflessione) ? incontro.riflessione.filter(r => r && r.chiave !== 'motivo').map(r => r && r.risposta).filter(Boolean) : [];
+    const ultimoIncontro = incontro ? [nomeAzione(incontro) + ' del ' + quando(incontro) + (incontro.esito ? ', esito ' + incontro.esito : ''),
+      punti.length ? 'punti da trattare: ' + punti.join('; ') : '', feedback.length ? 'feedback: ' + feedback.join('; ') : ''].filter(Boolean).join(' — ') : '';
+    // il motivo del no detto nella chat del coach (riflessione «motivo»), il più recente
+    const motivo = passate.map(a => (Array.isArray(a.riflessione) ? a.riflessione.find(r => r && r.chiave === 'motivo' && r.risposta) : null)).find(Boolean);
+    return {
+      nome: c.nome || '',
+      profilo: [c.professione, c.fascia_eta ? c.fascia_eta + ' anni' : '', c.lavoro, c.citta].filter(Boolean).join(', '),
+      interesse: testoInteresse(c.area),
+      conosciuto_tramite: c.referral_di || '',
+      esito, data_esito: conEsito ? quando(conEsito) : '',
+      contatti_fatti: String(passate.length),
+      storia, note, ultimo_incontro: ultimoIncontro, motivo_no: motivo ? motivo.risposta : '',
+    };
+  }
+
+  const api = { DA_COMPILARE, compilaPrompt, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;
