@@ -1243,7 +1243,7 @@ function feedbackEventoHtml(e) {
   if (!e.esito || !mioAppuntamento(e)) return '';
   const f = MB21Agenda.feedbackDi(e.riflessione);
   return `<button class="fe-feedback${f.migliorare ? '' : ' vuoto'}" id="fe-feedback"><small>${ic('messaggio')} Il tuo feedback</small>
-    <span>${f.migliorare ? esc(f.migliorare) : esc(MB21Agenda.DOMANDA_FEEDBACK)}</span><em>${f.migliorare ? 'Cambia' : 'Scrivi'} ›</em></button>`;
+    <span>${f.migliorare ? testoConTag(f.migliorare) : esc(MB21Agenda.DOMANDA_FEEDBACK)}</span><em>${f.migliorare ? 'Cambia' : 'Scrivi'} ›</em></button>`;
 }
 // La sezione Feedback: gli appuntamenti chiusi degli ultimi 30 giorni (una lettura piccola quando si apre, solo le colonne che servono)
 async function leggiFeedback() {
@@ -1271,7 +1271,7 @@ async function disegnaFeedback() {
   const riga = a => `<button class="ag-imp" data-fb="${esc(a.id)}"${mio ? '' : ' disabled'}><i class="${classeCat((a.contatti && a.contatti.categoria) || a.categoria)}"></i><span>${esc(A.riga(a, opz).titolo)}</span><b>${esc(quando(a))}</b></button>`;
   const carta = a => { const f = A.feedbackDi(a.riflessione);
     return `<button class="fb-carta" data-fb="${esc(a.id)}"${mio ? '' : ' disabled'}><span class="fb-chi"><i class="${classeCat((a.contatti && a.contatti.categoria) || a.categoria)}"></i><b>${esc(A.riga(a, opz).titolo)}</b><small>${esc(quando(a))}</small></span>${pill(a)}
-      <small class="fb-q">${esc(A.DOMANDA_FEEDBACK)}</small><span class="fb-a">${esc(f.migliorare)}</span>${f.prossima ? `<small class="fb-q">Per la prossima volta</small><span class="fb-a">${esc(f.prossima)}</span>` : ''}</button>`; };
+      <small class="fb-q">${esc(A.DOMANDA_FEEDBACK)}</small><span class="fb-a">${testoConTag(f.migliorare)}</span>${f.prossima ? `<small class="fb-q">Per la prossima volta</small><span class="fb-a">${esc(f.prossima)}</span>` : ''}</button>`; };
   const max = R.obiezioni.length ? R.obiezioni[0].n : 1;
   const corpo = `<div class="fb-conti"><div><b>${R.chiusi}</b><small>appuntamenti chiusi</small></div><div><b>${R.scritti.length}</b><small>con feedback</small></div><div class="${R.daScrivere.length ? 'rosso' : ''}"><b>${R.daScrivere.length}</b><small>da scrivere</small></div></div>
     ${R.obiezioni.length ? `<section class="a5-gr" style="--gc:var(--gr-azione)"><div class="a5-gr-testa"><b class="fb-tit">Obiezioni sentite</b></div><div class="a5-gr-dentro">${R.obiezioni.slice(0, 5).map(o => `<div class="fb-ob"><span>${esc(o.testo)}</span><i style="width:${Math.round(o.n / max * 100)}%"></i><b>${o.n}</b></div>`).join('')}</div></section>` : ''}
@@ -1294,57 +1294,84 @@ async function disegnaFeedback() {
 // i compiti e gli appuntamenti con un # nel testo (una lettura piccola, solo della persona guardata) e li tiene finché non si scrive qualcosa.
 const TG = { righe: null, chiave: null };
 const testoConTag = t => esc(t).replace(MB21Agenda.RE_TAG, (m, prima, tag) => `${prima}<span class="tag" data-tag="${esc(tag.toLowerCase())}">#${tag}</span>`);
+// nota Pagine 226: sotto un campo che si scrive (le note della scheda) i tag che contiene, come pastiglie da toccare; '' se non ce ne sono
+const tagFilaHtml = t => { const g = MB21Agenda.tagDi(t); return g.length ? `<div class="tag-fila">${g.map(x => `<span class="tag" data-tag="${esc(x)}">#${esc(x)}</span>`).join(' ')}</div>` : ''; };
 async function leggiTag() {
   const chiave = `${visto().id}|${MB21Coda.oggiRoma()}|${typeof SCRITTURE !== 'undefined' ? SCRITTURE.ultima : 0}`;
   if (TG.righe && TG.chiave === chiave) return TG.righe;
-  const [cose, azioni] = await Promise.all([
-    dbq('tag nei compiti', supa.from('cose_da_fare').select('*, contatti(nome, categoria)').eq('user_id', visto().id).is('core', null).is('modello_id', null).is('progetto_id', null)
-      .ilike('testo', '%#%').order('creato_il', { ascending: false }).limit(300)),
-    dbq('tag negli appuntamenti', supa.from('azioni').select('id, user_id, tipo_azione, modalita, esito, inizio, fine, completata, note, contatto_id, categoria, data_scelta, contatti(nome, categoria)')
-      .eq('user_id', visto().id).ilike('note', '%#%').order('inizio', { ascending: false }).limit(200)),
-  ]);
-  if (cose.error || azioni.error) return null;
+  // nota Pagine 226: una lettura sola, tag_di (migrazione 20261202111100), con tutti i testi liberi che hanno un «#»; se la funzione non c'è ancora,
+  // le due letture di prima (compiti e note degli appuntamenti)
+  const t = await dbq('tag ovunque', supa.rpc('tag_di', { p_utente: visto().id }));
+  let r;
+  if (!t.error && t.data && Array.isArray(t.data.cose)) r = { ...t.data, cose: t.data.cose.map(MB21Agenda.senzaPeriodo) };
+  else {
+    const [cose, azioni] = await Promise.all([
+      dbq('tag nei compiti', supa.from('cose_da_fare').select('*, contatti(nome, categoria)').eq('user_id', visto().id).is('core', null).is('modello_id', null).is('progetto_id', null)
+        .ilike('testo', '%#%').order('creato_il', { ascending: false }).limit(300)),
+      dbq('tag negli appuntamenti', supa.from('azioni').select('id, user_id, tipo_azione, modalita, esito, inizio, fine, completata, note, punti, riflessione, contatto_id, categoria, data_scelta, contatti(nome, categoria)')
+        .eq('user_id', visto().id).ilike('note', '%#%').order('inizio', { ascending: false }).limit(200)),
+    ]);
+    if (cose.error || azioni.error) return null;
+    r = { cose: (cose.data || []).map(MB21Agenda.senzaPeriodo), azioni: azioni.data || [] };
+  }
   TG.chiave = chiave;
-  return (TG.righe = { cose: (cose.data || []).map(MB21Agenda.senzaPeriodo), azioni: azioni.data || [] });
+  return (TG.righe = r);
 }
 function vaiTag(tag) {
   AG.tag = tag;
   vaiSezione('tag');
 }
+// Nota Pagine 226: la sezione raccoglie i tag di tutti i testi liberi (MB21Agenda.vociTag), a gruppi che dicono dove stanno; un'abitudine una volta sola, con la serie.
 async function disegnaTag() {
   const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), opz = { mioId: visto().id, admin: eAdmin() };
-  const testa = `${testaScala(false)}${titoloSezione('Tag', 'Scrivi una #parola in un compito o nelle note di un appuntamento')}${partnerSelectAgenda()}`;
+  const testa = `${testaScala(false)}${titoloSezione('Tag', 'Scrivi una #parola in un compito, nelle note, nei punti, nel feedback…')}${partnerSelectAgenda()}`;
   if (vediTutti()) { scriviAgenda(`${testa}<div class="vuoto">I tag sono di una persona: nel «Tu ▾» in alto scegli te o un partner.</div>`); return collegaAgenda([]); }
   if (!TG.righe) { scriviAgenda(`${testa}<div class="vuoto">Cerco i tag…</div>`); collegaAgenda([]); }
   const r = await leggiTag();
   if (AG.vista !== 'tag') return;
   if (!r) { scriviAgenda(`${testa}<div class="avviso">Non riesco a leggere i tag. Controlla la connessione e riprova.</div>`); return collegaAgenda([]); }
-  const tutti = A.riepilogoTag(r.cose, r.azioni);
+  const voci = A.vociTag(r, oggi), tutti = A.riepilogoVoci(voci);
   if (!tutti.some(x => x.tag === AG.tag)) AG.tag = tutti.length ? tutti[0].tag : null;
   const quandoCosa = c => !c.giorno ? 'senza giorno' : c.scala === 'mese' ? A.titoloMese(c.giorno) : c.scala === 'settimana' ? `settimana ${A.numeroSettimana(c.giorno)}` : titoloGiorno(c.giorno, oggi);
   const quandoAz = a => { const p = A.partiRoma(a.tipo_azione === 'Contatto' && a.data_scelta ? a.data_scelta : a.inizio); return `${titoloGiorno(p.giorno, oggi)} · ${p.ora}`; };
+  const dove = v => { const d = A.doveTag(v, AG.tag); return d ? `<small class="tg-dove">${esc(d)}</small>` : ''; };
+  const persona = x => (x.contatti && x.contatti.nome) || x.nome || '—';
+  const riga = v => {
+    const x = v.riga;
+    if (v.gruppo === 'compiti') return rigaCosaHtml(x, 'data-tg-cosa', quandoCosa(x));
+    if (v.gruppo === 'abitudini') return rigaCosaHtml(x.aperta, 'data-tg-cosa', `🔥 ${x.serie} di fila`);
+    if (v.gruppo === 'appuntamenti') return `<button class="ag-imp${x.completata ? ' fatta' : ''}" data-tg-ev="${esc(x.id)}"><i class="${classeCat((x.contatti && x.contatti.categoria) || x.categoria)}"></i><span>${esc(A.riga(x, opz).titolo)}${dove(v)}</span><b>${esc(quandoAz(x))}</b></button>`;
+    if (v.gruppo === 'spazi') { const o = MB21Spazi.orario(x); return `<button class="ag-imp" data-tg-sp="${esc(x.id)}"><i class="cat-nessuna"></i><span>${testoConTag(MB21Spazi.titolo(x))}${dove(v)}</span><b>${esc(`${titoloGiorno(o.giorno, oggi)} · ${o.ora}`)}</b></button>`; }
+    if (v.gruppo === 'persone') return `<button class="ag-imp" data-tg-persona="${esc(x.contatto_id || '')}"><i class="${classeCat(x.contatti && x.contatti.categoria)}"></i><span>${esc(persona(x))}${dove(v)}<small class="tg-testo">${testoConTag(v.parti[0][1])}</small></span><b>›</b></button>`;
+    if (v.gruppo === 'libri') return `<div class="ag-imp tg-solo"><i class="cat-nessuna"></i><span>${esc(x.libro || 'Libro')}<small class="tg-testo">${testoConTag(x.note_libro)}</small></span><b>${esc(titoloGiorno(x.data, oggi))}</b></div>`;
+    return `<div class="ag-imp tg-solo"><i class="cat-nessuna"></i><span>${testoConTag(x.testo)}<small class="tg-dove">${esc(x.modello ? 'Modello «' + x.modello + '»' : 'Modelli personali')}</small></span></div>`;
+  };
   let corpo;
-  if (!tutti.length) corpo = `<div class="vuoto">Ancora nessun tag. Scrivi per esempio «Chiamare Luca #squadra»: qui ritrovi insieme tutto quello che ha #squadra.</div>`;
+  if (!tutti.length) corpo = `<div class="vuoto">Ancora nessun tag. Scrivi per esempio «Chiamare Luca #squadra» in un compito, nelle note o nei punti da trattare: qui ritrovi insieme tutto quello che ha #squadra.</div>`;
   else {
-    const cose = A.conTag(r.cose, 'testo', AG.tag).sort((x, y) => (!x.fatto_il) !== (!y.fatto_il) ? (x.fatto_il ? 1 : -1)   // da fare: i più vicini prima · fatti: gli ultimi prima
-      : x.fatto_il ? String(y.giorno || '').localeCompare(String(x.giorno || '')) : String(x.giorno || '9').localeCompare(String(y.giorno || '9')));
-    const azioni = A.conTag(r.azioni, 'note', AG.tag);
+    const scelte = voci.filter(v => v.tag.includes(AG.tag));
+    const gruppo = ([k, titolo]) => {
+      let g = scelte.filter(v => v.gruppo === k);
+      if (!g.length) return '';
+      if (k === 'compiti') g = g.sort((x, y) => (!x.riga.fatto_il) !== (!y.riga.fatto_il) ? (x.riga.fatto_il ? 1 : -1)   // da fare: i più vicini prima · fatti: gli ultimi prima
+        : x.riga.fatto_il ? String(y.riga.giorno || '').localeCompare(String(x.riga.giorno || '')) : String(x.riga.giorno || '9').localeCompare(String(y.riga.giorno || '9')));
+      const conto = k === 'compiti' ? `${g.filter(v => !v.riga.fatto_il).length} da fare` : String(g.length);
+      const dentro = k === 'compiti' || k === 'abitudini' ? `<div class="ag-foglio">${g.map(riga).join('')}</div>` : `<div class="ag-impegni">${g.map(riga).join('')}</div>`;
+      return `<section class="a5-gr" style="--gc:${k === 'compiti' || k === 'abitudini' ? 'var(--z-agenda)' : 'var(--gr-azione)'}"><div class="a5-gr-testa"><b class="fb-tit">${esc(titolo)} · ${esc(conto)}</b></div><div class="a5-gr-dentro">${dentro}</div></section>`;
+    };
     corpo = `<div class="tg-fila">${tutti.map(x => `<button class="tg-pill${x.tag === AG.tag ? ' scelta' : ''}" data-tg="${esc(x.tag)}">#${esc(x.tag)}<b>${x.n}</b></button>`).join('')}</div>
-      ${cose.length ? `<section class="a5-gr" style="--gc:var(--z-agenda)"><div class="a5-gr-testa"><b class="fb-tit">Compiti · ${cose.filter(c => !c.fatto_il).length} da fare</b></div>
-        <div class="a5-gr-dentro"><div class="ag-foglio">${cose.map(c => rigaCosaHtml(c, 'data-tg-cosa', quandoCosa(c))).join('')}</div></div></section>` : ''}
-      ${azioni.length ? `<section class="a5-gr" style="--gc:var(--gr-azione)"><div class="a5-gr-testa"><b class="fb-tit">Appuntamenti · ${azioni.length}</b></div>
-        <div class="a5-gr-dentro"><div class="ag-impegni">${azioni.map(a => `<button class="ag-imp${a.completata ? ' fatta' : ''}" data-tg-ev="${esc(a.id)}"><i class="${classeCat((a.contatti && a.contatti.categoria) || a.categoria)}"></i><span>${esc(A.riga(a, opz).titolo)}</span><b>${esc(quandoAz(a))}</b></button>`).join('')}</div></div></section>` : ''}`;
+      ${A.GRUPPI_TAG.map(gruppo).join('')}`;
   }
   scriviAgenda(`${testa}<div class="wd-vista wd-tag">${corpo}</div>`);
   collegaAgenda([]);
   app.querySelectorAll('[data-tg]').forEach(b => { b.onclick = () => { AG.tag = b.dataset.tg; disegnaTag(); }; });
-  const cosa = el => r.cose.find(x => x.id === el.parentElement.dataset.tgCosa);
+  const cosa = el => (r.cose || []).find(x => x.id === el.parentElement.dataset.tgCosa);
   const guardo = typeof soloGuardo === 'function' && soloGuardo();
   const ridisegna = () => { TG.chiave = null; disegnaAgenda(); };   // dopo una scrittura da qui si rilegge
   app.querySelectorAll('.wd-tag .cosa[data-tg-cosa] .spunta').forEach(b => { const c = cosa(b); if (c && !guardo) b.onclick = () => spuntaCosa(c, { giorno: c.giorno && c.giorno > oggi ? c.giorno : oggi, ridisegna }); });
   app.querySelectorAll('.wd-tag .cosa[data-tg-cosa] .testo').forEach(b => { const c = cosa(b); if (c) b.onclick = () => foglioCosa(c, oggi, { ridisegna }); });
   app.querySelectorAll('[data-tg-ev]').forEach(b => { b.onclick = async () => {   // come dal Cerca: il Giorno dell'appuntamento, con il suo foglio
-    const a = r.azioni.find(x => x.id === b.dataset.tgEv);
+    const a = (r.azioni || []).find(x => x.id === b.dataset.tgEv);
     if (!a) return;
     const g = A.partiRoma(a.tipo_azione === 'Contatto' && a.data_scelta ? a.data_scelta : a.inizio).giorno;
     AG.vista = 'giorno'; AG.aperta = a.id; AG.portato = null;
@@ -1352,12 +1379,22 @@ async function disegnaTag() {
     const e = AG.azioni.find(x => x.id === a.id);
     if (e) foglioEvento(A.eventiDelGiorno([e], g)[0] || e);
   }; });
+  app.querySelectorAll('[data-tg-sp]').forEach(b => { b.onclick = async () => {   // nota 226: lo spazio, nel suo Giorno, con il suo foglio
+    const x = (r.spazi || []).find(y => y.id === b.dataset.tgSp);
+    if (!x) return;
+    AG.vista = 'giorno'; AG.aperta = null; AG.portato = null;
+    await apriAgenda(MB21Spazi.orario(x).giorno);
+    if ((AG.spazi || []).some(y => y.id === x.id)) foglioSpazio(x.id);
+  }; });
+  app.querySelectorAll('[data-tg-persona]').forEach(b => { b.onclick = () => { if (b.dataset.tgPersona) apriContattoDa(b.dataset.tgPersona, 'agenda'); }; });   // nota 226: la scheda
 }
 // Il tocco su un tag in una riga (non dentro un foglio): la sezione Tag su quel tag. Prima degli altri ascolti, così non apre anche il compito.
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', ev => {
   const t = ev.target && ev.target.closest && ev.target.closest('.tag[data-tag]');
-  if (!t || t.closest('.velo') || typeof ST === 'undefined' || ST.tab !== 'agenda') return;
+  if (!t || t.closest('.velo') || typeof ST === 'undefined') return;
   ev.preventDefault(); ev.stopPropagation();
+  // nota 226: anche fuori da MB Plan (scheda contatto, Sharing, I miei libri): si passa alla sezione Tag
+  if (ST.tab !== 'agenda') { AG.tag = t.dataset.tag; AG.vista = 'tag'; AG.aperta = null; AG.portato = null; ST.tab = 'agenda'; if (typeof LS !== 'undefined') LS.ritorno = null; return mostraTab(); }
   vaiTag(t.dataset.tag);
 }, true);
 
@@ -3875,7 +3912,7 @@ function foglioSpazio(id) {
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio sp-foglio" style="--tinta:${coloreSpazio(s.tipo)}">
-    <div class="testa-foglio"><h3>${esc(S.titolo(s))}${persona ? ' · da riempire' : ''}</h3><button id="sp-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
+    <div class="testa-foglio"><h3>${testoConTag(S.titolo(s))}${persona ? ' · da riempire' : ''}</h3><button id="sp-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
     <p>${esc(dataLunga(o.giorno))} · ${o.ora}–${o.fine}</p>
     <div class="vn-aiuto">${sds ? 'Serata di sponsorizzazione / OPEN: dice che questa settimana l\'OPEN c\'è. La tua presenza la segni in «Il mio giorno».'
       : persona ? 'Uno spazio tenuto libero per questo appuntamento. Quando fissi con qualcuno, metti qui il suo nome: diventa l\'appuntamento, collegato alla sua scheda.'

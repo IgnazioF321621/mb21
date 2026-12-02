@@ -2913,6 +2913,11 @@
   /* nota 220: i #tag (pastiglia nel testo dei compiti e nelle note; la sezione Tag) */
   .tag { display: inline-block; font-weight: 700; color: var(--z-agenda); background: color-mix(in srgb, var(--z-agenda) 12%, transparent); border-radius: 6px; padding: 0 5px; cursor: pointer; }
   .cosa.fatta .tag { color: inherit; background: transparent; }
+  /* nota 226: i tag in tutti i testi liberi. Sotto le note della scheda le pastiglie; nella sezione Tag, dove sta il tag e il testo della nota */
+  .tag-fila { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 8px; }
+  .wd-tag .ag-imp span small.tg-dove { display: block; font-size: 12.5px; font-weight: 400; color: var(--testo-soft); margin-top: 2px; }
+  .wd-tag .ag-imp span small.tg-testo { display: block; font-size: 13.5px; font-weight: 400; color: var(--testo); margin-top: 3px; white-space: normal; }
+  .wd-tag .ag-imp.tg-solo { cursor: default; }
   .tg-fila { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
   .tg-pill { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid var(--bordo); border-radius: 999px; background: var(--card); color: var(--testo); font: inherit; font-size: 14px; font-weight: 700; }
   .tg-pill b { font-size: 11.5px; color: var(--testo-tenue); }

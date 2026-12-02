@@ -60,7 +60,7 @@ function disegnaLibri(inCima) {
     return `<button class="lb-libro" data-libro="${esc(b.titolo)}" aria-expanded="${aperto}">
         <div><b>${esc(b.titolo)}</b><small>${b.autore ? esc(b.autore) + ' · ' : ''}${b.giorni} ${b.giorni === 1 ? 'giorno' : 'giorni'} · ${b.pagine} pagine · ${b.dal === b.al ? 'il ' + esc(data(b.dal, true)) : 'dal ' + esc(data(b.dal, true)) + ' al ' + esc(data(b.al, true))}</small></div>
         <span class="sh-riga-freccia">${aperto ? '⌃' : '›'}</span></button>
-      ${aperto ? `<div class="lb-note">${b.note.length ? b.note.map(x => `<div class="lb-nota"><b>${esc(x.testo)}</b><small>${esc(data(x.data))}${x.pagine ? ` · ${x.pagine} pagine` : ''}</small></div>`).join('') : '<div class="sotto" style="margin:8px 0">Nessuna nota scritta per questo libro.</div>'}</div>` : ''}`;
+      ${aperto ? `<div class="lb-note">${b.note.length ? b.note.map(x => `<div class="lb-nota"><b>${typeof testoConTag === 'function' ? testoConTag(x.testo) : esc(x.testo)}</b><small>${esc(data(x.data))}${x.pagine ? ` · ${x.pagine} pagine` : ''}</small></div>`).join('') : '<div class="sotto" style="margin:8px 0">Nessuna nota scritta per questo libro.</div>'}</div>` : ''}`;
   }).join('')}</div>` : '<div class="vuoto">Nessun libro nel diario finora.</div>'}${mio ? `<button class="sh-mano" id="lb-gia-altro">${ic('piu')} Un libro già letto</button>` : ''}`;
 
   app.innerHTML = `${rigaSuHtml(`<button class="indietro" id="lb-indietro">${indietro}</button>`)}<h1>${ic('libro')} ${guardoAltri() ? 'I libri di ' + esc(MB21Sharing.nomeCorto(nomeDi(visto()))) : 'I miei libri'}</h1>

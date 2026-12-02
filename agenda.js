@@ -1112,6 +1112,34 @@
   };
   // Solo le righe con quel tag
   api.conTag = (righe, campo, tag) => (righe || []).filter(r => r && api.tagDi(r[campo]).includes(String(tag || '').toLowerCase()));
+  // Nota Pagine 226 (Ignazio 02/12/2026: «ovunque ci sia #»): i tag in tutti i testi liberi. `r` = quello che legge tag_di (cose, azioni, spazi, contatti,
+  // coach, sharing, libri, modelli). Una VOCE per cosa (un compito, un'abitudine, un appuntamento, uno spazio, una persona…), con le sue `parti`
+  // [dove, testo]: il tag dice in quale parte sta. Un'abitudine conta una volta sola, con la sua serie (Ignazio 02/12, «A»: MB21Agenda.abitudini).
+  const GRUPPI_TAG = [['compiti', 'Compiti'], ['abitudini', 'Abitudini'], ['appuntamenti', 'Appuntamenti'], ['spazi', 'Spazi e serate'], ['persone', 'Persone'], ['libri', 'Libri'], ['modelli', 'Modelli personali']];
+  api.GRUPPI_TAG = GRUPPI_TAG;
+  api.vociTag = function (r, oggi) {
+    const x = r || {}, voci = [], testi = l => l.filter(Boolean).join('\n');
+    const cose = (x.cose || []).filter(Boolean);
+    for (const c of cose.filter(c => !c.ripeti)) voci.push({ gruppo: 'compiti', id: c.id, parti: [['', c.testo]], riga: c });
+    for (const a of api.abitudini(cose.filter(c => c.ripeti), oggi)) voci.push({ gruppo: 'abitudini', id: a.aperta.id, parti: [['', a.testo]], riga: a });
+    for (const a of x.azioni || []) voci.push({ gruppo: 'appuntamenti', id: a.id, riga: a,
+      parti: [['nelle note', a.note], ['nei punti', testi(puntiDi(a).map(p => p.t))], ['nel feedback', api.feedbackDi(a.riflessione).migliorare]] });
+    for (const s of x.spazi || []) voci.push({ gruppo: 'spazi', id: s.id, riga: s, parti: [['nel nome', s.nome], ['nei punti', testi(puntiDi(s).map(p => p.t))]] });
+    for (const k of x.contatti || []) voci.push({ gruppo: 'persone', id: 'k:' + k.id, riga: { ...k, contatto_id: k.id, contatti: { nome: k.nome, categoria: k.categoria } }, parti: [['nelle note della scheda', k.note]] });
+    for (const n of x.coach || []) voci.push({ gruppo: 'persone', id: 'c:' + n.id, riga: n, parti: [['Coach Yes', n.testo]] });
+    for (const d of x.sharing || []) voci.push({ gruppo: 'persone', id: 's:' + d.id, riga: d, parti: [['nello Sharing', d.note]] });
+    for (const g of x.libri || []) voci.push({ gruppo: 'libri', id: g.id, riga: g, parti: [['note del libro', g.note_libro]] });
+    for (const m of x.modelli || []) voci.push({ gruppo: 'modelli', id: m.id, riga: m, parti: [['', m.testo]] });
+    return voci.map(v => ({ ...v, tag: [...new Set(v.parti.flatMap(([, t]) => api.tagDi(t)))] })).filter(v => v.tag.length);
+  };
+  // i tag usati, i più usati prima (ogni voce conta una volta): [{ tag, n }]
+  api.riepilogoVoci = function (voci) {
+    const conta = new Map();
+    for (const v of voci || []) for (const g of v.tag) conta.set(g, (conta.get(g) || 0) + 1);
+    return [...conta].map(([tag, n]) => ({ tag, n })).sort((x, y) => y.n - x.n || x.tag.localeCompare(y.tag));
+  };
+  // dove sta il tag in una voce: «nelle note · nel feedback» ('' se la voce ha una parte sola senza nome)
+  api.doveTag = (voce, tag) => voce.parti.filter(([d, t]) => d && api.tagDi(t).includes(String(tag || '').toLowerCase())).map(([d]) => d).join(' · ');
   // ── Nota Pagine 220: le ABITUDINI = i compiti che si ripetono (`ripeti`). Ogni volta che se ne spunta uno ne nasce la copia per la prossima
   // volta (stesso testo e ripetizione): le righe di un'abitudine sono quindi tutte quelle con lo stesso testo e la stessa ripetizione.
   // abitudini(righe, oggi) → [{ chiave, testo, ripeti, aperta, fatte, serie, fattaOra }] dalla riga ancora da fare (senza, l'abitudine è finita):

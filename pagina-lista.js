@@ -1026,7 +1026,7 @@ function disegnaDati(c, extra) {
       ${testo('referral_di', 'Contatto e/o Incaricato di', c.referral_di, { lista: 'dt-ref-nomi' })}<datalist id="dt-ref-nomi">${miei.map(r => `<option value="${esc(r.nome)}">`).join('')}</datalist>
       ${pastiglie('interesse', 'Area di interesse', [['Attività', 'Attività'], ['Prodotti', 'Prodotti']], x.interesse)}
       ${x.interesse === 'Prodotti' ? pastiglie('quali', 'Quali prodotti?', L.QUALI_PRODOTTI, x.quali) : ''}
-      ${testo('note', 'Note', c.note, { max: 50 })}
+      ${testo('note', 'Note', c.note, { max: 50 })}${typeof tagFilaHtml === 'function' ? tagFilaHtml(c.note) : ''}
       ${codice ? `<div class="dt-campo"><small>Codice Amway</small><button type="button" class="codice-copia" data-copia-codice="${esc(codice)}" aria-label="Copia il codice Amway ${esc(codice)}">${esc(codice)}${ic('copia')}</button></div>` : ''}
       <div class="dt-sep"></div>
       ${pastiglie('fascia_eta', 'Età', conStorico(L.FASCE_ETA, c.fascia_eta).map(v => [v, v]), c.fascia_eta)}
@@ -1438,7 +1438,7 @@ function leggiNota(n, quando) {
       <button id="chiudi" aria-label="Chiudi">${ic('chiudi')}</button></div>
     <div class="riquadro mc-g" style="margin-top:14px">
       ${n.tipo_azione ? `<p class="sotto" style="margin:0 0 8px">${esc(n.tipo_azione)}</p>` : ''}
-      <div class="testo-nota">${esc(n.testo)}</div></div>
+      <div class="testo-nota">${typeof testoConTag === 'function' ? testoConTag(n.testo) : esc(n.testo)}</div></div>
     ${soloGuardo() ? '' : `<button class="link elimina-qui" id="elimina-nota">${ic('elimina')} Elimina nota</button>`}
     <div class="mc-fondo"><button class="link" id="chiudi2">Chiudi</button><button class="primario" id="modifica-nota">Modifica</button></div>
   </div>`;

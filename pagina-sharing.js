@@ -68,7 +68,7 @@ async function sezioneSharing() {
     const m = materiali.find(x => x.id === k.materiale_id);
     return `<div class="sh-riga">
       <button class="sh-riga-testo" data-modifica="${k.id}"><div class="sh-riga-titolo">${titolo(m)}</div>
-        <div class="sh-riga-sotto">${m && m.autore ? esc(m.autore) + ' · ' : ''}${esc(MB21Lista.data(k.condivisa_il))}${k.note ? ' · ' + esc(k.note) : ''}</div></button>
+        <div class="sh-riga-sotto">${m && m.autore ? esc(m.autore) + ' · ' : ''}${esc(MB21Lista.data(k.condivisa_il))}${k.note ? ' · ' + (typeof testoConTag === 'function' ? testoConTag(k.note) : esc(k.note)) : ''}</div></button>
       <button class="sh-sw ${k.ascoltata ? 'si' : 'no'}" data-ascoltata="${k.id}" aria-label="${k.ascoltata ? 'Ascoltata' : k.non_ascoltata_il ? 'Non ascoltata' : 'Da ascoltare'}"><i></i><span>${k.ascoltata ? 'ascoltata' : k.non_ascoltata_il ? 'non ascoltata' : 'da ascoltare'}</span></button>
     </div>`;
   }).join('')}</div>` : '<div class="vuoto">Nessuna traccia condivisa finora.</div>';
