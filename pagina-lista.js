@@ -771,7 +771,8 @@ async function leggiPrompt() {
   return (LS.prompt = error || !data ? [] : data.slice().sort((a, b) => (a.ordine || 0) - (b.ordine || 0)));
 }
 // Nota Pagine 229: anche nelle schede Prospect, con i prompt del suo momento (MB21Lista.statoPrompt: mai contattato → «Il primo contatto»;
-// no, rimandato o «Non ora» → «Riprendere un no» e «Perché ha detto no»; in corso → niente riga). Le schede Partner come nella 228.
+// no, rimandato o «Non ora» → «Riprendere un no» e «Perché ha detto no»; in corso, dalla nota 230 → «Prepara la telefonata» e «Il primo contatto»).
+// Le schede Partner come nella 228.
 const statoPromptDi = c => MB21Lista.statoPrompt(c, MB21Coda.oggiRoma());
 function mostraPrompt(c) {
   const posto = document.getElementById('prompt-posto');
@@ -782,6 +783,7 @@ function mostraPrompt(c) {
     if (!qui || !voci.length || !LS.contatto || LS.contatto.id !== c.id) return;
     const sotto = stato === 'mai' ? 'Come fare il primo contatto: da copiare in Claude, già con i suoi dati'
       : stato === 'no' ? 'Per riprendere il suo no: da copiare in Claude, già con i suoi dati'
+        : stato === 'corso' ? 'Per la prossima chiamata: da copiare in Claude, già con i suoi dati'
         : `${voci.length} tracce da copiare in Claude, già con i suoi dati`;
     qui.innerHTML = `<button class="app-riga" id="prompt-riga"><span class="ico">${ic('lampo')}</span>
       <div>Prompt<small>${sotto}</small></div><span class="freccia">›</span></button>`;
@@ -794,7 +796,7 @@ async function datiPromptDi(c) {
   if (c.categoria === 'Prospect') {   // nota 229: la scheda, il tipo di lavoro (non è nella Lista) e le sue azioni
     const [sch, az] = await Promise.all([
       dbq('lavoro del contatto', supa.from('contatti').select('lavoro').eq('id', c.id).maybeSingle()),
-      dbq('azioni del contatto', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, note, punti, riflessione').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
+      dbq('azioni del contatto', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, senza_ora, note, punti, riflessione').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
     ]);
     const dati = MB21Lista.datiPromptProspect({ contatto: { ...c, lavoro: sch.data ? sch.data.lavoro : null }, azioni: az.error ? [] : az.data,
       oggi: MB21Coda.oggiRoma(), adesso: new Date().toISOString() });

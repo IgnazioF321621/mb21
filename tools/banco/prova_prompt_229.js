@@ -15,9 +15,9 @@ prova('Quando compare la riga: mai contattato · no · «Non ora» · in corso �
   for (const e of ['No Interesse', 'Rimandato', 'No BuonFine']) assert.equal(L.statoPrompt(P({ ultimo_tipo: 'Contatto', ultima_il: '2026-11-01T10:00:00Z', ultima_fase: e }), oggi), 'no');
   assert.equal(L.statoPrompt(P({ ultimo_tipo: 'Contatto', ultima_il: '2026-11-01T10:00:00Z', ultima_fase: 'Richiamare', rientro_il: '2026-12-20' }), oggi), 'no');   // «Non ora»
   assert.equal(L.statoPrompt(P({ rientro_il: '2026-12-20' }), oggi), 'no');   // «Non ora» anche senza azioni
-  assert.equal(L.statoPrompt(P({ ultimo_tipo: 'Contatto', ultima_il: '2026-11-01T10:00:00Z', ultima_fase: 'Richiamare', rientro_il: '2026-12-01' }), oggi), null);   // rientro passato: in corso
-  assert.equal(L.statoPrompt(P({ ultimo_tipo: 'Piano Marketing', ultima_il: '2026-12-05T10:00:00Z', ultima_fase: null }), oggi), null);   // appuntamento in programma
-  assert.equal(L.statoPrompt(P({ ultimo_tipo: 'Contatto', ultima_il: '2026-11-01T10:00:00Z', ultima_fase: 'PM Fissato' }), oggi), null);
+  assert.equal(L.statoPrompt(P({ ultimo_tipo: 'Contatto', ultima_il: '2026-11-01T10:00:00Z', ultima_fase: 'Richiamare', rientro_il: '2026-12-01' }), oggi), 'corso');   // rientro passato: in corso (dalla nota 230 «Prepara la telefonata»)
+  assert.equal(L.statoPrompt(P({ ultimo_tipo: 'Piano Marketing', ultima_il: '2026-12-05T10:00:00Z', ultima_fase: null }), oggi), 'corso');   // appuntamento in programma
+  assert.equal(L.statoPrompt(P({ ultimo_tipo: 'Contatto', ultima_il: '2026-11-01T10:00:00Z', ultima_fase: 'PM Fissato' }), oggi), 'corso');
   assert.equal(L.statoPrompt({ categoria: 'Partner' }, oggi), 'partner');
   for (const cat of ['Cliente', 'Ex Partner/Cliente', 'Unlinked', 'Archiviato', null]) assert.equal(L.statoPrompt({ categoria: cat }, oggi), null);
 });
@@ -82,7 +82,7 @@ const codice = mig.split('\n').filter(r => !r.startsWith('--')).join('\n');
 prova('La migrazione: 3 prompt Prospect, ogni segnaposto ha il suo dato', () => {
   const p = [...mig.matchAll(/^\('([a-z_]+)', '([^']+)', 'Prospect', (\d+), \$t\$([\s\S]*?)\$t\$\)/gm)];
   assert.deepEqual(p.map(m => m[1]), ['ripresa_no', 'perche_no', 'primo_contatto']);
-  assert.deepEqual(Object.values(L.PROMPT_STATO).flat().sort(), p.map(m => m[1]).sort());
+  assert.deepEqual([...L.PROMPT_STATO.mai, ...L.PROMPT_STATO.no].sort(), p.map(m => m[1]).sort());   // (P8 della nota 230 sta nella sua migrazione)
   const d = L.datiPromptProspect({ contatto, azioni, oggi, adesso });
   for (const [, , , , testo] of p) {
     for (const [, k] of testo.matchAll(/\{\{([a-z_]+)\}\}/g)) assert.ok(k in d, 'segnaposto senza dato: ' + k);

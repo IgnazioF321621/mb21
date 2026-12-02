@@ -818,17 +818,18 @@
   //   'partner' — scheda Partner: i 4 prompt della nota 228 (categoria 'Partner')
   //   'mai'     — Prospect senza nessuna azione e senza «Non ora»: «Il primo contatto»
   //   'no'      — Prospect con l'ultimo esito «No Interesse», «Rimandato» o «No BuonFine», o messo in «Non ora» (rientro più avanti di oggi): i 2 prompt del no
-  //   null      — gli altri (in corso): niente riga
+  //   'corso'   — gli altri Prospect (già contattati, senza un no; nota 230, Ignazio 02/12): «Prepara la telefonata» e «Il primo contatto»
+  //   null      — le altre categorie: niente riga
   // `c` è la riga della Lista (`contatti_lista`: ultimo_tipo, ultima_fase = esito dell'ultima azione, rientro_il).
   const ESITI_NO = ['No Interesse', 'Rimandato', 'No BuonFine'];
-  const PROMPT_STATO = { mai: ['primo_contatto'], no: ['ripresa_no', 'perche_no'] };
+  const PROMPT_STATO = { mai: ['primo_contatto'], no: ['ripresa_no', 'perche_no'], corso: ['prepara_telefonata', 'primo_contatto'] };
   function statoPrompt(c, oggi) {
     if (!c) return null;
     if (c.categoria === 'Partner') return 'partner';
     if (c.categoria !== 'Prospect') return null;
     if (c.rientro_il && c.rientro_il > oggi) return 'no';
     if (!c.ultimo_tipo && !c.ultima_il) return 'mai';
-    return ESITI_NO.includes(c.ultima_fase) ? 'no' : null;
+    return ESITI_NO.includes(c.ultima_fase) ? 'no' : 'corso';
   }
   // i prompt attivi (righe di `prompt_templates`) per quello stato, nell'ordine della tabella
   const vociPrompt = (voci, stato) => (voci || []).filter(v => (stato === 'partner' ? v.categoria === 'Partner'
@@ -839,10 +840,15 @@
     const passate = (azioni || []).filter(a => a.inizio && a.inizio <= adesso).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
     const quando = a => ggmmaaaa(giornoRoma(a.inizio));
     const nomeAzione = a => a.tipo_azione + (a.modalita ? ` (${a.modalita})` : '');
-    const no = passate.find(a => ESITI_NO.includes(a.esito));
+    // l'ultimo esito (un no, o per chi è in corso «Richiamare», «PM Fissato»…: nota 230), più «Non ora» se c'è
+    const ultimoEsito = passate.find(a => a.esito);
     const nonOra = c.rientro_il && c.rientro_il > oggi ? `«Non ora», da ricontattare dal ${ggmmaaaa(c.rientro_il)}` : '';
-    const esito = [no ? no.esito : '', nonOra].filter(Boolean).join(' · ');
-    const conEsito = no || passate.find(a => a.esito) || passate[0];
+    const esito = [ultimoEsito ? ultimoEsito.esito : '', nonOra].filter(Boolean).join(' · ');
+    const conEsito = ultimoEsito || passate[0];
+    // nota 230: la prossima azione in programma con lui (da oggi in poi, non ancora fatta), la più vicina
+    const prossima = (azioni || []).filter(a => a.inizio && !a.completata && !a.esito && giornoRoma(a.inizio) >= oggi).sort((a, b) => (a.inizio < b.inizio ? -1 : 1))[0];
+    const ora = iso => new Date(iso).toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
+    const prossimoContatto = prossima ? quando(prossima) + (prossima.senza_ora ? ' (senza orario)' : ' alle ' + ora(prossima.inizio)) + ' · ' + (prossima.modalita || prossima.tipo_azione) : '';
     const storia = passate.slice(0, 5).map(a => [ggmm(giornoRoma(a.inizio)), nomeAzione(a), a.esito || (a.completata ? 'fatto' : 'senza esito')].join(' · ')).join('; ');
     const ultimaNota = (passate.find(a => a.note && String(a.note).trim()) || {}).note;
     const note = [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — ');
@@ -861,7 +867,7 @@
       conosciuto_tramite: c.referral_di || '',
       esito, data_esito: conEsito ? quando(conEsito) : '',
       contatti_fatti: String(passate.length),
-      storia, note, ultimo_incontro: ultimoIncontro, motivo_no: motivo ? motivo.risposta : '',
+      storia, note, ultimo_incontro: ultimoIncontro, motivo_no: motivo ? motivo.risposta : '', prossimo_contatto: prossimoContatto,
     };
   }
 
