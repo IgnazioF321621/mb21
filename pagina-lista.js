@@ -834,7 +834,7 @@ async function foglioPrompt(c) {
   const scelta = voci.length === 1 ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
   if (!scelta) return;
   const dati = await datiPromptDi(c);
-  const testo = MB21Lista.compilaPrompt(scelta.voce.testo, dati);
+  const testo = MB21Lista.conEvernote(MB21Lista.compilaPrompt(scelta.voce.testo, dati), eAdmin());   // nota 231: la riga Evernote solo per l'Admin
   const vuoti = (testo.match(/\[DA (COMPILARE|INCOLLARE)[^\]]*\]/g) || []).length;
   const velo = document.createElement('div');
   velo.className = 'velo';
