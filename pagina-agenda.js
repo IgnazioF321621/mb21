@@ -1626,7 +1626,7 @@ function pianificaHtml(d, giorni, inFoglio) {
   let corpo;
   if (passo === 'spazi') {   // Ignazio 28/11/2026: «1 · Spazi» è un passo come gli altri: gli spazi di questi giorni e «Programma questi giorni»
     const tutti = (AG.spazi || []).filter(x => giorni.includes(S.orario(x).giorno)).sort((x, y) => (x.inizio < y.inizio ? -1 : 1));
-    corpo = gruppo('Spazi di questi giorni', tutti.length, tutti.map(x => { const o = S.orario(x); return `<button type="button" class="pn-card pn-spazio" data-pn-spazio="${esc(x.id)}" style="--tinta:${coloreSpazio(x.tipo)}"><span class="pn-t"><b>${esc(S.TIPI[x.tipo].corto)} · ${esc(giornoBreve(o.giorno).toLowerCase())} alle ${esc(o.ora)}</b><small>${S.daRiempire(x.tipo) ? 'da riempire' : S.PERSONE_DOPO[x.tipo] ? 'aggiungi persone' : esc(S.titolo(x))}</small></span><em>›</em></button>`; }).join(''))
+    corpo = gruppo('Spazi di questi giorni', tutti.length, tutti.map(x => { const o = S.orario(x); return `<button type="button" class="pn-card pn-spazio" data-pn-spazio="${esc(x.id)}" style="--tinta:${coloreSpazio(x.tipo)}"><span class="pn-t"><b>${esc(S.cortoLargo(x.tipo))} · ${esc(giornoBreve(o.giorno).toLowerCase())} alle ${esc(o.ora)}</b><small>${S.daRiempire(x.tipo) ? 'da riempire' : S.PERSONE_DOPO[x.tipo] ? 'aggiungi persone' : esc(S.titolo(x))}</small></span><em>›</em></button>`; }).join(''))
       + (!tutti.length ? '<p class="pn-vuoto">Nessuno spazio in questi giorni.</p>' : '')
       + `<button type="button" class="pn-programma" data-pn-programma>${ic('scala-settimana')}<span>Programma ${giorni.length === 7 ? 'la settimana' : 'questi giorni'}</span></button>`;
   } else if (passo === 'fare') {
@@ -1638,7 +1638,7 @@ function pianificaHtml(d, giorni, inFoglio) {
     corpo = !d ? '<div class="pn-attesa">Non riesco a leggere chi c\'è da pianificare: riprova tra poco.</div>'
       : gruppo('Rientro scaduto', d.scaduti.length, d.scaduti.slice(0, MAX).map(persona).join(''), 'rosso', d.scaduti.length > MAX ? `<p class="pn-resto">E altri ${d.scaduti.length - MAX}: li ripropone anche «Chi sento oggi?»</p>` : '')
       + gruppo('Rientro nei prossimi giorni', d.prossimi.length, d.prossimi.map(persona).join(''))
-      + gruppo('Spazi ancora vuoti', spazi.length, spazi.map(x => { const o = S.orario(x); return `<button type="button" class="pn-card pn-spazio" data-pn-spazio="${esc(x.id)}" style="--tinta:${coloreSpazio(x.tipo)}"><span class="pn-t"><b>${esc(S.TIPI[x.tipo].corto)} · ${esc(giornoBreve(o.giorno).toLowerCase())} alle ${esc(o.ora)}</b><small>${S.daRiempire(x.tipo) ? 'da riempire' : 'aggiungi persone'}</small></span><em>›</em></button>`; }).join(''));
+      + gruppo('Spazi ancora vuoti', spazi.length, spazi.map(x => { const o = S.orario(x); return `<button type="button" class="pn-card pn-spazio" data-pn-spazio="${esc(x.id)}" style="--tinta:${coloreSpazio(x.tipo)}"><span class="pn-t"><b>${esc(S.cortoLargo(x.tipo))} · ${esc(giornoBreve(o.giorno).toLowerCase())} alle ${esc(o.ora)}</b><small>${S.daRiempire(x.tipo) ? 'da riempire' : 'aggiungi persone'}</small></span><em>›</em></button>`; }).join(''));
     if (d && !d.totale && !spazi.length) corpo += '<p class="pn-vuoto">Nessuna persona da mettere in agenda: la settimana è a posto.</p>';
   }
   const nFare = cose.length + sett.length, nPers = d ? d.totale : 0;
@@ -1746,7 +1746,7 @@ function pnMuovi(x, y) {
   const b = t.bersaglio = pnBersaglio(x, y, t.persona, t.telefonata);
   t.acceso = b && b.el ? b.el : null;
   if (t.acceso) t.acceso.classList.add('pn-bersaglio');
-  f.querySelector('.pn-dove').textContent = !b ? '' : b.soloGiorno ? `→ ${giornoBreve(b.giorno).toLowerCase()}, senza orario` : `→ ${b.spazio ? MB21Spazi.TIPI[b.spazio.tipo].corto + ' ' : ''}${giornoBreve(b.giorno).toLowerCase()} alle ${b.ora}`;
+  f.querySelector('.pn-dove').textContent = !b ? '' : b.soloGiorno ? `→ ${giornoBreve(b.giorno).toLowerCase()}, senza orario` : `→ ${b.spazio ? MB21Spazi.cortoLargo(b.spazio.tipo) + ' ' : ''}${giornoBreve(b.giorno).toLowerCase()} alle ${b.ora}`;
 }
 async function pnLascia() {
   const t = PN.tocco; PN.tocco = null;
@@ -2724,8 +2724,11 @@ function grigliaGiorno(eventi, opz) {
 }
 
 // Il testo di un blocco della settimana (nota 170): il tipo in grassetto e sotto chi (o il nome della serata); basso: su una riga sola; bassissimo: niente
-const testoSev = (tipo, chi, alto) => (alto < 14 ? '' : alto < 26 ? `<span><b>${esc(tipo)}</b>${chi ? ' ' + esc(chi) : ''}</span>`
-  : `<span><b>${esc(tipo)}</b></span>${chi ? `<span>${esc(chi)}</span>` : ''}`);
+// Nota Pagine 227: `largo` (facoltativo) = il nome da mostrare quando il blocco è largo abbastanza («Lista e Contatti»), `tipo` quello dei blocchi stretti
+// («Lista»): li scrive tutti e due e lo stile sceglie secondo la larghezza del blocco (@container in index.html). Senza `largo` come prima.
+const nomeSev = (tipo, largo) => (largo && largo !== tipo ? `<b class="sev-nome"><span class="sev-largo">${esc(largo)}</span><span class="sev-corto">${esc(tipo)}</span></b>` : `<b>${esc(tipo)}</b>`);
+const testoSev = (tipo, chi, alto, largo) => (alto < 14 ? '' : alto < 26 ? `<span>${nomeSev(tipo, largo)}${chi ? ' ' + esc(chi) : ''}</span>`
+  : `<span>${nomeSev(tipo, largo)}</span>${chi ? `<span>${esc(chi)}</span>` : ''}`);
 // ── La settimana intera: sette colonne, il colpo d'occhio su dove sei pieno e dove sei libero ──
 function grigliaSettimana(opz, colonne = AG.settimana) {   // colonne: i giorni da mostrare (la Settimana: 7; la vista Giorni, fase 2 Woday: 2-5)
   const A = MB21Agenda, oggi = MB21Coda.oggiRoma(), nCol = colonne.length;
@@ -2769,7 +2772,7 @@ function grigliaSettimana(opz, colonne = AG.settimana) {   // colonne: i giorni 
     // in breve per la colonna stretta: il tipo in grassetto («PM», «LdS», «SdS/OPEN») e sotto i nomi (solo il primo nome di ognuno) o il nome della serata
     // («da riempire» per gli spazi dei PM); con un blocco basso, tutto su una riga. `testoSev` è la regola sola per appuntamenti e spazi.
     for (const b of spaziSett[i]) h += `<button class="ag-sev ag-spazio" data-vai="${g}" data-spazio-id="${esc(b.x.id)}" style="--tinta:${coloreSpazio(b.x.tipo)};top:${y(b.cima)}px;height:${Math.max(11, y(b.cima + b.alta) - y(b.cima) - 2)}px;left:calc(${sinG}% + 1px);width:calc(${larga}% - 2px)"
-      aria-label="${MB21Spazi.orario(b.x).ora} ${esc(MB21Spazi.titolo(b.x))}${MB21Spazi.daRiempire(b.x.tipo) ? ' da riempire' : ''}">${testoSev(MB21Spazi.TIPI[b.x.tipo].corto, MB21Spazi.daRiempire(b.x.tipo) ? 'da riempire' : MB21Spazi.pulisciNome(b.x.nome) || '', y(b.cima + b.alta) - y(b.cima) - 2)}</button>`;
+      aria-label="${MB21Spazi.orario(b.x).ora} ${esc(MB21Spazi.titolo(b.x))}${MB21Spazi.daRiempire(b.x.tipo) ? ' da riempire' : ''}">${testoSev(MB21Spazi.TIPI[b.x.tipo].corto, MB21Spazi.daRiempire(b.x.tipo) ? 'da riempire' : MB21Spazi.pulisciNome(b.x.nome) || '', y(b.cima + b.alta) - y(b.cima) - 2, MB21Spazi.cortoLargo(b.x.tipo))}</button>`;
     for (const b of coseSett[i]) h += `<button class="ag-sev ag-cosa-sev${b.c.fatto_il ? ' fatta' : ''}" data-vai="${g}" data-cosa-sev="${esc(b.c.id)}" style="top:${y(b.cima)}px;height:${Math.max(11, y(b.cima + b.alta) - y(b.cima) - 2)}px;left:calc(${sinG}% + 1px);width:calc(${larga}% - 2px)"
       aria-label="${esc(String(b.c.ora).slice(0, 5))} ${esc(b.c.testo)}">${testoSev(String(b.c.ora).slice(0, 5), b.c.testo, Math.max(11, y(b.cima + b.alta) - y(b.cima) - 2))}</button>`;   // fase 3
     for (const b of ricSett[i]) h += `<button class="ag-sev ag-ricevuto${b.r.risposta === 'non_ci_sono' ? ' noci' : ''}" data-ricevuto="${esc(A.chiaveRicevuto(b.r))}" style="top:${y(b.cima)}px;height:${Math.max(11, y(b.cima + b.alta) - y(b.cima) - 2)}px;left:calc(${sinG}% + 1px);width:calc(${larga}% - 2px)"

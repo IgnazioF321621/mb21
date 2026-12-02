@@ -35,7 +35,7 @@ prova('spazi e appuntamenti dicono cos\'è; un PM con due persone li nomina tutt
 prova('un blocco basso: tutto su una riga; bassissimo: niente scritte', () => {
   const ctx = { esc: x => x }; require('node:vm').createContext(ctx);
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../pagina-agenda.js'), 'utf8');
-  require('node:vm').runInContext(src.match(/^const testoSev = [\s\S]*?\);\n/m)[0] + 'this.t = testoSev;', ctx);
+  require('node:vm').runInContext(src.match(/^const nomeSev = .*\n/m)[0] + src.match(/^const testoSev = [\s\S]*?\);\n/m)[0] + 'this.t = testoSev;', ctx);   // nota 227: con nomeSev
   assert.equal(ctx.t('LdS', 'Serata Alfa', 20), '<span><b>LdS</b> Serata Alfa</span>');
   assert.equal(ctx.t('LdS', 'Serata Alfa', 10), '');
   assert.equal(ctx.t('SdS/OPEN', '', 40), '<span><b>SdS/OPEN</b></span>');

@@ -20,7 +20,9 @@
     // appuntamento «Appuntamento · Lista/Contatti» (PERSONE_DOPO) e lo spazio si toglie, come «Metti un nome» dei Piani Marketing
     // Nota Pagine 222 (Ignazio 29/11/2026: «le sessioni di telefonate devono diventare Lista e Contatti»): cambia solo il nome che si legge, ovunque (anche il
     // calendario, formato.ts); nel database il tipo resta 'Telefonate'. Nella griglia stretta il corto «Lista».
-    'Telefonate': { nome: 'Lista e Contatti', corto: 'Lista', plurale: 'Lista e Contatti', f: true, uno: 'la Lista e Contatti', tanti: 'Lista e Contatti', piccolo: 'Lista e Contatti', sotto: 'Le tue telefonate' },
+    // Nota Pagine 227 (Ignazio 02/12: «si vede solo "Lista"… far capire effettivamente cosa c'è»): `largo` = il nome dove entra (carte di Pianifica, blocchi
+    // larghi della griglia); «Lista» resta solo nei blocchi davvero stretti (la regola sulla larghezza è nello stile: .sev-largo / .sev-corto)
+    'Telefonate': { nome: 'Lista e Contatti', corto: 'Lista', largo: 'Lista e Contatti', plurale: 'Lista e Contatti', f: true, uno: 'la Lista e Contatti', tanti: 'Lista e Contatti', piccolo: 'Lista e Contatti', sotto: 'Le tue telefonate' },
   };
   const CON_PERSONA = ['Piano Marketing', 'Consulenza PRD'];   // spazi da riempire con un nome
   const DI_GRUPPO = ['Team', 'LOS'];
@@ -33,6 +35,8 @@
   const pulisciNome = t => { const v = String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, NOME_MAX).trim(); return v || null; };
   // Come si legge uno spazio: col nome della serata davanti («Serata Rubino») e il tipo sotto; senza nome come sempre
   const titolo = s => (puoAvereNome(s.tipo) && pulisciNome(s.nome)) || TIPI[s.tipo].nome;
+  // il nome breve quando c'è posto (nota 227): `largo` se il tipo ce l'ha, altrimenti il corto di sempre («PM», «LdS»…)
+  const cortoLargo = t => TIPI[t].largo || TIPI[t].corto;
   const DURATA = 60;
   const SDS = { giorno: 0, ora: '21:30', durata: 60 };   // lunedì (il primo giorno della settimana) alle 21:30
   const DALLE = 9 * 60, ALLE = 22 * 60;                    // le ore proposte: dalle 9 (ultimo inizio alle 21)
@@ -153,7 +157,7 @@
     return parti.length > 1 ? parti.slice(0, -1).join(', ') + ' e ' + parti[parti.length - 1] : (parti[0] || '');
   }
 
-  const api = { TIPI, CON_PERSONA, DI_GRUPPO, PERSONE_DOPO, DA_PREPARARE, daRiempire, NOME_MAX, puoAvereNome, pulisciNome, titolo, DURATA, SDS, DALLE, ALLE, nome, occupati, oreLibere, delGiorno, orario, righeNuove, sdsDaMettere, programma, riassunto, giaNelGiorno };
+  const api = { TIPI, CON_PERSONA, DI_GRUPPO, PERSONE_DOPO, DA_PREPARARE, daRiempire, NOME_MAX, puoAvereNome, pulisciNome, titolo, cortoLargo, DURATA, SDS, DALLE, ALLE, nome, occupati, oreLibere, delGiorno, orario, righeNuove, sdsDaMettere, programma, riassunto, giaNelGiorno };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Spazi = api;
 })(this);

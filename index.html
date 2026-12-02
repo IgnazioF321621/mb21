@@ -1997,6 +1997,11 @@
   .ag-sev .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 2.5px; background: var(--cat, var(--spento)); border-radius: 3px; }
   .ag-sev span { display: block; padding-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ag-sev span b { font-weight: 800; }   /* nota 170: il tipo («PM», «LdS») in grassetto, sotto chi */
+  /* nota 227: il nome intero dove il blocco è largo abbastanza («Lista e Contatti»), il corto («Lista») solo nei blocchi stretti: la regola è la larghezza del blocco */
+  .ag-sev { container-type: inline-size; }
+  .ag-sev span .sev-largo, .ag-sev span .sev-corto { display: inline; padding: 0; }
+  .ag-sev span .sev-corto { display: none; }
+  @container (max-width: 84px) { .ag-sev span .sev-largo { display: none; } .ag-sev span .sev-corto { display: inline; } }
   .ag-sev.ag-spazio span { color: var(--testo); }
   .ag-sev.fatta { opacity: .55; }
   /* due o più accavallati nella settimana: un blocco solo con le barrette dei colori e quanti sono */
@@ -2821,6 +2826,7 @@
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .pn-lay .pn-card[data-pn-persona], .pn-lay .pn-card[data-pn-cosa] { cursor: grab; }
   .pn-card .pn-t { flex: 1; min-width: 0; } .pn-card .pn-t b { display: block; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pn-card .pn-t small { font-size: 11.5px; color: var(--testo-tenue); }
+  .pn-card.pn-spazio .pn-t b { white-space: normal; }   /* nota 227: «Lista e Contatti · lun 30 alle 14:00» va a capo invece di perdere l'ora (le carte dei PM stanno su una riga come prima) */
   .pn-card em { font-style: normal; color: var(--testo-tenue); } .pn-card .pn-man { color: #C4CAD4; letter-spacing: -2px; }
   .pn-av { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 800; color: #fff; background: var(--cat); }
   .pn-cosa { background: #FFF8EC; } .pn-av.pn-spunta { background: #fff; border: 2px dashed #E8890C; color: #E8890C; }
