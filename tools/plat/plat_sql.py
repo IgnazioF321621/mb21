@@ -5,6 +5,7 @@ Nessun testo delle note sta in questo file né nel repo: le note e l'SQL prodott
 lo applica la Regia al rilascio, dopo la migrazione 20261203120000_n21_plat.sql.
 
 Uso:  python3 tools/plat/plat_sql.py <cartella con le note .json> <temi_capitoli.json> <uscita.sql>
+(nella cartella vanno anche file .json con una lista di righe già pronte, con gli stessi campi della tabella)
 - traccia «[BSM] Oratore - Titolo [IF]»: una riga; temi dalla riga «MB21:» in fondo, categoria dalla riga «BSM:»
 - nota «[PLAT] Autore»: una riga per capitolo (h2) dei libri elencati in temi_capitoli.json
   ({"<titolo del libro come nell'h1>": {"<titolo del capitolo come nell'h2>": ["Tema", ...]}}); i capitoli non elencati restano fuori
@@ -70,6 +71,10 @@ def main(cartella, file_temi, uscita):
     righe = []
     for f in sorted(Path(cartella).glob('*.json')):
         n = json.load(open(f, encoding='utf-8'))
+        if isinstance(n, list):   # righe già pronte (per le note che il collegamento a Evernote mostra senza salvarle in un file)
+            for r in n: assert all(t in PAROLE for t in r['temi']), (r['id'], r['temi'])
+            righe += n
+            continue
         righe += libri(n, temi_capitoli) if n['title'].startswith('[PLAT]') else [r for r in [traccia(n)] if r]
     vuote = [r['id'] for r in righe if not r['plat'] or not r['temi']]
     assert not vuote, 'righe senza PLAT o senza temi: ' + ', '.join(vuote)
