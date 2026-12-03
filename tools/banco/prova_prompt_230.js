@@ -65,22 +65,29 @@ prova('La migrazione: solo l\'insert di P8 (Prospect, ordine 125, on conflict do
 });
 
 const mig234 = leggi('supabase/migrations/20261203170000_prompt_com_e_andata.sql');
-prova('Nota 234: la migrazione cambia solo le 3 righe dell\'esito con {{com_e_andata}}; il testo che ne esce è in ordine e al singolare', () => {
+prova('Nota 234: solo update sui 4 prompt Prospect; esito in ordine e al singolare, «Cosa ho proposto», prima il telefono, mai «WhatsApp»', () => {
   const codice = mig234.split('\n').filter(r => !r.startsWith('--')).join('\n');
   assert.doesNotMatch(codice, /\b(create|alter|drop|grant|revoke|insert|delete)\b/i);
-  assert.equal((codice.match(/^update public\.prompt_templates$/gm) || []).length, 3);
-  // applico i due replace della migrazione ai testi delle migrazioni di prima e compilo con i dati finti
-  const rep = [...codice.matchAll(/replace\(testo, '((?:[^']|'')*)', '((?:[^']|'')*)'\)/g)].map(m => [m[1].replace(/''/g, "'"), m[2].replace(/''/g, "'")]);
-  assert.equal(rep.length, 3);
-  const p8 = rep.reduce((t, [a, b]) => t.replace(a, b), [...mig.matchAll(/\$t\$([\s\S]*?)\$t\$/g)][0][1]);
+  assert.equal((codice.match(/^update public\.prompt_templates$/gm) || []).length, 7);
+  // ogni replace con i suoi codici; lo applico ai testi delle migrazioni di prima (deve trovare la frase) e compilo con i dati finti
+  const rep = [...codice.matchAll(/replace\(testo, '((?:[^']|'')*)', '((?:[^']|'')*)'\)\s*\n\s*where codice (?:= '([a-z_]+)'|in \(([^)]*)\));/g)]
+    .map(m => ({ a: m[1].replace(/''/g, "'"), b: m[2].replace(/''/g, "'"), codici: m[3] ? [m[3]] : m[4].match(/[a-z_]+/g) }));
+  assert.equal(rep.length, 7);
   const m229 = leggi('supabase/migrations/20261202183000_prompt_prospect.sql');
-  const p5 = rep.reduce((t, [a, b]) => t.replace(a, b), m229.match(/\('ripresa_no'[\s\S]*?\$t\$([\s\S]*?)\$t\$/)[1]);
-  const p6 = rep.reduce((t, [a, b]) => t.replace(a, b), m229.match(/\('perche_no'[\s\S]*?\$t\$([\s\S]*?)\$t\$/)[1]);
+  const base = { prepara_telefonata: [...mig.matchAll(/\$t\$([\s\S]*?)\$t\$/g)][0][1] };
+  for (const c of ['ripresa_no', 'perche_no', 'primo_contatto']) base[c] = m229.match(new RegExp("\\('" + c + "'[\\s\\S]*?\\$t\\$([\\s\\S]*?)\\$t\\$"))[1];
+  const t = {};
+  for (const [c, testo] of Object.entries(base)) t[c] = rep.filter(r => r.codici.includes(c)).reduce((x, r) => { assert.ok(x.includes(r.a), c + ': manca «' + r.a + '»'); return x.replace(r.a, r.b); }, testo);
   const d = L.datiPromptProspect({ contatto: { ...contatto, rientro_il: '2027-01-15' }, azioni: azioni.slice(2, 3), oggi, adesso });
-  assert.match(L.compilaPrompt(p8, d), /Ultimo esito: Richiamare il 28\/11\/2026 · contattato 1 volta · «Non ora», da ricontattare dal 15\/01\/2027\n/);
-  assert.match(L.compilaPrompt(p5, d), /Com'è andata: Richiamare il 28\/11\/2026 · contattato 1 volta · «Non ora», da ricontattare dal 15\/01\/2027\n/);
-  assert.match(L.compilaPrompt(p6, d), /\nEsito: Richiamare il 28\/11\/2026 · contattato 1 volta · «Non ora», da ricontattare dal 15\/01\/2027\n/);
-  assert.doesNotMatch(p5 + p6 + p8, /contattato \{\{contatti_fatti\}\} volte|\{\{esito\}\} il \{\{data_esito\}\}/);
+  const riga = 'Richiamare il 28/11/2026 · contattato 1 volta · «Non ora», da ricontattare dal 15/01/2027\n';
+  assert.ok(L.compilaPrompt(t.prepara_telefonata, d).includes('\nUltimo esito: ' + riga));
+  assert.ok(L.compilaPrompt(t.ripresa_no, d).includes("\nCom'è andata: " + riga));
+  assert.ok(L.compilaPrompt(t.perche_no, d).includes('\nEsito: ' + riga));
+  for (const c of ['ripresa_no', 'perche_no', 'prepara_telefonata']) assert.ok(t[c].includes('\nCosa ho proposto: {{interesse}}\n'), c);
+  assert.ok(t.ripresa_no.includes("Per ognuno scrivi: 1) l'apertura per telefono, 2-3 frasi naturali che prima chiedono di lui; 2) se non risponde, il messaggio: breve (massimo 3 frasi)"));
+  assert.ok(t.prepara_telefonata.includes('4) se non risponde, il messaggio: breve (massimo 3 frasi)'));
+  assert.ok(t.primo_contatto.includes('2) se non risponde, il primo messaggio, breve (massimo 3 frasi)'));
+  assert.doesNotMatch(Object.values(t).join('\n'), /contattato \{\{contatti_fatti\}\} volte|\{\{esito\}\} il \{\{data_esito\}\}|whatsapp|interesse mostrato/i);
 });
 
 prova('Nella scheda: il sottotitolo della riga per chi è in corso e il «senza orario» letto', () => {
