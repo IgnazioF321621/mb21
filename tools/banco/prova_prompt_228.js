@@ -116,7 +116,7 @@ prova('La riga «Prompt» sotto «Avvio» nelle schede Partner, per tutte e due 
   assert.doesNotMatch(corpo, /eAdmin/);
   assert.equal(L.statoPrompt({ categoria: 'Partner' }, '2026-12-02'), 'partner');   // dalla nota 229 la riga vale anche per i Prospect: per i Partner sempre
   assert.match(pag, /LS\.promptDati = null;/);   // una scheda nuova rilegge i dati
-  assert.match(pag, /copiaTesto\(t\.value, 'Prompt copiato: incollalo in Claude', t,/);
+  assert.match(pag, /copiaTesto\(MB21Lista\.conPlat\(t\.value, plat\), 'Prompt copiato: incollalo in Claude', plat\.length \? null : t,/);   // dalla nota 232 con il materiale N21
 });
 
 (async () => {

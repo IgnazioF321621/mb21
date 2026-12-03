@@ -759,11 +759,46 @@
     const v = dati && dati[k];
     return v === undefined || v === null || String(v).trim() === '' ? DA_COMPILARE : String(v);
   });
-  // Nota Pagine 231 (Ignazio 02/12/2026: «Al momento solo A e, dopo, se funziona, togliamo anche dalla mia parte, che deve diventare automatico»):
-  // solo per l'Admin, in fondo a ogni prompt (Partner e Prospect) l'app aggiunge una riga che chiede a Claude di cercare da solo le note [IF] del BSM
-  // in Evernote. I testi in `prompt_templates` non cambiano. Per toglierla o nasconderla basta questa costante (stringa vuota = niente riga).
-  const RIGA_EVERNOTE = 'Prima di rispondere, cerca nel mio Evernote, taccuino «N21 - BSM Audio», solo le note con [IF] nel titolo utili a questo caso. Basa la risposta su quelle e accanto a ogni consiglio scrivi da quale nota viene (oratore e titolo). Se non trovi niente di utile, dillo.';
-  const conEvernote = (testo, admin) => (admin && RIGA_EVERNOTE ? String(testo || '') + '\n\n' + RIGA_EVERNOTE : String(testo || ''));
+  // Nota Pagine 232 (Ignazio 03/12/2026: «utilizziamo solo la parte PLAT di ogni nota elaborata con [BSM] e [IF]»; «si» ai libri; «proviamo»):
+  // con «Copia» l'app aggiunge al prompt il PLAT corto (punti, principi, azioni) delle 2-3 righe di `n21_plat` più adatte al caso: tracce BSM [IF]
+  // e capitoli degli 8 libri [IF]. Vale per tutte e due (la partner incolla in un Claude gratuito, senza Evernote). I testi stanno solo nel database.
+  // La scelta è un conto fisso: ogni tema in comune con il prompt vale 2, la categoria BSM uguale 1; si prendono le 3 righe con più punti (almeno 2),
+  // a pari punti la più aggiornata; una riga sola per traccia o libro; nei prompt Prospect niente «Training avanzato». Le parole dei temi sono quelle
+  // della riga «MB21:» delle note (25 parole: Tempo · Soldi · Paure · Credere · Decisione · … · Relazioni · Mentalità).
+  const TEMI_PROMPT = {
+    primo_contatto: { temi: ['Contatti'], bsm: ['Lista e Contatti'] },
+    prepara_telefonata: { temi: ['Contatti', 'Dare Seguito'], bsm: ['Lista e Contatti', 'Dare Seguito'] },
+    ripresa_no: { temi: ['Paure', 'Dare Seguito', 'Costanza'], bsm: ['Azione', 'Dare Seguito'] },
+    perche_no: { temi: ['Dare Seguito', 'Relazioni'], bsm: ['Persone', 'Dare Seguito'] },
+    agenda_1a1: { temi: ['Leadership', 'Relazioni'], bsm: ['Persone'] },
+    feedback: { temi: ['Leadership', 'Relazioni'], bsm: ['Persone'] },
+    piano_30_60_90: { temi: ['Sistema', 'Obiettivi'], bsm: ['Avvio', 'Sistema'] },
+    follow_up: { temi: ['Dare Seguito', 'Sistema'], bsm: ['Sistema'] },
+  };
+  const PLAT_MAX = 3, PLAT_MIN_PUNTI = 2;
+  // la categoria BSM di una traccia può averne due («Avvio · Dare Seguito»)
+  const puntiPlat = (r, voglio) => {
+    const temi = new Set(r.temi || []), bsm = String(r.bsm || '').split('·').map(x => x.trim());
+    return 2 * voglio.temi.filter(t => temi.has(t)).length + (voglio.bsm.some(b => bsm.includes(b)) ? 1 : 0);
+  };
+  function scegliPlat(righe, codice, prospect) {
+    const voglio = TEMI_PROMPT[codice];
+    if (!voglio) return [];
+    const viste = new Set();
+    return (righe || [])
+      .filter(r => r && r.plat && !(prospect && /Training avanzato/.test(r.bsm || '')))
+      .map(r => ({ r, punti: puntiPlat(r, voglio) }))
+      .filter(x => x.punti >= PLAT_MIN_PUNTI)
+      .sort((a, b) => b.punti - a.punti || String(b.r.aggiornata_il || '').localeCompare(String(a.r.aggiornata_il || '')) || String(a.r.id).localeCompare(String(b.r.id)))
+      .filter(x => { const k = x.r.oratore + '|' + x.r.titolo; if (viste.has(k)) return false; viste.add(k); return true; })
+      .slice(0, PLAT_MAX)
+      .map(x => x.r);
+  }
+  const nomePlat = r => `${r.oratore} — «${r.titolo}»${r.tipo === 'libro' && r.capitolo ? `, cap. «${r.capitolo}»` : ''}`;
+  const TESTA_PLAT = 'Materiale N21 per questo caso (riassunti PLAT delle tracce BSM e dei libri). Basa la risposta su questo materiale, accanto a ogni consiglio scrivi da dove viene (oratore o autore e titolo) e non aggiungere altro materiale. Se qui non c\'è niente di adatto, dillo.';
+  const bloccoPlat = scelte => (scelte && scelte.length ? TESTA_PLAT + '\n\n' + scelte.map((r, i) =>
+    `${i + 1}. ${nomePlat(r)} (${r.tipo === 'libro' ? 'libro' : 'traccia BSM' + (r.bsm ? ': ' + r.bsm : '')})\n${String(r.plat).trim()}`).join('\n\n') : '');
+  const conPlat = (testo, scelte) => { const b = bloccoPlat(scelte); return String(testo || '') + (b ? '\n\n' + b : ''); };
   const MESI_PROMPT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
   const ggmm = iso => (iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) : '');
   const ggmmaaaa = iso => (iso ? ggmm(iso) + '/' + String(iso).slice(0, 4) : '');
@@ -876,7 +911,7 @@
     };
   }
 
-  const api = { DA_COMPILARE, compilaPrompt, RIGA_EVERNOTE, conEvernote, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, TEMI_PROMPT, scegliPlat, nomePlat, bloccoPlat, conPlat, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

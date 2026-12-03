@@ -765,6 +765,13 @@ async function avvioDellaScheda(c) {
 // «🚀 Avvio», la riga «Prompt». Il tocco apre l'elenco dei prompt (tabella `prompt_templates`, letta una volta sola); scelto un prompt si vede il testo
 // già compilato con i dati del partner (MB21Lista.datiPrompt: Mappa Amway, volumi, azioni con lui), si può ritoccare e «Copia» lo mette negli appunti
 // da incollare in Claude. Nessuna chiamata a servizi esterni. Se la tabella non c'è (o è vuota) la riga non compare.
+// Nota Pagine 232: il PLAT corto delle tracce BSM [IF] e dei capitoli dei libri [IF] (tabella `n21_plat`), letto una volta per sessione;
+// tabella assente, spenta o vuota → niente materiale, il prompt si copia come prima
+async function leggiPlat() {
+  if (LS.plat) return LS.plat;
+  const { data, error } = await dbq('materiale N21', supa.from('n21_plat').select('id, tipo, oratore, titolo, capitolo, bsm, temi, plat, aggiornata_il').eq('attivo', true));
+  return (LS.plat = error || !data ? [] : data);
+}
 async function leggiPrompt() {
   if (LS.prompt) return LS.prompt;
   const { data, error } = await dbq('prompt', supa.from('prompt_templates').select('codice, titolo, categoria, testo, ordine').eq('attivo', true).order('ordine'));
@@ -834,13 +841,15 @@ async function foglioPrompt(c) {
   const scelta = voci.length === 1 ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
   if (!scelta) return;
   const dati = await datiPromptDi(c);
-  const testo = MB21Lista.conEvernote(MB21Lista.compilaPrompt(scelta.voce.testo, dati), eAdmin());   // nota 231: la riga Evernote solo per l'Admin
+  const testo = MB21Lista.compilaPrompt(scelta.voce.testo, dati);
+  const plat = MB21Lista.scegliPlat(await leggiPlat(), scelta.voce.codice, scelta.voce.categoria === 'Prospect');   // nota 232
   const vuoti = (testo.match(/\[DA (COMPILARE|INCOLLARE)[^\]]*\]/g) || []).length;
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>${ic('lampo')} ${esc(scelta.voce.titolo)}</h3>
     <p class="pr-aiuto">Con i dati di ${esc(c.nome)}.${vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): qui o dopo, in Claude.` : ''}</p>
     <textarea class="pr-testo" id="pr-testo" rows="14">${esc(testo)}</textarea>
+    ${plat.length ? `<p class="pr-plat">📚 Con «Copia» aggiungo il materiale N21: ${plat.map(r => esc(r.oratore + ' «' + (r.tipo === 'libro' && r.capitolo ? r.titolo + ', ' + r.capitolo : r.titolo) + '»')).join(' · ')}</p>` : ''}
     <button class="primario" id="pr-copia">${ic('copia')} Copia</button><div class="pr-sotto">${voci.length > 1 ? '<button class="link" id="pr-altri">‹ Altri prompt</button>' : '<span></span>'}<button class="link" id="pr-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
   const chiudi = () => velo.remove();
@@ -849,7 +858,8 @@ async function foglioPrompt(c) {
   if (voci.length > 1) velo.querySelector('#pr-altri').onclick = () => { chiudi(); foglioPrompt(c); };
   velo.querySelector('#pr-copia').onclick = async () => {
     const t = velo.querySelector('#pr-testo');
-    if (await copiaTesto(t.value, 'Prompt copiato: incollalo in Claude', t, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
+    // con il materiale N21 il testo copiato è più lungo del riquadro: se il telefono non lascia copiare, si apre il foglio con tutto il testo
+    if (await copiaTesto(MB21Lista.conPlat(t.value, plat), 'Prompt copiato: incollalo in Claude', plat.length ? null : t, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
   };
 }
 
