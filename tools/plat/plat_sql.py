@@ -26,7 +26,8 @@ def corto(pezzo):
         principi = [p for p in (pul(x) for x in re.findall(r'<div>((?:<b>)?<span style="--en-highlight:(?:yellow|green)[^"]*">.*?)</div>', pezzo, re.S)) if p]
     azioni = []
     for blocco in re.findall(r'>\s*Azioni\s*</h[23]>(.*?)(?=<h[1-3][ >]|$)', pezzo, re.S):
-        azioni += [pul(x) for x in re.findall(r'<li>(.*?)</li>', blocco, re.S)]
+        azioni += [pul(x) for x in re.findall(r'<li[^>]*>(.*?)</li>', blocco, re.S)]   # anche <li style="--en-checked:…">
+    azioni = [a for a in azioni if a]
     t = []
     if punti: t.append('Punti: ' + ' · '.join(punti))
     if principi: t.append('Principi:\n' + '\n'.join('- ' + p for p in principi))
@@ -36,11 +37,12 @@ def corto(pezzo):
 def traccia(n):
     m = re.match(r'\[BSM\]\s*(.+?)\s+-\s+(.+?)\s*\[IF\]\s*$', n['title'])
     c = n['content']
-    i = c.find('>PLAT</h1>')
+    h = re.search(r'<h1[^>]*>(?:\s*<span[^>]*>)?\s*PLAT\s*(?:</span>\s*)?</h1>', c)   # il titolo «PLAT» a volte è dentro uno <span>
+    i = h.start() if h else -1
     if not m or i < 0: return None
     riga_bsm = pul(re.search(r'<b>BSM:</b>(.*?)</div>', c, re.S).group(1)) if '<b>BSM:</b>' in c else ''
     bsm = ' · '.join(x.strip() for x in riga_bsm.split('·') if x.strip() and not re.search(r'min$|Pack|pack|traccia', x))
-    mb = re.search(r'MB21:\s*(?:</[^>]+>\s*)*(?:<i>)?([^<]*)', c)
+    mb = re.search(r'MB21:\s*(?:<[^>]+>\s*)*([^<]*)', c[i:])   # dopo il PLAT: una trascrizione può contenere una vecchia riga «MB21:»
     temi = [t.strip() for t in (mb.group(1) if mb else '').split('·') if t.strip() in PAROLE]
     return dict(id=n['id'], guid=n['id'], tipo='traccia', oratore=m.group(1), titolo=m.group(2), capitolo=None, bsm=bsm, temi=temi,
                 plat=corto(c[i:]), aggiornata_il=n['updated'])
