@@ -64,6 +64,22 @@ prova('La migrazione: solo l\'insert di P8 (Prospect, ordine 125, on conflict do
   assert.match(t, /Prossimo contatto in programma: 02\/12\/2026 alle 18:00 · Telefonata/);
 });
 
+const mig234 = leggi('supabase/migrations/20261203170000_prompt_com_e_andata.sql');
+prova('Nota 234: la migrazione cambia solo le 2 righe dell\'esito con {{com_e_andata}}; il testo che ne esce è in ordine e al singolare', () => {
+  const codice = mig234.split('\n').filter(r => !r.startsWith('--')).join('\n');
+  assert.doesNotMatch(codice, /\b(create|alter|drop|grant|revoke|insert|delete)\b/i);
+  assert.equal((codice.match(/^update public\.prompt_templates$/gm) || []).length, 2);
+  // applico i due replace della migrazione ai testi delle migrazioni di prima e compilo con i dati finti
+  const rep = [...codice.matchAll(/replace\(testo, '((?:[^']|'')*)', '((?:[^']|'')*)'\)/g)].map(m => [m[1].replace(/''/g, "'"), m[2].replace(/''/g, "'")]);
+  assert.equal(rep.length, 2);
+  const p8 = rep.reduce((t, [a, b]) => t.replace(a, b), [...mig.matchAll(/\$t\$([\s\S]*?)\$t\$/g)][0][1]);
+  const p5 = rep.reduce((t, [a, b]) => t.replace(a, b), leggi('supabase/migrations/20261202183000_prompt_prospect.sql').match(/\('ripresa_no'[\s\S]*?\$t\$([\s\S]*?)\$t\$/)[1]);
+  const d = L.datiPromptProspect({ contatto: { ...contatto, rientro_il: '2027-01-15' }, azioni: azioni.slice(2, 3), oggi, adesso });
+  assert.match(L.compilaPrompt(p8, d), /Ultimo esito: Richiamare il 28\/11\/2026 · contattato 1 volta · «Non ora», da ricontattare dal 15\/01\/2027\n/);
+  assert.match(L.compilaPrompt(p5, d), /Com'è andata: Richiamare il 28\/11\/2026 · contattato 1 volta · «Non ora», da ricontattare dal 15\/01\/2027\n/);
+  assert.doesNotMatch(p5 + p8, /contattato \{\{contatti_fatti\}\} volte/);
+});
+
 prova('Nella scheda: il sottotitolo della riga per chi è in corso e il «senza orario» letto', () => {
   const pag = leggi('pagina-lista.js');
   assert.match(pag, /stato === 'corso' \? 'Per la prossima chiamata: da copiare in Claude, già con i suoi dati'/);

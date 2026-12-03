@@ -907,6 +907,9 @@
       conosciuto_tramite: c.referral_di || '',
       esito, data_esito: conEsito ? quando(conEsito) : '',
       contatti_fatti: String(passate.length),
+      // nota 234 (Ignazio 03/12/2026): la riga intera, in ordine: esito e sua data · quante volte · «Non ora» e data di rientro; il pezzo che manca non compare
+      com_e_andata: [ultimoEsito ? ultimoEsito.esito + ' il ' + quando(ultimoEsito) : '',
+        passate.length ? 'contattato ' + passate.length + (passate.length === 1 ? ' volta' : ' volte') : '', nonOra].filter(Boolean).join(' · '),
       storia, note, ultimo_incontro: ultimoIncontro, motivo_no: motivo ? motivo.risposta : '', prossimo_contatto: prossimoContatto,
     };
   }
