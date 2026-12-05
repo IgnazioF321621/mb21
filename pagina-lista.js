@@ -815,7 +815,7 @@ async function datiPromptDi(c) {
     return dati;
   }
   const [sch, sq, az] = await Promise.all([
-    dbq('codice del partner', supa.from('contatti').select('codice_amway').eq('id', c.id).maybeSingle()),
+    dbq('codice del partner', supa.from('contatti').select('codice_amway, sesso, note').eq('id', c.id).maybeSingle()),   // nota 237: anche sesso e nota della scheda
     dbq('squadra', supa.from('squadra').select('partner_id, sponsor_id, nome, data_ingresso')),
     dbq('azioni del partner', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, punti, riflessione').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
   ]);
@@ -835,7 +835,8 @@ async function datiPromptDi(c) {
   const mio = (visto() || {}).partner_id || (ST.utente && ST.utente.partner_id);
   const dati = MB21Lista.datiPrompt({ nome: c.nome, partner: p, sponsor: sponsor ? MB21Mappa.nomeLeggibile(sponsor.nome) : '', volumi,
     azioni: az.error ? [] : az.data, traguardo, generazione: p ? MB21Lista.generazioneDi(squadra, p.partner_id, mio) : null,
-    oggi: MB21Coda.oggiRoma(), adesso: new Date().toISOString() });
+    oggi: MB21Coda.oggiRoma(), adesso: new Date().toISOString(),
+    contatto: { sesso: sch.data ? sch.data.sesso : null, note: sch.data && sch.data.note != null ? sch.data.note : c.note } });
   if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati };
   return dati;
 }

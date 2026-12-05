@@ -837,23 +837,32 @@
   const testoGenerazione = n => (!n ? '' : n === 1 ? '1ª linea' : `${n}° livello del gruppo`);
   // `volumi`: le righe di `volumi_mese` del partner (mese = 202612) · `azioni`: le sue azioni, dalla più recente · `traguardo`: `utenti.prossimo_traguardo`
   // (solo se usa l'app e chi guarda lo può leggere) · `generazione`: da generazioneDi · `oggi`: 'AAAA-MM-GG' (Roma) · `adesso`: ISO
-  function datiPrompt({ nome, partner, sponsor, volumi, azioni, traguardo, generazione, oggi, adesso }) {
+  // Nota Pagine 237 (Ignazio 05/12/2026, «si va bene»): il mese accanto al massimo e al traguardo, VPP e VPG detti per esteso, i fatti concreti dai dati
+  // (giorni dall'ultimo contatto con me, mesi di fila sotto i 100 VPP), la nota della scheda come cosa personale, oggi e lei/lui (`contatto`: sesso, note)
+  const generePrompt = sesso => (sesso === 'F' ? { chi: 'donna', lui_lei: 'lei', o_a: 'a' } : sesso === 'M' ? { chi: 'uomo', lui_lei: 'lui', o_a: 'o' } : { chi: '', lui_lei: 'lui o lei', o_a: 'o/a' });
+  // le cose che mancano al traguardo dette in chiaro: «arrivare a 100 VP» (Leader 1° livello, COSE_LC1 in check.js) è il volume personale del mese
+  const mancaChiaro = t => (/^arrivare a 100 VP$/.test(t) ? '100 VPP nel mese (volume personale)' : t);
+  function datiPrompt({ nome, partner, sponsor, volumi, azioni, traguardo, generazione, oggi, adesso, contatto }) {
     const vol = (volumi || []).slice().sort((a, b) => b.mese - a.mese);
+    const g = generePrompt(contatto && contatto.sesso);
+    const meseMin = m => MESI_PROMPT[(m % 100) - 1].toLowerCase() + ' ' + Math.floor(m / 100);
     const meseOra = Number(String(oggi).slice(0, 4) + String(oggi).slice(5, 7));
     const mesePrima = meseOra % 100 === 1 ? meseOra - 89 : meseOra - 1;
     const riga = m => vol.find(v => Number(v.mese) === m);
     // {{ruolo}} (Ignazio 02/12: «il massimo che ha totalizzato e che abbiamo noi registrato, sia come bonus sia come VPP», anche di mesi diversi)
-    const conBonus = vol.filter(v => v.bonus !== null && v.bonus !== undefined), conVpp = vol.filter(v => v.vpp !== null && v.vpp !== undefined);
-    const ruolo = [conBonus.length ? 'Bonus ' + percento(Math.max(...conBonus.map(v => Number(v.bonus)))) : '',
-      conVpp.length ? intero(Math.max(...conVpp.map(v => Number(v.vpp)))) + ' VPP' : ''].filter(Boolean);
+    // nota 237: con il mese in cui l'ha raggiunto (a pari valore il più recente)
+    const massimo = k => vol.filter(v => v[k] !== null && v[k] !== undefined).reduce((a, v) => (!a || Number(v[k]) > Number(a[k]) ? v : a), null);
+    const mb = massimo('bonus'), mv = massimo('vpp');
+    const ruolo = [mb ? `Bonus ${percento(mb.bonus)} (${meseMin(mb.mese)})` : '', mv ? `${intero(mv.vpp)} VPP (${meseMin(mv.mese)})` : ''].filter(Boolean);
     const linea = testoGenerazione(generazione);
     const ora = riga(meseOra);
+    const meseTraguardo = traguardo && traguardo.mese ? Number(String(traguardo.mese).slice(0, 4) + String(traguardo.mese).slice(5, 7)) : meseOra;
     const target = traguardo && traguardo.nome
-      ? traguardo.nome + ((traguardo.mancano || []).length ? ': mancano ' + traguardo.mancano.join(', ') : '')
-      : ora && Number(ora.al_livello_successivo) > 0 ? `mancano ${intero(ora.al_livello_successivo)} punti al livello successivo` : '';
+      ? `${traguardo.nome} (${meseMin(meseTraguardo)})` + ((traguardo.mancano || []).length ? ': mancano ' + traguardo.mancano.map(mancaChiaro).join(', ') : '')
+      : ora && Number(ora.al_livello_successivo) > 0 ? `mancano ${intero(ora.al_livello_successivo)} VPG (volume di gruppo) al prossimo scaglione del bonus (${meseMin(meseOra)})` : '';
     const meseTesto = m => MESI_PROMPT[(m % 100) - 1] + ' ' + Math.floor(m / 100);
     const report = [meseOra, mesePrima].map(m => { const v = riga(m); if (!v) return '';
-      return meseTesto(m) + ': ' + [intero(v.vpp) + ' VPP', intero(v.vpg) + ' VPG', 'Bonus ' + percento(v.bonus),
+      return meseTesto(m) + (m === meseOra ? ' (fino a oggi)' : '') + ': ' + [intero(v.vpp) + ' VPP', intero(v.vpg) + ' VPG', 'Bonus ' + percento(v.bonus),
         v.clienti !== null && v.clienti !== undefined ? intero(v.clienti) + (Number(v.clienti) === 1 ? ' cliente' : ' clienti') : '', v.ordini !== null && v.ordini !== undefined ? intero(v.ordini) + (Number(v.ordini) === 1 ? ' ordine' : ' ordini') : ''].filter(Boolean).join(' · ');
     }).filter(Boolean).join('; ');
     // le azioni con lui degli ultimi 30 giorni, già passate, al massimo 5
@@ -865,10 +874,21 @@
     const punti = ultima && Array.isArray(ultima.punti) ? ultima.punti.map(p => p && p.t).filter(Boolean) : [];
     const feedback = ultima && Array.isArray(ultima.riflessione) ? ultima.riflessione.map(r => r && r.risposta).filter(Boolean) : [];
     const impegni = [punti.length ? 'punti da trattare: ' + punti.join('; ') : '', feedback.length ? 'feedback: ' + feedback.join('; ') : ''].filter(Boolean).join(' — ');
+    // nota 237: i fatti concreti dai dati: quanti giorni dall'ultimo contatto con me (fatto) e i mesi chiusi di fila sotto i 100 VPP (almeno 2)
+    const giorni = ultima ? Math.round((Date.parse(oggi + 'T12:00:00Z') - Date.parse(giornoRoma(ultima.inizio) + 'T12:00:00Z')) / 864e5) : null;
+    let sotto = 0;
+    for (const v of vol.filter(v => Number(v.mese) < meseOra)) { if (v.vpp !== null && v.vpp !== undefined && Number(v.vpp) < 100) sotto++; else break; }
+    const fatti = [ultima ? `l'ultimo contatto con me è del ${ggmmaaaa(giornoRoma(ultima.inizio))} (${ultima.modalita || ultima.tipo_azione}), `
+        + (giorni === 0 ? 'oggi' : giorni === 1 ? 'ieri' : giorni + ' giorni fa') : 'nessun contatto con me registrato',
+      sotto >= 2 ? `${sotto} mesi di fila sotto i 100 VPP` : ''].filter(Boolean).join('; ');
     return {
       nome: nome || '',
-      ruolo: ruolo.length ? 'Massimo raggiunto: ' + [...ruolo, linea].filter(Boolean).join(' · ') : linea,
-      target, azioni_recenti: recenti, report,
+      oggi: ggmmaaaa(oggi), lui_lei: g.lui_lei, o_a: g.o_a,
+      persona: [g.chi, linea].filter(Boolean).join(', '),
+      ruolo: ruolo.join(' · '),
+      target, azioni_recenti: recenti, report, fatti,
+      note_scheda: contatto && contatto.note ? String(contatto.note).trim() : '',
+      da_quanto: partner && partner.data_ingresso ? entratoDa(partner.data_ingresso, oggi) : '',
       data_ingresso: partner && partner.data_ingresso ? ggmmaaaa(partner.data_ingresso) : '',
       sponsor: sponsor || '',
       data_call: ggmmaaaa(ultima ? giornoRoma(ultima.inizio) : oggi),

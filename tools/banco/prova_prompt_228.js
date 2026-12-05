@@ -42,20 +42,21 @@ prova('generazioneDi: quante generazioni sotto chi guarda (1 = prima linea)', ()
   assert.equal(L.generazioneDi(squadra, 'A0', 'A0'), null);
 });
 
-prova('{{ruolo}}: il massimo mai registrato di bonus e di VPP, anche di mesi diversi, più la linea', () => {
+prova('{{ruolo}}: il massimo mai registrato di bonus e di VPP, anche di mesi diversi (dalla nota 237 con il mese; la linea sta in {{persona}})', () => {
   const d = L.datiPrompt(base);
-  assert.equal(d.ruolo, 'Massimo raggiunto: Bonus 12% · 450 VPP · 2° livello del gruppo');
-  assert.equal(L.datiPrompt({ ...base, generazione: 1 }).ruolo, 'Massimo raggiunto: Bonus 12% · 450 VPP · 1ª linea');
-  assert.equal(L.datiPrompt({ ...base, volumi: [], generazione: 1 }).ruolo, '1ª linea');
-  assert.equal(L.datiPrompt({ ...base, volumi: [], generazione: null }).ruolo, '');
-  assert.equal(L.datiPrompt({ ...base, volumi: [{ mese: 202612, vpp: 100, bonus: 3.5 }], generazione: null }).ruolo, 'Massimo raggiunto: Bonus 3,5% · 100 VPP');
+  assert.equal(d.ruolo, 'Bonus 12% (novembre 2026) · 450 VPP (ottobre 2026)');
+  assert.equal(d.persona, '2° livello del gruppo');
+  assert.equal(L.datiPrompt({ ...base, generazione: 1 }).persona, '1ª linea');
+  assert.equal(L.datiPrompt({ ...base, volumi: [], generazione: 1 }).ruolo, '');
+  assert.equal(L.datiPrompt({ ...base, volumi: [], generazione: null }).persona, '');
+  assert.equal(L.datiPrompt({ ...base, volumi: [{ mese: 202612, vpp: 100, bonus: 3.5 }], generazione: null }).ruolo, 'Bonus 3,5% (dicembre 2026) · 100 VPP (dicembre 2026)');
 });
 
 prova('{{report}}: mese in corso e mese prima; {{target}}: il traguardo se c\'è, altrimenti i punti al livello successivo del mese', () => {
   const d = L.datiPrompt(base);
-  assert.equal(d.report, 'Dicembre 2026: 80 VPP · 600 VPG · Bonus 6% · 2 clienti · 1 ordine; Novembre 2026: 120 VPP · 1500 VPG · Bonus 12% · 5 clienti · 2 ordini');
-  assert.equal(d.target, 'mancano 250 punti al livello successivo');
-  assert.equal(L.datiPrompt({ ...base, traguardo: { nome: 'Leaders Club', mancano: ['2 prime linee', '5 CEP'], mese: '2026-12-01' } }).target, 'Leaders Club: mancano 2 prime linee, 5 CEP');
+  assert.equal(d.report, 'Dicembre 2026 (fino a oggi): 80 VPP · 600 VPG · Bonus 6% · 2 clienti · 1 ordine; Novembre 2026: 120 VPP · 1500 VPG · Bonus 12% · 5 clienti · 2 ordini');
+  assert.equal(d.target, 'mancano 250 VPG (volume di gruppo) al prossimo scaglione del bonus (dicembre 2026)');   // nota 237
+  assert.equal(L.datiPrompt({ ...base, traguardo: { nome: 'Leaders Club', mancano: ['2 prime linee', '5 CEP'], mese: '2026-12-01' } }).target, 'Leaders Club (dicembre 2026): mancano 2 prime linee, 5 CEP');
   assert.equal(L.datiPrompt({ ...base, volumi: [] }).target, '');
   // gennaio: il mese prima è dicembre dell'anno prima
   const g = L.datiPrompt({ ...base, oggi: '2027-01-05', volumi: [{ mese: 202612, vpp: 1, vpg: 2, bonus: 3 }] });
@@ -104,7 +105,7 @@ prova('I 4 prompt: ogni segnaposto lo riempie datiPrompt, e con i dati finti res
     assert.doesNotMatch(fuori, /\{\{/);
   }
   const p1 = L.compilaPrompt(codici[0][4], d);
-  assert.match(p1, /Partner: Persona Finta — livello\/ruolo: Massimo raggiunto: Bonus 12% · 450 VPP/);
+  assert.match(p1, /Partner: Persona Finta — livello\/ruolo: Bonus 12% \(novembre 2026\) · 450 VPP \(ottobre 2026\)/);   // testi di prima; i nuovi nella prova 237
   assert.equal((p1.match(/\[DA COMPILARE\]/g) || []).length, 1);   // solo «Sfide attuali»
 });
 
