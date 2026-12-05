@@ -46,7 +46,7 @@ prova('Nella scheda: letta una volta, la riga con i nomi sotto il riquadro, «Co
   assert.match(pag, /supa\.from\('n21_plat'\)\.select\('id, tipo, oratore, titolo, capitolo, bsm, temi, plat, aggiornata_il'\)\.eq\('attivo', true\)/);
   assert.match(pag, /MB21Lista\.scegliPlat\(await leggiPlat\(\), scelta\.voce\.codice, scelta\.voce\.categoria === 'Prospect'\)/);
   assert.match(pag, /📚 Con «Copia» aggiungo il materiale N21: /);
-  assert.match(pag, /copiaTesto\(MB21Lista\.conPlat\(t\.value, plat\)/);
+  assert.match(pag, /MB21Lista\.testoDaCopiare\(t\.value, plat, ultima\) : MB21Lista\.conPlat\(t\.value, plat\)/);   // dalla nota 235 anche l'ultima risposta di Claude
   assert.doesNotMatch(pag, /conEvernote|RIGA_EVERNOTE/);
   assert.equal(L.conEvernote, undefined);
 });

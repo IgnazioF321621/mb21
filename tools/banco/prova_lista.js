@@ -680,7 +680,8 @@ prova('Scheda contatto S3+S6 (Ignazio 22/10): azioni chiuse in una riga; aperta,
     MB21Lista: { data: i => i.slice(8, 10) + '/' + i.slice(5, 7), azioniENote: L.azioniENote }, MB21Agenda: { nomePasso: e => e, eConsegna: () => false, esitoDaDare: require('../../agenda.js').esitoDaDare },
     FATTO_APERTO: new Set(),
     bloccoEsiti: a => (a.esito ? '<i data-apri-esiti></i>' : '<div class="bottoni">ESITI</div>'), ricordoHtml: () => '', preparaPresentazioneHtml: () => '', preparaChiamataHtml: () => '',
-    rigaPortato: () => '', statoAzione: () => '', collegaEsiti: () => {}, soloGuardo: () => false, leggiNota: n => { letto = n; }, quandoNota: x => x };
+    rigaPortato: () => '', statoAzione: () => '', collegaEsiti: () => {}, soloGuardo: () => false, leggiNota: n => { letto = n; }, quandoNota: x => x,
+    leggiRisposte: async () => [], soloLettura: () => false };   // nota 235: nessuna risposta di Claude (le card le prova prova_prompt_235.js)
   vm.createContext(ctx); vm.runInContext(src.slice(da, a) + ';this.sez = sezioneAzioni;', ctx);
   await ctx.sez();
   let h = box.innerHTML;
@@ -724,7 +725,8 @@ prova('Nota 144: dalla scheda un PM del 2021 «Fatto» (esito Presentazione, ris
     MB21Lista: { data: i => i.slice(8, 10) + '/' + i.slice(0, 4), azioniENote: L.azioniENote }, MB21Agenda: { nomePasso: e => e, eConsegna: () => false, esitoDaDare: A.esitoDaDare },
     FATTO_APERTO: new Set(), bloccoEsiti: a => `<div class="blocco-esiti" data-blocco="${a.id}">${A.esitoDaDare(a) ? 'RISULTATO' : '<i data-apri-esiti></i>'}</div>`,
     ricordoHtml: () => '', preparaPresentazioneHtml: () => '', preparaChiamataHtml: () => '', rigaPortato: () => '', statoAzione: () => '',
-    collegaEsiti: (div, az, cc, dopo) => collegati.push([az.id, dopo]), soloGuardo: () => false, ricaricaERidisegna: async () => { ctx.LS.azioni = azioni; await ctx.sez(); } };
+    collegaEsiti: (div, az, cc, dopo) => collegati.push([az.id, dopo]), soloGuardo: () => false, ricaricaERidisegna: async () => { ctx.LS.azioni = azioni; await ctx.sez(); },
+    leggiRisposte: async () => [], soloLettura: () => false };   // nota 235: nessuna risposta di Claude
   vm.createContext(ctx); vm.runInContext(src.slice(da, a) + ';this.sez = sezioneAzioni;', ctx);
   await ctx.sez();
   const h = box.innerHTML;

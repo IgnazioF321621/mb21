@@ -648,7 +648,7 @@ function apriScheda(id, { daLista = false, giro = false } = {}) {
   if (!LS.contatto) return;
   LS.sezione = MB21Lista.sezioneIniziale(LS.contatto);
   if (LS.apriSezione) { if (sezioniPer(LS.contatto).some(([k]) => k === LS.apriSezione)) LS.sezione = LS.apriSezione; LS.apriSezione = null; }   // chiesta da un avviso o dalla Dashboard
-  LS.dopoCategoria = null; LS.azioni = null; LS.azAperta = null; LS.note = null; LS.sv = null; LS.vendite = null; LS.avvio = null; LS.account = null; LS.accountLettura = null; LS.stessoOrdine = null; LS.promptDati = null;
+  LS.dopoCategoria = null; LS.azioni = null; LS.azAperta = null; LS.note = null; LS.sv = null; LS.vendite = null; LS.avvio = null; LS.account = null; LS.accountLettura = null; LS.stessoOrdine = null; LS.promptDati = null; LS.risposte = null;
   if (!giro) {
     LS.scrollLista = ST.tab === 'lista' && !LS.ritorno ? window.scrollY : 0;   // per tornare al punto della Lista da cui si è aperta
     LS.giro = daLista ? nomiDellElenco().map(r => r.id) : null;   // nota 158: l'elenco di quel momento, nello stesso ordine
@@ -792,9 +792,13 @@ function mostraPrompt(c) {
       : stato === 'no' ? 'Per riprendere il suo no: da copiare in Claude, già con i suoi dati'
         : stato === 'corso' ? 'Per la prossima chiamata: da copiare in Claude, già con i suoi dati'
         : `${voci.length} tracce da copiare in Claude, già con i suoi dati`;
+    const cp = copiatoDi(c);   // nota 235: il prompt appena copiato → la riga per incollare la risposta di Claude
     qui.innerHTML = `<button class="app-riga" id="prompt-riga"><span class="ico">${ic('lampo')}</span>
-      <div>Prompt<small>${sotto}</small></div><span class="freccia">›</span></button>`;
+      <div>Prompt<small>${sotto}</small></div><span class="freccia">›</span></button>`
+      + (cp ? `<button class="app-riga" id="prompt-incolla"><span class="ico">↩︎</span>
+      <div>Incolla la risposta di Claude<small>${esc(cp.titolo)} · copiato ${esc(quandoCopiato(cp.il))}</small></div><span class="freccia">›</span></button>` : '');
     document.getElementById('prompt-riga').onclick = () => foglioPrompt(c);
+    if (cp) document.getElementById('prompt-incolla').onclick = () => foglioIncolla(c, cp);
   }).catch(() => {});
 }
 // I dati del partner per i segnaposto: si leggono al primo tocco, una volta per scheda (LS.promptDati)
@@ -843,6 +847,7 @@ async function foglioPrompt(c) {
   const dati = await datiPromptDi(c);
   const testo = MB21Lista.compilaPrompt(scelta.voce.testo, dati);
   const plat = MB21Lista.scegliPlat(await leggiPlat(), scelta.voce.codice, scelta.voce.categoria === 'Prospect');   // nota 232
+  const ultima = RISPOSTE_CLAUDE ? (await leggiRisposte(c))[0] || null : null;   // nota 235: letta prima, così «Copia» resta un tocco solo
   const vuoti = (testo.match(/\[DA (COMPILARE|INCOLLARE)[^\]]*\]/g) || []).length;
   const velo = document.createElement('div');
   velo.className = 'velo';
@@ -859,8 +864,105 @@ async function foglioPrompt(c) {
   velo.querySelector('#pr-copia').onclick = async () => {
     const t = velo.querySelector('#pr-testo');
     // con il materiale N21 il testo copiato è più lungo del riquadro: se il telefono non lascia copiare, si apre il foglio con tutto il testo
-    if (await copiaTesto(MB21Lista.conPlat(t.value, plat), 'Prompt copiato: incollalo in Claude', plat.length ? null : t, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
+    // nota 235: dopo il prompt l'ultima risposta salvata («In breve») e, in fondo, la richiesta della riga «In breve:»
+    const daCopiare = RISPOSTE_CLAUDE ? MB21Lista.testoDaCopiare(t.value, plat, ultima) : MB21Lista.conPlat(t.value, plat);
+    if (RISPOSTE_CLAUDE) ricordaCopiato(c, scelta.voce);
+    if (await copiaTesto(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t.value ? t : null, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
+    if (RISPOSTE_CLAUDE) mostraPrompt(c);
   };
+}
+
+// ── Nota Pagine 235 (Ignazio 05/12/2026, «ok» alla proposta): «Incolla la risposta di Claude» ──
+// Dopo «Copia» sotto «Prompt» compare «↩︎ Incolla la risposta di Claude» (il prompt copiato si ricorda su questo telefono per 24 ore);
+// il foglio ha «Incolla» (legge gli appunti) e il riquadro come riserva; «Salva nella scheda» scrive in claude_risposte (solo database).
+// Nella scheda le risposte sono card «✦ Claude · prompt» in «Azioni», al loro posto per data, con la riga «In breve», «Leggi tutto» ed «Elimina».
+// Non sono azioni: non cambiano ultima azione, conti né il prompt proposto. Interruttore: RISPOSTE_CLAUDE = false spegne riga, card e aggiunte
+// al testo copiato (le risposte restano nel database).
+const RISPOSTE_CLAUDE = true;
+const CHIAVE_COPIATO = 'mb21_prompt_copiato';
+async function leggiRisposte(c) {
+  if (!RISPOSTE_CLAUDE) return [];
+  if (LS.risposte && LS.risposte.id === c.id) return LS.risposte.righe;
+  const { data, error } = await dbq('risposte di Claude', supa.from('claude_risposte')
+    .select('id, prompt_codice, prompt_titolo, testo, creata_il').eq('contatto_id', c.id).order('creata_il', { ascending: false }).limit(20));
+  const righe = error || !data ? [] : data;
+  if (LS.contatto && LS.contatto.id === c.id) LS.risposte = { id: c.id, righe };
+  return righe;
+}
+function ricordaCopiato(c, voce) {
+  try { localStorage.setItem(CHIAVE_COPIATO, JSON.stringify({ id: c.id, codice: voce.codice, titolo: voce.titolo, il: new Date().toISOString() })); } catch (e) {}
+}
+function copiatoDi(c) {
+  if (!RISPOSTE_CLAUDE) return null;
+  try {
+    const cp = JSON.parse(localStorage.getItem(CHIAVE_COPIATO) || 'null');
+    return cp && cp.id === c.id && Date.now() - new Date(cp.il).getTime() < 24 * 3600 * 1000 ? cp : null;
+  } catch (e) { return null; }
+}
+function dimenticaCopiato() { try { localStorage.removeItem(CHIAVE_COPIATO); } catch (e) {} }
+function quandoCopiato(iso) {
+  const giorno = new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Rome' });
+  const ora = new Date(iso).toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
+  return (giorno === MB21Coda.oggiRoma() ? 'oggi' : 'il ' + MB21Lista.data(iso, true)) + ' alle ' + ora;
+}
+function foglioIncolla(c, cp) {
+  if (soloGuardo()) return;
+  const velo = document.createElement('div');
+  velo.className = 'velo';
+  velo.innerHTML = `<div class="foglio alto"><h3>↩︎ Risposta di Claude</h3>
+    <p class="pr-aiuto">Per ${esc(c.nome)} · «${esc(cp.titolo)}» · ${esc(quandoCopiato(cp.il))}. Tocca «Incolla» oppure incolla nel riquadro.</p>
+    <button class="primario" id="ri-incolla" style="margin-bottom:10px">Incolla</button>
+    <textarea class="pr-testo" id="ri-testo" rows="9" placeholder="Qui la risposta di Claude"></textarea>
+    <button class="primario" id="ri-salva">Salva nella scheda</button>
+    <div class="pr-sotto"><span></span><button class="link" id="ri-chiudi">Chiudi</button></div></div>`;
+  document.body.appendChild(velo);
+  const chiudi = () => velo.remove();
+  const t = velo.querySelector('#ri-testo');
+  velo.onclick = e => { if (e.target === velo) chiudi(); };
+  velo.querySelector('#ri-chiudi').onclick = chiudi;
+  velo.querySelector('#ri-incolla').onclick = async () => {
+    try {
+      const testo = await navigator.clipboard.readText();
+      if (!testo || !testo.trim()) return mostraToast('Negli appunti non c\'è testo: copia la risposta in Claude.');
+      t.value = testo;
+    } catch (e) { t.focus(); mostraToast('Tieni premuto nel riquadro e scegli «Incolla».'); }
+  };
+  velo.querySelector('#ri-salva').onclick = async () => {
+    const testo = t.value.trim();
+    if (!testo) return mostraToast('Incolla prima la risposta di Claude.');
+    if (testo.length > MB21Lista.MAX_RISPOSTA) return mostraToast('Troppo lunga: al massimo 8.000 caratteri.');
+    const { error } = await dbq('salva risposta di Claude', supa.from('claude_risposte')
+      .insert({ user_id: c.user_id, contatto_id: c.id, prompt_codice: cp.codice, prompt_titolo: cp.titolo, testo }));
+    if (error) return mostraToast('Non salvata: riprova.');
+    dimenticaCopiato();
+    LS.risposte = null;
+    chiudi();
+    mostraToast('Risposta salvata nella scheda.');
+    if (LS.contatto && LS.contatto.id === c.id) { LS.sezione = 'azioni'; disegnaScheda(); }   // la si vede subito, in «Azioni»
+  };
+}
+function leggiRisposta(r) {
+  const velo = document.createElement('div');
+  velo.className = 'velo';
+  velo.innerHTML = `<div class="foglio alto"><h3>✦ Claude · ${esc(r.prompt_titolo)}</h3>
+    <p class="pr-aiuto">${esc(quandoNota(r.creata_il))}</p>
+    <div class="riquadro" style="white-space:pre-wrap;max-height:60vh;overflow:auto">${esc(r.testo)}</div>
+    <div class="pr-sotto">${soloLettura() ? '<span></span>' : `<button class="link" id="ri-elimina" style="color:var(--rosso)">Elimina</button>`}<button class="link" id="ri-chiudi">Chiudi</button></div></div>`;
+  document.body.appendChild(velo);
+  const chiudi = () => velo.remove();
+  velo.onclick = e => { if (e.target === velo) chiudi(); };
+  velo.querySelector('#ri-chiudi').onclick = chiudi;
+  const el = velo.querySelector('#ri-elimina');
+  if (el) el.onclick = () => { chiudi(); eliminaRisposta(r); };
+}
+async function eliminaRisposta(r) {
+  if (soloGuardo()) return;
+  if (!await chiediConferma('Eliminare questa risposta di Claude?', 'Non si può tornare indietro.', 'Elimina', true)) return;
+  const { error } = await dbq('elimina risposta di Claude', supa.from('claude_risposte').delete().eq('id', r.id));
+  if (error) return mostraToast('Non eliminata: riprova.');
+  LS.risposte = null;
+  mostraToast('Risposta eliminata.');
+  sezioneAzioni();
 }
 
 function disegnaScheda() {
@@ -1424,6 +1526,7 @@ async function sezioneAzioni() {
       LS.note = error ? null : data;
     }
   }
+  const risposte = await leggiRisposte(c);   // nota 235: le risposte di Claude, card tra le azioni al loro posto per data
   if (LS.sezione !== 'azioni' && LS.sezione !== 'coach') return;
   // il promemoria «Ti eri detto…» (cantiere 42): dalle azioni appena lette, lo stesso riquadro di MB Plan e della coda,
   // dentro l'azione ancora da completare (Ignazio 24/09: «aggiungilo anche nella scheda»)
@@ -1449,9 +1552,11 @@ async function sezioneAzioni() {
   // S6 (Ignazio 22/10): ogni nota del coach è una riga gialla «Coach Yes · tipo ›» in mezzo alle azioni, al suo posto per data (scritta_il)
   const rigaNota = n => `<button class="azione az-riga az-coach" data-nota="${esc(n.id)}"><small>${esc(MB21Lista.data(n.scritta_il, true))}</small>`
     + `<span>Coach Yes · ${esc(n.tipo_azione || 'Nota')}</span><em>›</em></button>`;
-  const voci = MB21Lista.azioniENote(LS.azioni, LS.note || []);
+  const cardClaude = r => `<div class="azione az-claude"><div class="testa"><div class="t"><small class="az-data">${esc(MB21Lista.data(r.creata_il, true))}</small>✦ Claude · ${esc(r.prompt_titolo)}</div></div>`
+    + `<div class="s">${esc(MB21Lista.inBreve(r.testo))}</div><div class="comandi">${link('data-claude-leggi', r.id, 'Leggi tutto')}${soloLettura() ? '' : link('data-claude-elimina', r.id, 'Elimina', true)}</div></div>`;
+  const voci = MB21Lista.azioniENote(LS.azioni, [...(LS.note || []), ...risposte.map(r => ({ claude: r, scritta_il: r.creata_il }))]);
   box.innerHTML = piuHtml + (LS.note === null ? '<div class="avviso">Non riesco a caricare le note del coach.</div>' : '')
-    + (voci.length ? `<div class="arancio ${classeCat(c.categoria)}">${voci.map(v => v.nota ? rigaNota(v.nota)
+    + (voci.length ? `<div class="arancio ${classeCat(c.categoria)}">${voci.map(v => v.nota ? (v.nota.claude ? cardClaude(v.nota.claude) : rigaNota(v.nota))
       : v.azione.esito && !daDare(v.azione) && LS.azAperta !== v.azione.id ? rigaChiusa(v.azione) : cardAzione(v.azione)).join('')}</div>` : '<div class="vuoto">Nessuna azione.</div>');
   function cardAzione(a) {
     if (a.contatto_id !== c.id) return `
@@ -1475,6 +1580,8 @@ async function sezioneAzioni() {
     </div>`;
   }
   box.querySelectorAll('[data-nota]').forEach(b => b.onclick = () => leggiNota(LS.note.find(n => n.id === b.dataset.nota), quandoNota));
+  box.querySelectorAll('[data-claude-leggi]').forEach(b => b.onclick = () => leggiRisposta(risposte.find(r => r.id === b.dataset.claudeLeggi)));
+  box.querySelectorAll('[data-claude-elimina]').forEach(b => b.onclick = () => eliminaRisposta(risposte.find(r => r.id === b.dataset.claudeElimina)));
   box.querySelectorAll('[data-az-apri]').forEach(b => b.onclick = () => { LS.azAperta = LS.azAperta === b.dataset.azApri ? null : b.dataset.azApri; sezioneAzioni(); });
   const piu = document.getElementById('azione-piu');
   if (piu) piu.onclick = azionePiu;

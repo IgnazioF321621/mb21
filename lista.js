@@ -799,6 +799,23 @@
   const bloccoPlat = scelte => (scelte && scelte.length ? TESTA_PLAT + '\n\n' + scelte.map((r, i) =>
     `${i + 1}. ${nomePlat(r)} (${r.tipo === 'libro' ? 'libro' : 'traccia BSM' + (r.bsm ? ': ' + r.bsm : '')})\n${String(r.plat).trim()}`).join('\n\n') : '');
   const conPlat = (testo, scelte) => { const b = bloccoPlat(scelte); return String(testo || '') + (b ? '\n\n' + b : ''); };
+  // Nota Pagine 235 (Ignazio 05/12/2026, «ok» alla proposta): la risposta di Claude si incolla nella scheda (tabella claude_risposte).
+  // Con «Copia» l'app aggiunge, dopo il prompt, l'ultima risposta salvata su quella persona (solo la riga «In breve», con data e prompt),
+  // poi il materiale N21, e in fondo chiede a Claude di chiudere con una riga «In breve:». Il testo dei prompt nel database non cambia.
+  const RICHIESTA_IN_BREVE = 'Chiudi la risposta con una riga che comincia con «In breve:» (al massimo 2 frasi), così la salvo nella sua scheda.';
+  const MAX_RISPOSTA = 8000;   // come il controllo della tabella
+  // la riga «In breve» (l'ultima, anche in grassetto o in un elenco); se manca, le prime 300 lettere tagliate a una parola
+  function inBreve(testo) {
+    const righe = String(testo || '').split('\n').map(r => r.replace(/[*_#>`]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[-•]\s*/, '')).filter(Boolean);
+    for (let i = righe.length - 1; i >= 0; i--) { const m = righe[i].match(/^in breve\s*:\s*(.+)$/i); if (m) return m[1].trim(); }
+    const tutto = righe.join(' ');
+    if (tutto.length <= 300) return tutto;
+    const t = tutto.slice(0, 300);
+    return t.slice(0, Math.max(t.lastIndexOf(' '), 200)).trim() + '…';
+  }
+  const dataRoma = iso => new Date(iso).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const bloccoRisposta = r => (r && r.testo ? `Ultima risposta di Claude su questa persona (${dataRoma(r.creata_il)}, «${r.prompt_titolo}»): ${inBreve(r.testo)}` : '');
+  const testoDaCopiare = (testo, scelte, ultima) => [String(testo || ''), bloccoRisposta(ultima), bloccoPlat(scelte), RICHIESTA_IN_BREVE].filter(Boolean).join('\n\n');
   const MESI_PROMPT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
   const ggmm = iso => (iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) : '');
   const ggmmaaaa = iso => (iso ? ggmm(iso) + '/' + String(iso).slice(0, 4) : '');
@@ -914,7 +931,7 @@
     };
   }
 
-  const api = { DA_COMPILARE, compilaPrompt, TEMI_PROMPT, scegliPlat, nomePlat, bloccoPlat, conPlat, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, TEMI_PROMPT, scegliPlat, nomePlat, bloccoPlat, conPlat, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;
