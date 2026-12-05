@@ -69,10 +69,10 @@ prova('«Non ora»: l\'esito lo dice con la data di rientro; senza azioni contat
   assert.equal(solo.esito, '«Non ora», da ricontattare dal 20/12/2026'); assert.equal(solo.contatti_fatti, '0');
   assert.equal(solo.data_esito, ''); assert.equal(solo.storia, ''); assert.equal(solo.ultimo_incontro, ''); assert.equal(solo.motivo_no, '');
   // nota 234: la riga «Com'è andata» intera, in ordine: esito e data · quante volte · «Non ora» (prima le due date erano di fila e «1 volte»)
-  assert.equal(d.com_e_andata, 'No Interesse il 25/11/2026 · contattato 3 volte · «Non ora», da ricontattare dal 20/12/2026');
+  assert.equal(d.com_e_andata, 'No Interesse il 25/11/2026 · contattato/a 3 volte · «Non ora», da ricontattare dal 20/12/2026');
   assert.equal(solo.com_e_andata, '«Non ora», da ricontattare dal 20/12/2026');
   const una = L.datiPromptProspect({ contatto: { ...contatto, rientro_il: '2027-01-15' }, azioni: [azioni[1]], oggi, adesso });
-  assert.equal(una.com_e_andata, 'No Interesse il 25/11/2026 · contattato 1 volta · «Non ora», da ricontattare dal 15/01/2027');
+  assert.equal(una.com_e_andata, 'No Interesse il 25/11/2026 · contattato/a 1 volta · «Non ora», da ricontattare dal 15/01/2027');   // nota 236: senza sesso «contattato/a»
   assert.equal(L.datiPromptProspect({ contatto: { nome: 'X' }, azioni: [], oggi, adesso }).com_e_andata, '');   // niente: resta [DA COMPILARE]
 });
 

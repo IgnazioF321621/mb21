@@ -79,7 +79,7 @@ prova('Nota 234: solo update sui 4 prompt Prospect; esito in ordine e al singola
   const t = {};
   for (const [c, testo] of Object.entries(base)) t[c] = rep.filter(r => r.codici.includes(c)).reduce((x, r) => { assert.ok(x.includes(r.a), c + ': manca «' + r.a + '»'); return x.replace(r.a, r.b); }, testo);
   const d = L.datiPromptProspect({ contatto: { ...contatto, rientro_il: '2027-01-15' }, azioni: azioni.slice(2, 3), oggi, adesso });
-  const riga = 'Richiamare il 28/11/2026 · contattato 1 volta · «Non ora», da ricontattare dal 15/01/2027\n';
+  const riga = 'Richiamare il 28/11/2026 · contattato/a 1 volta · «Non ora», da ricontattare dal 15/01/2027\n';
   assert.ok(L.compilaPrompt(t.prepara_telefonata, d).includes('\nUltimo esito: ' + riga));
   assert.ok(L.compilaPrompt(t.ripresa_no, d).includes("\nCom'è andata: " + riga));
   assert.ok(L.compilaPrompt(t.perche_no, d).includes('\nEsito: ' + riga));

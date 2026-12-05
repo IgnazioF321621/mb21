@@ -806,10 +806,10 @@ async function datiPromptDi(c) {
   if (LS.promptDati && LS.promptDati.id === c.id) return LS.promptDati.dati;
   if (c.categoria === 'Prospect') {   // nota 229: la scheda, il tipo di lavoro (non è nella Lista) e le sue azioni
     const [sch, az] = await Promise.all([
-      dbq('lavoro del contatto', supa.from('contatti').select('lavoro').eq('id', c.id).maybeSingle()),
+      dbq('lavoro del contatto', supa.from('contatti').select('lavoro, sesso').eq('id', c.id).maybeSingle()),   // nota 236: anche il sesso (non è nella Lista)
       dbq('azioni del contatto', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, senza_ora, note, punti, riflessione').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
     ]);
-    const dati = MB21Lista.datiPromptProspect({ contatto: { ...c, lavoro: sch.data ? sch.data.lavoro : null }, azioni: az.error ? [] : az.data,
+    const dati = MB21Lista.datiPromptProspect({ contatto: { ...c, lavoro: sch.data ? sch.data.lavoro : null, sesso: sch.data ? sch.data.sesso : null }, azioni: az.error ? [] : az.data,
       oggi: MB21Coda.oggiRoma(), adesso: new Date().toISOString() });
     if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati };
     return dati;
@@ -848,11 +848,14 @@ async function foglioPrompt(c) {
   const testo = MB21Lista.compilaPrompt(scelta.voce.testo, dati);
   const plat = MB21Lista.scegliPlat(await leggiPlat(), scelta.voce.codice, scelta.voce.categoria === 'Prospect');   // nota 232
   const ultima = RISPOSTE_CLAUDE ? (await leggiRisposte(c))[0] || null : null;   // nota 235: letta prima, così «Copia» resta un tocco solo
-  const vuoti = (testo.match(/\[DA (COMPILARE|INCOLLARE)[^\]]*\]/g) || []).length;
+  // nota 236: le parti da scrivere lasciate vuote arrivano a Claude come «non noto»; quelle da incollare (follow_up) restano come prima
+  const vuoti = testo.split(MB21Lista.DA_COMPILARE).length - 1, daIncollare = (testo.match(/\[DA INCOLLARE[^\]]*\]/g) || []).length;
+  const aiuto = (vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): se ${vuoti === 1 ? 'la lasci' : 'le lasci'}, a Claude arriva «non noto».` : '')
+    + (daIncollare ? ` ${daIncollare === 1 ? 'Una parte da incollare' : daIncollare + ' parti da incollare'} (tra parentesi quadre): qui o dopo, in Claude.` : '');
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>${ic('lampo')} ${esc(scelta.voce.titolo)}</h3>
-    <p class="pr-aiuto">Con i dati di ${esc(c.nome)}.${vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): qui o dopo, in Claude.` : ''}</p>
+    <p class="pr-aiuto">Con i dati di ${esc(c.nome)}.${aiuto}</p>
     <textarea class="pr-testo" id="pr-testo" rows="14">${esc(testo)}</textarea>
     ${plat.length ? `<p class="pr-plat">📚 Con «Copia» aggiungo il materiale N21: ${plat.map(r => esc(r.oratore + ' «' + (r.tipo === 'libro' && r.capitolo ? r.titolo + ', ' + r.capitolo : r.titolo) + '»')).join(' · ')}</p>` : ''}
     <button class="primario" id="pr-copia">${ic('copia')} Copia</button><div class="pr-sotto">${voci.length > 1 ? '<button class="link" id="pr-altri">‹ Altri prompt</button>' : '<span></span>'}<button class="link" id="pr-chiudi">Chiudi</button></div></div>`;
@@ -865,7 +868,9 @@ async function foglioPrompt(c) {
     const t = velo.querySelector('#pr-testo');
     // con il materiale N21 il testo copiato è più lungo del riquadro: se il telefono non lascia copiare, si apre il foglio con tutto il testo
     // nota 235: dopo il prompt l'ultima risposta salvata («In breve») e, in fondo, la richiesta della riga «In breve:»
-    const daCopiare = RISPOSTE_CLAUDE ? MB21Lista.testoDaCopiare(t.value, plat, ultima) : MB21Lista.conPlat(t.value, plat);
+    // nota 236: le parti [DA COMPILARE] lasciate vuote diventano «non noto»
+    const scritto = MB21Lista.nonNoto(t.value);
+    const daCopiare = RISPOSTE_CLAUDE ? MB21Lista.testoDaCopiare(scritto, plat, ultima) : MB21Lista.conPlat(scritto, plat);
     if (RISPOSTE_CLAUDE) ricordaCopiato(c, scelta.voce);
     if (await copiaTesto(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t.value ? t : null, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
     if (RISPOSTE_CLAUDE) mostraPrompt(c);

@@ -23,16 +23,19 @@ prova('Ogni prompt ha i suoi temi, solo parole della riga «MB21:» (niente «Li
 });
 
 prova('«Riprendere un no» (Prospect): 3 righe, più punti prima, una sola per libro, niente Training avanzato, niente sotto i 2 punti', () => {
-  const s = L.scegliPlat(righe, 'ripresa_no', true);
+  // le regole della scelta con i temi della nota 232 (dalla 236 i temi veri sono altri: prova_prompt_236.js)
+  L.TEMI_PROMPT.no_232 = { temi: ['Paure', 'Dare Seguito', 'Costanza'], bsm: ['Azione', 'Dare Seguito'] };
+  L.TEMI_PROMPT.primo_232 = { temi: ['Contatti'], bsm: ['Lista e Contatti'] };
+  const s = L.scegliPlat(righe, 'no_232', true);
   assert.deepEqual(s.map(r => r.id), ['t1', 'l1#2']);   // t1: 3 temi + Azione = 7; l1#2: 3 temi = 6 (l1#1 = 4, stesso libro); t3 escluso; t2 e t4 sotto 2 punti
-  assert.deepEqual(L.scegliPlat(righe, 'ripresa_no', false).map(r => r.id), ['t1', 't3', 'l1#2']);   // per un Partner il Training avanzato entra
-  assert.deepEqual(L.scegliPlat(righe, 'primo_contatto', true).map(r => r.id), ['t2']);
+  assert.deepEqual(L.scegliPlat(righe, 'no_232', false).map(r => r.id), ['t1', 't3', 'l1#2']);   // per un Partner il Training avanzato entra
+  assert.deepEqual(L.scegliPlat(righe, 'primo_232', true).map(r => r.id), ['t2']);
   assert.deepEqual(L.scegliPlat(righe, 'codice_sconosciuto', true), []);
   assert.deepEqual(L.scegliPlat([], 'ripresa_no', true), []);   // tabella vuota o spenta
 });
 
 prova('Il testo copiato: il prompt, una riga vuota, l\'invito a basarsi sul materiale e le righe numerate con oratore, titolo e capitolo', () => {
-  const s = L.scegliPlat(righe, 'ripresa_no', true);
+  const s = L.scegliPlat(righe, 'no_232', true);
   const t = L.conPlat('Prompt finto', s);
   assert.ok(t.startsWith('Prompt finto\n\nMateriale N21 per questo caso'));
   assert.match(t, /accanto a ogni consiglio scrivi da dove viene \(oratore o autore e titolo\)/);
@@ -46,7 +49,7 @@ prova('Nella scheda: letta una volta, la riga con i nomi sotto il riquadro, «Co
   assert.match(pag, /supa\.from\('n21_plat'\)\.select\('id, tipo, oratore, titolo, capitolo, bsm, temi, plat, aggiornata_il'\)\.eq\('attivo', true\)/);
   assert.match(pag, /MB21Lista\.scegliPlat\(await leggiPlat\(\), scelta\.voce\.codice, scelta\.voce\.categoria === 'Prospect'\)/);
   assert.match(pag, /📚 Con «Copia» aggiungo il materiale N21: /);
-  assert.match(pag, /MB21Lista\.testoDaCopiare\(t\.value, plat, ultima\) : MB21Lista\.conPlat\(t\.value, plat\)/);   // dalla nota 235 anche l'ultima risposta di Claude
+  assert.match(pag, /MB21Lista\.testoDaCopiare\(scritto, plat, ultima\) : MB21Lista\.conPlat\(scritto, plat\)/);   // dalla nota 235 anche l'ultima risposta di Claude
   assert.doesNotMatch(pag, /conEvernote|RIGA_EVERNOTE/);
   assert.equal(L.conEvernote, undefined);
 });

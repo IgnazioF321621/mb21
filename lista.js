@@ -765,11 +765,14 @@
   // La scelta è un conto fisso: ogni tema in comune con il prompt vale 2, la categoria BSM uguale 1; si prendono le 3 righe con più punti (almeno 2),
   // a pari punti la più aggiornata; una riga sola per traccia o libro; nei prompt Prospect niente «Training avanzato». Le parole dei temi sono quelle
   // della riga «MB21:» delle note (25 parole: Tempo · Soldi · Paure · Credere · Decisione · … · Relazioni · Mentalità).
+  // Nota Pagine 236 (Ignazio 05/12/2026, «si»): il materiale scelto per uso, non per tema. Nei prompt Prospect `evita` toglie le righe su paure
+  // e sponsorizzazione (servono a chi costruisce il gruppo, non a chi viene contattato); ripresa_no cerca interesse, connessione e invito.
+  const EVITA_PROSPECT = ['Paure', 'Sponsorizzare'];
   const TEMI_PROMPT = {
-    primo_contatto: { temi: ['Contatti'], bsm: ['Lista e Contatti'] },
-    prepara_telefonata: { temi: ['Contatti', 'Dare Seguito'], bsm: ['Lista e Contatti', 'Dare Seguito'] },
-    ripresa_no: { temi: ['Paure', 'Dare Seguito', 'Costanza'], bsm: ['Azione', 'Dare Seguito'] },
-    perche_no: { temi: ['Dare Seguito', 'Relazioni'], bsm: ['Persone', 'Dare Seguito'] },
+    primo_contatto: { temi: ['Contatti', 'Relazioni', 'Invito'], bsm: ['Lista e Contatti', 'Persone'], evita: EVITA_PROSPECT },
+    prepara_telefonata: { temi: ['Contatti', 'Dare Seguito', 'Invito', 'Relazioni'], bsm: ['Lista e Contatti', 'Dare Seguito'], evita: EVITA_PROSPECT },
+    ripresa_no: { temi: ['Invito', 'Contatti', 'Relazioni'], bsm: ['Lista e Contatti', 'Persone', 'Dare Seguito'], evita: EVITA_PROSPECT },
+    perche_no: { temi: ['Dare Seguito', 'Relazioni'], bsm: ['Persone', 'Dare Seguito'], evita: EVITA_PROSPECT },
     agenda_1a1: { temi: ['Leadership', 'Relazioni'], bsm: ['Persone'] },
     feedback: { temi: ['Leadership', 'Relazioni'], bsm: ['Persone'] },
     piano_30_60_90: { temi: ['Sistema', 'Obiettivi'], bsm: ['Avvio', 'Sistema'] },
@@ -786,7 +789,7 @@
     if (!voglio) return [];
     const viste = new Set();
     return (righe || [])
-      .filter(r => r && r.plat && !(prospect && /Training avanzato/.test(r.bsm || '')))
+      .filter(r => r && r.plat && !(prospect && /Training avanzato/.test(r.bsm || '')) && !(r.temi || []).some(t => (voglio.evita || []).includes(t)))
       .map(r => ({ r, punti: puntiPlat(r, voglio) }))
       .filter(x => x.punti >= PLAT_MIN_PUNTI)
       .sort((a, b) => b.punti - a.punti || String(b.r.aggiornata_il || '').localeCompare(String(a.r.aggiornata_il || '')) || String(a.r.id).localeCompare(String(b.r.id)))
@@ -815,6 +818,8 @@
   }
   const dataRoma = iso => new Date(iso).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric' });
   const bloccoRisposta = r => (r && r.testo ? `Ultima risposta di Claude su questa persona (${dataRoma(r.creata_il)}, «${r.prompt_titolo}»): ${inBreve(r.testo)}` : '');
+  // nota 236: le parti [DA COMPILARE] lasciate vuote arrivano a Claude come «non noto» (tutti gli 8 prompt; le [DA INCOLLARE …] restano)
+  const nonNoto = testo => String(testo || '').split(DA_COMPILARE).join('non noto');
   const testoDaCopiare = (testo, scelte, ultima) => [String(testo || ''), bloccoRisposta(ultima), bloccoPlat(scelte), RICHIESTA_IN_BREVE].filter(Boolean).join('\n\n');
   const MESI_PROMPT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
   const ggmm = iso => (iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) : '');
@@ -894,6 +899,8 @@
   // I dati di una scheda Prospect per i segnaposto. `contatto`: la riga della Lista più `lavoro` · `azioni`: le sue azioni (note, punti, riflessione)
   function datiPromptProspect({ contatto, azioni, oggi, adesso }) {
     const c = contatto || {};
+    // nota 236: il genere dal campo Sesso della scheda (F/M; vuoto in molte schede: «lui o lei», «o/a»)
+    const g = c.sesso === 'F' ? { chi: 'donna', lui_lei: 'lei', o_a: 'a' } : c.sesso === 'M' ? { chi: 'uomo', lui_lei: 'lui', o_a: 'o' } : { chi: '', lui_lei: 'lui o lei', o_a: 'o/a' };
     const passate = (azioni || []).filter(a => a.inizio && a.inizio <= adesso).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
     const quando = a => ggmmaaaa(giornoRoma(a.inizio));
     const nomeAzione = a => a.tipo_azione + (a.modalita ? ` (${a.modalita})` : '');
@@ -919,19 +926,20 @@
     const motivo = passate.map(a => (Array.isArray(a.riflessione) ? a.riflessione.find(r => r && r.chiave === 'motivo' && r.risposta) : null)).find(Boolean);
     return {
       nome: c.nome || '',
-      profilo: [c.professione, c.fascia_eta ? c.fascia_eta + ' anni' : '', c.lavoro, c.citta].filter(Boolean).join(', '),
+      oggi: ggmmaaaa(oggi), lui_lei: g.lui_lei, o_a: g.o_a,
+      profilo: [g.chi, c.professione, c.fascia_eta ? c.fascia_eta + ' anni' : '', c.lavoro, c.citta].filter(Boolean).join(', '),
       interesse: testoInteresse(c.area),
       conosciuto_tramite: c.referral_di || '',
       esito, data_esito: conEsito ? quando(conEsito) : '',
       contatti_fatti: String(passate.length),
       // nota 234 (Ignazio 03/12/2026): la riga intera, in ordine: esito e sua data · quante volte · «Non ora» e data di rientro; il pezzo che manca non compare
       com_e_andata: [ultimoEsito ? ultimoEsito.esito + ' il ' + quando(ultimoEsito) : '',
-        passate.length ? 'contattato ' + passate.length + (passate.length === 1 ? ' volta' : ' volte') : '', nonOra].filter(Boolean).join(' · '),
+        passate.length ? 'contattat' + g.o_a + ' ' + passate.length + (passate.length === 1 ? ' volta' : ' volte') : '', nonOra].filter(Boolean).join(' · '),
       storia, note, ultimo_incontro: ultimoIncontro, motivo_no: motivo ? motivo.risposta : '', prossimo_contatto: prossimoContatto,
     };
   }
 
-  const api = { DA_COMPILARE, compilaPrompt, TEMI_PROMPT, scegliPlat, nomePlat, bloccoPlat, conPlat, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, TEMI_PROMPT, scegliPlat, nomePlat, bloccoPlat, conPlat, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;
