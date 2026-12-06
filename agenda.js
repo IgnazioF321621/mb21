@@ -238,7 +238,7 @@
   // Un appuntamento (tabella `azioni`) o una serata Team/LdS/OPEN (`spazi`) ha `punti`: righe spuntabili [{ t, fatto }], e `link`: l'indirizzo
   // della chiamata online. Qui solo le regole; il disegno è in pagina-agenda.js (puntiHtml). Un punto non trattato può passare al «Da fare».
   const MAX_PUNTO = 200, MAX_PUNTI = 30, MAX_LINK = 500;
-  const MAX_NOTA = 200;   // nota Pagine 198 (Ignazio 26/11, «aumentiamo a 200 caratteri»): il campo Note di un'azione (modulo, Modifica, foglietto dopo l'esito); prima 100
+  const MAX_NOTA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»: come la nota della persona); prima 200 (nota 198, Ignazio 26/11), prima ancora 100. Il campo Note di un'azione (modulo, Modifica, foglietto dopo l'esito)
   const puntiDi = x => (Array.isArray(x && x.punti) ? x.punti : []).filter(r => r && typeof r.t === 'string' && r.t.trim()).map(r => ({ t: r.t, fatto: !!r.fatto }));
   function aggiungiPunto(punti, testo) { const t = testoCosa(testo, MAX_PUNTO); if (!t || punti.length >= MAX_PUNTI) return null; return [...punti, { t, fatto: false }]; }
   // dal modulo «nuovo appuntamento»: una riga per punto, senza quelle vuote; null se non c'è niente da salvare

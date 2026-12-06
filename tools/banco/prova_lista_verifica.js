@@ -13,6 +13,7 @@ const pezzo = (src, inizio) => { const da = src.indexOf(inizio); assert.ok(da >=
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const uguale = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));   // valori nati dentro vm (altro «mondo»): si confrontano scritti
 const CONTA = IDX.match(/^const ULTIME_LETTERE = [\s\S]*?\nfunction contaLettere\([\s\S]*?\n\}\n/m);
+if (CONTA) CONTA[0] += (IDX.match(/^function allungaNota\([\s\S]*?\n\}\n/m) || [''])[0];   // nota 241: la nota che si allunga, accanto al conto
 
 let ok = 0;
 const coda = [];
@@ -767,7 +768,7 @@ function datiVeri(c, { extra = { compleanno: null, sesso: null, lavoro: null, co
     aggiornaRiga: async id => { fatti.push('rileggi'); const i = LSf.righe.findIndex(x => x.id === id); const u = Object.assign({}, ...scritte.map(x => (x.rpc === 'cataloga_contatto' ? { categoria: x.a.p_categoria } : x.rpc === 'archivia_contatto' ? { categoria: 'Archiviato' } : x.op === 'update' ? x.v : {}))); delete u.aggiornato_il; if (i >= 0) LSf.righe[i] = { ...LSf.righe[i], ...u }; },
     chiediConferma: async (t, testo) => { domande.push([t, testo]); return conferma; }, mostraToast: (t, annulla) => avvisi.push({ t, annulla }),
     disegnaScheda: () => fatti.push('scheda'), mostraAccountCliente: () => fatti.push('account'), accountDi: async () => account, elimina: x => fatti.push('elimina ' + x.id),
-    ripristina: x => fatti.push('ripristina ' + x.id), domandaInvito: x => fatti.push('invito ' + x.nome), azionePiu: () => fatti.push('azione'), copiaCodice() {},
+    ripristina: x => fatti.push('ripristina ' + x.id), domandaInvito: x => fatti.push('invito ' + x.nome), azionePiu: () => fatti.push('azione'), copiaCodice() {}, allungaNota() {},
     document: { getElementById: id => app.getElementById(id), querySelector: x => app.querySelector(x), activeElement: null } };
   vm.createContext(ctx);
   vm.runInContext(['function disegnaDati', 'function collegaDati', 'function fraseCategoria', 'async function salvaDato', 'async function dopoDato', 'async function salvaContatto', 'function tendinaCategoriaHtml']
@@ -999,7 +1000,7 @@ prova('175 e 176: col Tab sulla scelta basta scrivere (si apre con il tasto già
   b.onkeydown({ key: 'Tab' }); b.onkeydown({ key: 'c', metaKey: true });   // Tab e scorciatoie: niente
   assert.equal(D.$('[data-dt-scrivi="fascia_eta"]').value, '4');
   // 176: nell'HTML le Note hanno la loro classe; lo stile fa pastiglie gli altri campi scritti e «Contatti fatti»
-  assert.match(D.app.innerHTML, /<input class="dt-in dt-nota" data-dt="note"/);
+  assert.match(D.app.innerHTML, /<textarea class="dt-in dt-nota" data-dt="note"/);
   assert.match(IDX, /\.dt \.dt-fisso \{[^}]*background: var\(--cat-tinta\); color: var\(--cat-scuro\);/);
   assert.match(D.app.innerHTML, /<span class="dt-val dt-testo" data-dt-mostra="nome" aria-hidden="true">Persona Uno<\/span>/);   // nota 178: i dati scritti sono pastiglie col testo
   assert.match(IDX, /\.dt \.dt-val:focus-visible \{ outline: 3px solid/);

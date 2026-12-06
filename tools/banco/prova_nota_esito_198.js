@@ -31,7 +31,7 @@ prova('Il foglietto: titolo, esito e nome, campo Note da 200 caratteri, «Salva�
   const p = amb.ctx.chiedi('Richiamare', 'Persona Finta');
   const h = amb.veli[0].innerHTML;
   assert.match(h, /<h3>Vuoi aggiungere una nota\?<\/h3><p>Esito: Richiamare · Persona Finta<\/p>/);
-  assert.match(h, /<label>Note<\/label><textarea id="ne-testo" rows="3" maxlength="200" placeholder="Cosa ti ha detto, cosa ricordare"><\/textarea>/);
+  assert.match(h, /<label>Note<\/label><textarea id="ne-testo" rows="3" maxlength="300" placeholder="Cosa ti ha detto, cosa ricordare"><\/textarea>/);
   assert.match(h, /<button class="primario" id="ne-salva">Salva<\/button><button class="link" id="ne-salta">Salta<\/button>/);
   assert.equal(amb.veli[0].className, 'velo');
   amb.veli[0].querySelector('#ne-testo').value = '  Richiamarlo dopo le ferie  ';
@@ -103,7 +103,7 @@ prova('Agganciato in tutti i posti dove si sceglie l\'esito, con l\'Annulla che 
 });
 
 prova('Il campo Note dell\'azione arriva a 200 caratteri anche nel modulo e in Modifica (una regola sola, MB21Agenda.MAX_NOTA)', () => {
-  assert.equal(A.MAX_NOTA, 200);
+  assert.equal(A.MAX_NOTA, 300);   // nota 241: da 200 a 300
   assert.equal((IDX.match(/<input id="na-note" maxlength="\$\{A\.MAX_NOTA\}"/g) || []).length, 2);
   assert.match(IDX, /<textarea id="fa-note" rows="2" maxlength="\$\{Math\.max\(A\.MAX_NOTA, \(a\.note \|\| ''\)\.length\)\}">/);
   assert.doesNotMatch(IDX, /id="na-note" maxlength="100"/);

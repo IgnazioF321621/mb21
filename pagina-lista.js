@@ -1357,7 +1357,10 @@ function disegnaDati(c, extra) {
   // (Safari col Tab salta i bottoni, e il campo nascosto non si raggiungeva): sta sopra la pastiglia, trasparente, e prende tocco e Tab; scrivendo si vede lui
   // (lo stile, `.dt-con-testo`). Un campo vuoto è il campo da scrivere, come prima.
   const pastigliaTesto = (k, v) => (v && k !== 'note' ? `<span class="dt-val dt-testo" data-dt-mostra="${k}" aria-hidden="true">${esc(v)}</span>` : '');
-  const testo = (k, etichetta, v, { max, pieno, lista, tipo } = {}) => `<div class="dt-campo${pieno ? ' dt-pieno' : ''}${v && k !== 'note' ? ' dt-con-testo' : ''}"><small>${etichetta}</small>${pastigliaTesto(k, v)}<input class="dt-in${k === 'note' ? ' dt-nota' : ''}" data-dt="${k}"${tipo ? ` type="${tipo}"` : ''} value="${esc(v || '')}" placeholder="${vuoto}"${max ? ` maxlength="${Math.max(max, (v || '').length)}"` : ''}${lista ? ` list="${lista}"` : ''}${spento}></div>`;
+  // Nota Pagine 241 (Ignazio 06/12, «A»): la nota è un riquadro di più righe che si allunga scrivendo (fino a MB21Lista.MAX_NOTA_PERSONA), con il conto sotto
+  const testo = (k, etichetta, v, { max, pieno, lista, tipo } = {}) => `<div class="dt-campo${pieno ? ' dt-pieno' : ''}${v && k !== 'note' ? ' dt-con-testo' : ''}"><small>${etichetta}</small>${pastigliaTesto(k, v)}${k === 'note'
+    ? `<textarea class="dt-in dt-nota" data-dt="note" rows="2" placeholder="${vuoto}"${max ? ` maxlength="${Math.max(max, (v || '').length)}"` : ''}${spento}>${esc(v || '')}</textarea><div class="conta" data-dt-conta="note"></div>`
+    : `<input class="dt-in" data-dt="${k}"${tipo ? ` type="${tipo}"` : ''} value="${esc(v || '')}" placeholder="${vuoto}"${max ? ` maxlength="${Math.max(max, (v || '').length)}"` : ''}${lista ? ` list="${lista}"` : ''}${spento}>`}</div>`;
   // una scelta: il valore scritto con ▾ (a scheda chiusa la pastiglia nella tinta della categoria); al tocco (collegaDati) si apre sotto il campo da scrivere
   // con le voci. Nota Pagine 174 (Ignazio 02/11, «si ok» su scelte_174.png: «man mano che scrivi ti compare quello che ti serve… ci clicchi e lo scegli»,
   // poi «poter scendere con le frecce nella lista»): prima si apriva una fila di pastiglie; ora si scrive subito e le voci si filtrano; frecce e Invio.
@@ -1384,7 +1387,7 @@ function disegnaDati(c, extra) {
       ${testo('referral_di', 'Contatto e/o Incaricato di', c.referral_di, { lista: 'dt-ref-nomi' })}<datalist id="dt-ref-nomi">${miei.map(r => `<option value="${esc(r.nome)}">`).join('')}</datalist>
       ${pastiglie('interesse', 'Area di interesse', [['Attività', 'Attività'], ['Prodotti', 'Prodotti']], x.interesse)}
       ${x.interesse === 'Prodotti' ? pastiglie('quali', 'Quali prodotti?', L.QUALI_PRODOTTI, x.quali) : ''}
-      ${testo('note', 'Note', c.note, { max: 50 })}${typeof tagFilaHtml === 'function' ? tagFilaHtml(c.note) : ''}
+      ${testo('note', 'Note', c.note, { max: MB21Lista.MAX_NOTA_PERSONA, pieno: true })}${typeof tagFilaHtml === 'function' ? tagFilaHtml(c.note) : ''}
       ${codice ? `<div class="dt-campo"><small>Codice Amway</small><button type="button" class="codice-copia" data-copia-codice="${esc(codice)}" aria-label="Copia il codice Amway ${esc(codice)}">${esc(codice)}${ic('copia')}</button></div>` : ''}
       <div class="dt-sep"></div>
       ${pastiglie('fascia_eta', 'Età', conStorico(L.FASCE_ETA, c.fascia_eta).map(v => [v, v]), c.fascia_eta)}
@@ -1418,8 +1421,9 @@ function collegaDati(c, extra) {
   if (copia) copia.onclick = () => copiaCodice(copia.dataset.copiaCodice);
   if (soloGuardo()) return;
   const q = s => radice.querySelector(s);
-  radice.querySelectorAll('input.dt-in').forEach(el => {
-    el.onkeydown = e => { if (e.key === 'Enter') el.blur(); };
+  radice.querySelectorAll('.dt-in').forEach(el => {
+    el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } };   // anche nella nota (nota 241): Invio salva, il testo va a capo da sé
+    if (el.tagName === 'TEXTAREA') { const conta = radice.querySelector(`[data-dt-conta="${el.dataset.dt}"]`); allungaNota(el, conta); el.addEventListener('input', () => allungaNota(el, conta)); }
     // nota 178-179: la pastiglia segue quello che si scrive (lasciando il campo si vede già il testo nuovo)
     const mostra = radice.querySelector(`[data-dt-mostra="${el.dataset.dt}"]`);
     if (mostra) el.oninput = () => { if (el.value.trim()) mostra.innerHTML = esc(el.value.trim()); };
@@ -1569,7 +1573,7 @@ async function dopoDato(c, cambi, rileggi = false) {
   // scritti sul posto: restano come sono. Nota Pagine 177 (Ignazio 02/11: «scrivo la località e poi faccio Invio, mi rimane sul vecchio nome»): dalla 174 Località
   // e Compleanno sono scelte (la pastiglia col valore), quindi si ridisegnano come le altre scelte; qui restano solo i campi scritti
   if (chiavi.every(k => ['referral_di', 'note', 'professione'].includes(k))) {
-    for (const k of chiavi) { const el = document.querySelector(`#dati-riquadro [data-dt="${k}"]`); if (el && el !== document.activeElement) { el.value = LS.contatto[k] || ''; const m = document.querySelector(`#dati-riquadro [data-dt-mostra="${k}"]`); if (m && el.value) m.innerHTML = esc(el.value); } }
+    for (const k of chiavi) { const el = document.querySelector(`#dati-riquadro [data-dt="${k}"]`); if (el && el !== document.activeElement) { el.value = LS.contatto[k] || ''; if (el.tagName === 'TEXTAREA') allungaNota(el, document.querySelector(`#dati-riquadro [data-dt-conta="${k}"]`)); const m = document.querySelector(`#dati-riquadro [data-dt-mostra="${k}"]`); if (m && el.value) m.innerHTML = esc(el.value); } }   // nota 241: la nota si rifà alta quanto il testo
     return;
   }
   disegnaDati(LS.contatto, LS.datiExtra && LS.datiExtra.id === c.id ? LS.datiExtra : null);
@@ -2481,7 +2485,7 @@ function apriModulo(c, poi = {}) {
   const altriAttivita = `<div class="campo"><label>Contatto e/o Incaricato di</label><input id="f-ref" list="f-ref-nomi" placeholder="—" value="${esc(c ? c.referral_di || '' : '')}">
       <datalist id="f-ref-nomi">${miei.map(r => `<option value="${esc(r.nome)}">`).join('')}</datalist></div>
     ${campoInteresse(c && c.area, opz, conStorico)}
-    <div class="campo"><label>Note</label><input id="f-note" maxlength="${max(50, c && c.note)}" value="${esc(c ? c.note || '' : '')}"><div class="conta" data-conta="f-note"></div></div>`;
+    <div class="campo"><label>Note</label><textarea id="f-note" class="nota-lunga" rows="2" maxlength="${max(MB21Lista.MAX_NOTA_PERSONA, c && c.note)}">${esc(c ? c.note || '' : '')}</textarea><div class="conta" data-conta="f-note"></div></div>`;   // nota 241
   // Lista Nomi L4 (Ignazio 23/10): un contatto NUOVO mostra subito nome, telefono e categoria (con «Ha un account cliente», che si vede solo per un Cliente);
   // il resto sta nella riga chiusa «Altre informazioni». Dalla nota 160 il modulo è solo per il nome nuovo: una scheda che c'è già si cambia nei Dati.
   const corpo = `<div class="riquadro mc-g" style="margin-top:14px">${campoNome}${campoTel}${campoCat}${campoAccount}</div>
@@ -2517,6 +2521,7 @@ function apriModulo(c, poi = {}) {
     const manca = !$('f-nome').value.trim() ? 'Scrivi il nome' : !$('f-cat').value ? 'Scegli la categoria' : '';
     $('invia').disabled = !!manca; $('invia').textContent = manca || 'Salva';
     velo.querySelectorAll('[data-conta]').forEach(d => contaLettere($(d.dataset.conta), d));   // L1: il conto solo nelle ultime 10 lettere
+    allungaNota($('f-note'));   // nota 241: la nota si allunga scrivendo
     avvisaArchiviati();
   };
   // Nuovo nome che c'è già tra gli archiviati (nota 012, Ignazio 05/10): mentre si scrive, sotto il nome «C'è già Carla Verdi tra gli archiviati»
@@ -2530,7 +2535,8 @@ function apriModulo(c, poi = {}) {
     box.innerHTML = uguali.slice(0, 3).map(d => `<div>C'è già <b>${esc(d.nome)}</b>${d.telefono ? ' · ' + esc(d.telefono) : ''} tra gli archiviati. <button type="button" class="link" data-ripristina="${esc(d.id)}">Ripristina</button></div>`).join('');
     box.querySelectorAll('[data-ripristina]').forEach(b => { b.onclick = () => { const d = uguali.find(x => x.id === b.dataset.ripristina); chiudi(); ripristina(d); }; });
   };
-  velo.querySelectorAll('input, select').forEach(el => { el.oninput = controlla; el.onchange = controlla; });
+  velo.querySelectorAll('input, select, textarea').forEach(el => { el.oninput = controlla; el.onchange = controlla; });   // textarea: la nota (nota 241)
+  const altre = velo.querySelector('.mc-altri'); if (altre) altre.addEventListener('toggle', () => allungaNota($('f-note')));   // aperte «Altre informazioni», la nota si vede intera
   controlla();
   // Compleanno (cantiere 30): la Lista non ce l'ha, si legge da `contatti` all'apertura del modulo. Finché non è stato letto
   // (o se la lettura non riesce) il salvataggio NON lo tocca: meglio non poterlo cambiare che cancellarlo per sbaglio.

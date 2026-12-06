@@ -61,7 +61,7 @@ prova('La funzione nuova: solo un\'aggiunta, security invoker, chi chiama deve e
 prova('La pastiglia dove quei testi si leggono: feedback, foglio dello spazio, note e Coach Yes della scheda, Sharing, I miei libri; il tocco porta alla sezione Tag', () => {
   assert.match(PA, /<span>\$\{f\.migliorare \? testoConTag\(f\.migliorare\)/); assert.match(PA, /<span class="fb-a">\$\{testoConTag\(f\.migliorare\)\}<\/span>/);
   assert.match(PA, /<h3>\$\{testoConTag\(S\.titolo\(s\)\)\}/);
-  assert.match(PL, /\$\{testo\('note', 'Note', c\.note, \{ max: 50 \}\)\}\$\{typeof tagFilaHtml === 'function' \? tagFilaHtml\(c\.note\) : ''\}/);
+  assert.match(PL, /\$\{testo\('note', 'Note', c\.note, \{ max: MB21Lista\.MAX_NOTA_PERSONA, pieno: true \}\)\}\$\{typeof tagFilaHtml === 'function' \? tagFilaHtml\(c\.note\) : ''\}/);
   assert.match(PL, /testoConTag\(n\.testo\)/); assert.match(PS, /testoConTag\(k\.note\)/); assert.match(PB, /testoConTag\(x\.testo\)/);
   assert.match(PA, /if \(ST\.tab !== 'agenda'\) \{ AG\.tag = t\.dataset\.tag; AG\.vista = 'tag';/);
 });

@@ -453,6 +453,9 @@
   .dt .dt-val em { font-style: normal; font-size: 11px; color: var(--testo-tenue); }
   .dt .dt-val .mc-pallino { margin-right: 6px; }
   .dt [data-dt="nome"] { font-weight: 700; }
+  .dt textarea.dt-in { resize: none; overflow: hidden; line-height: 1.35; }   /* nota 241: la nota della persona, più righe, si allunga scrivendo */
+  .dt .conta { text-align: right; font-size: 11px; color: var(--grigio-chiaro); min-height: 0; }
+  .campo textarea.nota-lunga { resize: none; overflow: hidden; line-height: 1.35; }
   .dt .dt-in::placeholder, .dt .dt-val.dt-vuota { color: #A0A7B4; font-size: 14px; }
   @media (hover: hover) { .dt .dt-in:not(:disabled):hover, .dt .dt-val.dt-vuota:not(:disabled):hover { background: var(--superficie-2); } }
   .dt .dt-in:focus { outline: none; border: 2px solid var(--cat); background: var(--superficie); padding: 1px 5px; }
@@ -3382,6 +3385,13 @@ function contaLettere(campo, posto) {
   if (!campo || !posto) return;
   const max = campo.maxLength, n = campo.value.length;
   posto.textContent = max > 0 && max - n <= ULTIME_LETTERE ? `${n}/${max}` : '';
+}
+// Nota Pagine 241 (Ignazio 06/12/2026, «A»: «aumentare il nr di caratteri nelle note… per avere più informazioni per il prompt di Claude»): la nota della
+// persona arriva a 300 caratteri (MB21Lista.MAX_NOTA_PERSONA; prima 50), nel modulo «Nuovo nome» e nei Dati della scheda: un riquadro che si allunga scrivendo
+function allungaNota(el, conta) {
+  if (!el) return;
+  el.style.height = 'auto'; if (el.scrollHeight) el.style.height = el.scrollHeight + 'px';
+  if (conta) contaLettere(el, conta);
 }
 function dataEstesa(iso) {
   return new Date(iso + 'T12:00:00Z').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });

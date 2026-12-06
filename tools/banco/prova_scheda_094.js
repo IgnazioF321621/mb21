@@ -47,7 +47,7 @@ function modulo({ esiti = {}, lettura = new Promise(() => {}), righe = [], tab =
     supa: F.supa, dbq: (cosa, p) => (cosa === 'compleanno' ? lettura : F.dbq(cosa, p)), leggiAccountCliente: () => new Promise(() => {}),
     aggiornaRiga: async id => { if (!ctx.LS.righe.some(r => r.id === id)) ctx.LS.righe.push({ id }); }, ricaricaERidisegna: () => Promise.resolve(),
     apriScheda: id => aperte.push(id), mostraToast: (t, annulla) => toast.push(t), chiediConferma: async () => true, domandaInvito() {}, azionePiu() {},
-    contaLettere() {}, ripristina() {}, elimina() {},
+    contaLettere() {}, allungaNota() {}, ripristina() {}, elimina() {},
     document: { createElement: () => { const n = new Nodo(); n.isConnected = true; n.remove = () => { n.rimosso = true; n.isConnected = false; }; fogli.push(n); return n; }, body: { appendChild() {} } } };
   vm.createContext(ctx);
   vm.runInContext([PL.match(/^const testoDoppioni = .*$/m)[0], pezzo(PL, 'async function doppioniDi'), pezzo(PL, 'async function salvaNomeNuovo'), pezzo(PL, 'function campoInteresse'), pezzo(PL, 'function collegaInteresse'), pezzo(PL, 'function apriModulo') + '\n' + pezzo(PL, 'function tendinaCategoriaHtml'),
