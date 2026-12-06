@@ -289,11 +289,10 @@ function o5LineeHtml(x, mese, letto) {
     x.linee.length ? `<span class="o5-ln-righe">${conPunti.map(riga).join('')}</span>${senza ? `<span class="o5-ln-piede">${senza === 1 ? '1 linea senza punti questo mese' : `${senza} linee senza punti questo mese`}</span>` : ''}
     <span class="o5-ln-piede">La linea scura è il 3%: le barre piene ricevono il bonus</span>` : '<span class="o5-gn-frase">Ancora nessuna prima linea</span>'}</button>`;
 }
-// la sera (dalle ORA_CHECK, come la Dashboard): «Com'è andata oggi?» apre il Check del giorno. Nota 096 (Ignazio 25/10, «A»): scritto il giorno, il riquadro
-// resta e diventa «Check di oggi ✓ · rivedi o correggi»; il tocco apre lo stesso Check del giorno, già scritto (prima spariva e non si ritrovava)
-function o5Sera(fatto) {
-  return `<button class="o5-r o5-sera${fatto ? ' fatto' : ''}" data-o5="sera"><span class="o5-tondo">${ic(fatto ? 'fatto' : 'diario')}</span><span class="o5-col">${fatto
-    ? '<b>Check di oggi ✓</b><small>Rivedi o correggi la tua giornata</small>' : '<b>Com\'è andata oggi?</b><small>È ora: scrivi la tua giornata nel Check</small>'}</span><em>›</em></button>`;
+// la sera (dalle ORA_CHECK, come la Dashboard): «Com'è andata oggi?» apre il Check del giorno. Nota Pagine 240 (Ignazio 06/12, «si esatto»): scritto il
+// giorno, il riquadro sparisce (prima, nota 096, restava come «Check di oggi ✓ · rivedi o correggi»); per correggere: «Il tuo ritmo» › scheda «Giorno»
+function o5Sera() {
+  return `<button class="o5-r o5-sera" data-o5="sera"><span class="o5-tondo">${ic('diario')}</span><span class="o5-col"><b>Com\'è andata oggi?</b><small>È ora: scrivi la tua giornata nel Check</small></span><em>›</em></button>`;
 }
 // «Il mio avvio» (nota Pagine 148, pezzo 4, Ignazio 29/10 «A»): resta in Oggi solo per chi è nuovo e sta facendo il suo avvio (nuovoInAvvio), con il
 // prossimo passo e le barrette «3 su 7»; il tocco apre il suo avvio. Per gli altri il traguardo sta in «I tuoi traguardi».
@@ -328,14 +327,14 @@ function testataV5({ sinistra = '', titolo = '', sotto = '', comandi = '', destr
 // ── La pagina ──
 function disegnaOggiV5() {
   const altro = guardoAltri(), d = DS.dati, fattoGiorno = !!d && d.ultimoCheck === ST.oggi;
-  const sera = !altro && !ST.offline && oraRoma() >= ORA_CHECK;   // nota 096: resta anche a giorno scritto (fattoGiorno → «rivedi o correggi»)
+  const sera = !altro && !ST.offline && oraRoma() >= ORA_CHECK, daScrivere = sera && !fattoGiorno;   // nota 240: a giorno scritto il riquadro sparisce
   const ora = sera ? ` · ${new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).format(new Date())}` : '';
   let html = `<div class="o5${sera ? ' sera' : ''}">
     <div class="o5-righe">${testataV5({ chiaro: true, sinistra: `<span class="o5-data">${esc(dataEstesa(ST.oggi).toUpperCase() + ora)}</span>`, titolo: 'Oggi', comandi: chipPartnerSelect() + cerchiettoProfilo() })}</div>
     ${dashboardTesta(true)}${ST.offline ? `<div class="avviso">Sei offline: è la coda salvata. Solo lettura.${percheHtml('offline')}</div>` : ''}${rigaTelefonoHtml()}
-    <div class="o5-riquadri">${sera ? o5Sera(fattoGiorno) : ''}${vediTutti() ? '' : o5Giornata() + '<div class="o5-pianifica-posto"></div>' + o5SettimanaHtml(O5.di === visto().id && O5.giorno === ST.oggi ? O5.settimana : null) + o5Ritmo() + o5Segni() + o5TraguardiHtml(traguardiOggi(percorsoDash())) + o5Linee()}${nuovoInAvvio() ? o5Traguardo() : ''}</div></div>`;
+    <div class="o5-riquadri">${daScrivere ? o5Sera() : ''}${vediTutti() ? '' : o5Giornata() + '<div class="o5-pianifica-posto"></div>' + o5SettimanaHtml(O5.di === visto().id && O5.giorno === ST.oggi ? O5.settimana : null) + o5Ritmo() + o5Segni() + o5TraguardiHtml(traguardiOggi(percorsoDash())) + o5Linee()}${nuovoInAvvio() ? o5Traguardo() : ''}</div></div>`;
   // nota Pagine 148 (Ignazio 29/10, via Regia: «lo facciamo spuntare direttamente come prima cosa in alto a quell'ora»): dalle ORA_CHECK (20) «Com'è andata
-  // oggi?» sta in cima, sopra «La tua giornata», anche a Check scritto («Check di oggi ✓»); prima delle 20 non c'è.
+  // oggi?» sta in cima, sopra «La tua giornata»; prima delle 20 non c'è, e scritto il Check sparisce (nota 240, Ignazio 06/12).
   // nota Pagine 148, pezzo 4 (Ignazio 29/10, via Regia): via i riquadri di prima (Contatti, Agenda, Training, Traguardo, Clienti, Mappa); restano i
   // riquadri nuovi e «Com'è andata oggi?». Le parti si aprono dai riquadri nuovi (anello Contatti, Appuntamenti, Ripasso, settimana, traguardi) e da Esplora;
   // i clienti da sentire stanno nei Contatti del giorno. «Il mio avvio» resta solo per chi è nuovo e in avvio (o5Traguardo, Ignazio «A»)

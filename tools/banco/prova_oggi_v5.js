@@ -70,12 +70,10 @@ prova('095/148: la sera (dalle 20) «Com\'è andata oggi?» in cima, sopra «La 
   assert.match(testo(W.app.innerHTML), /Com'è andata oggi\? È ora: scrivi la tua giornata nel Check/);
   W.app.clic('[data-o5="sera"]'); assert.deepEqual(JSON.parse(JSON.stringify(W.vai)), [['lv', 'ckgiorno', { ckData: null }]]);   // nota 098: la scheda Giorno del Check
   for (const X of [mondo({ ora: 19 }), mondo({ ora: 21, altro: true })]) { X.ctx.disegna(); assert.doesNotMatch(X.app.innerHTML, /o5-sera/); }
-  // nota 096 (Ignazio 25/10, «A»): scritto il giorno, il riquadro resta e porta allo stesso Check del giorno, per rivederlo o correggerlo
+  // nota 240 (Ignazio 06/12, «si esatto»; prima, nota 096, restava come «Check di oggi ✓»): scritto il giorno, il riquadro sparisce
   const F = mondo({ ora: 21, fattoGiorno: true }); F.ctx.disegna();
-  assert.match(F.app.innerHTML, /class="o5-r o5-sera fatto" data-o5="sera"><span class="o5-tondo">\[fatto\]<\/span>/);
-  assert.match(testo(F.app.innerHTML), /Check di oggi ✓ Rivedi o correggi la tua giornata/);
-  assert.match(F.app.innerHTML, /<div class="o5-riquadri"><button class="o5-r o5-sera fatto"/);   // scritto il giorno resta in cima
-  F.app.clic('[data-o5="sera"]'); assert.deepEqual(JSON.parse(JSON.stringify(F.vai)), [['lv', 'ckgiorno', { ckData: null }]]);
+  assert.match(F.app.innerHTML, /<div class="o5 sera">/);
+  assert.doesNotMatch(F.app.innerHTML, /o5-sera|Check di oggi/);
 });
 
 prova('148: «Il mio avvio» resta in Oggi solo per chi è nuovo e in avvio; il tocco apre il suo avvio', () => {

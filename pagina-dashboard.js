@@ -2725,6 +2725,8 @@ function apriCheck(opz = {}) {
       return;
     }
     chiudi();
+    // nota Pagine 240 (Ignazio 06/12: «dopo salva dovrebbe scomparire»): nella pagina «Il mio giorno» (v5) il salvataggio chiude la pagina e torna a Oggi
+    if (pagina) { LV.vista = 'home'; LV.ckData = null; window.scrollTo(0, 0); }
     if (prima) {   // Annulla rimette i numeri di prima
       await caricaDashboard(ST.oggi);
       disegnaOggi();
