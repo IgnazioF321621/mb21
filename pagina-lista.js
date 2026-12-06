@@ -869,18 +869,24 @@ async function foglioPrompt(c) {
   const scelta = voci.length === 1 ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
   if (!scelta) return;
   const dati = await datiPromptDi(c);
-  const testo = MB21Lista.compilaPrompt(scelta.voce.testo, dati);
+  // nota 239: ogni [DA COMPILARE] scritto nel prompt è un campo con le sue scelte a tendina (prompt_voci); i prompt senza campi restano come prima
+  const { marcato, campi } = MB21Lista.campiPrompt(scelta.voce.testo);
+  const compilato = MB21Lista.compilaPrompt(marcato, dati);
+  const testo = MB21Lista.riempiPrompt(compilato, {});
   const plat = MB21Lista.scegliPlat(await leggiPlat(), scelta.voce.codice, scelta.voce.categoria === 'Prospect');   // nota 232
   const ultima = RISPOSTE_CLAUDE ? (await leggiRisposte(c))[0] || null : null;   // nota 235: letta prima, così «Copia» resta un tocco solo
+  const pv = campi.length ? await vociPromptDi(scelta.voce.codice, c) : null;
   // nota 236: le parti da scrivere lasciate vuote arrivano a Claude come «non noto»; quelle da incollare (follow_up) restano come prima
   const vuoti = testo.split(MB21Lista.DA_COMPILARE).length - 1, daIncollare = (testo.match(/\[DA INCOLLARE[^\]]*\]/g) || []).length;
-  const aiuto = (vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): se ${vuoti === 1 ? 'la lasci' : 'le lasci'}, a Claude arriva «non noto».` : '')
+  const aiuto = pv ? ' Scegli quello che sai, anche più d\'una voce: quello che lasci vuoto arriva a Claude come «non noto».'
+    : (vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): se ${vuoti === 1 ? 'la lasci' : 'le lasci'}, a Claude arriva «non noto».` : '')
     + (daIncollare ? ` ${daIncollare === 1 ? 'Una parte da incollare' : daIncollare + ' parti da incollare'} (tra parentesi quadre): qui o dopo, in Claude.` : '');
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>${ic('lampo')} ${esc(scelta.voce.titolo)}</h3>
     <p class="pr-aiuto">Con i dati di ${esc(c.nome)}.${aiuto}</p>
-    <textarea class="pr-testo" id="pr-testo" rows="14">${esc(testo)}</textarea>
+    ${pv ? '<div id="pr-campi"></div><button class="link pr-intero" id="pr-intero">Vedi il testo intero ›</button>' : ''}
+    <textarea class="pr-testo" id="pr-testo" rows="14"${pv ? ' hidden' : ''}>${esc(testo)}</textarea>
     ${plat.length ? `<p class="pr-plat">📚 Con «Copia» aggiungo il materiale N21: ${plat.map(r => esc(r.oratore + ' «' + (r.tipo === 'libro' && r.capitolo ? r.titolo + ', ' + r.capitolo : r.titolo) + '»')).join(' · ')}</p>` : ''}
     <button class="primario" id="pr-copia">${ic('copia')} Copia</button><div class="pr-sotto">${voci.length > 1 ? '<button class="link" id="pr-altri">‹ Altri prompt</button>' : '<span></span>'}<button class="link" id="pr-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
@@ -888,17 +894,133 @@ async function foglioPrompt(c) {
   velo.onclick = e => { if (e.target === velo) chiudi(); };
   velo.querySelector('#pr-chiudi').onclick = chiudi;
   if (voci.length > 1) velo.querySelector('#pr-altri').onclick = () => { chiudi(); foglioPrompt(c); };
+  const t = velo.querySelector('#pr-testo');
+  const sc = pv ? campiAScelta(velo.querySelector('#pr-campi'), scelta.voce, campi, dati, pv, c) : null;
+  if (pv) velo.querySelector('#pr-intero').onclick = () => {
+    // il testo intero, con le scelte dentro: si può ritoccare a mano, e allora «Copia» copia questo; «‹ Torna alle scelte» lo rifà dalle scelte
+    const aperto = !t.hidden;
+    if (!aperto) t.value = MB21Lista.riempiPrompt(compilato, sc.valori());
+    t.hidden = aperto; velo.querySelector('#pr-campi').hidden = !aperto;
+    velo.querySelector('#pr-intero').textContent = aperto ? 'Vedi il testo intero ›' : '‹ Torna alle scelte';
+  };
   velo.querySelector('#pr-copia').onclick = async () => {
-    const t = velo.querySelector('#pr-testo');
+    if (pv && t.hidden) t.value = MB21Lista.riempiPrompt(compilato, sc.valori());   // nota 239: le scelte delle tendine al posto dei campi
     // con il materiale N21 il testo copiato è più lungo del riquadro: se il telefono non lascia copiare, si apre il foglio con tutto il testo
     // nota 235: dopo il prompt l'ultima risposta salvata («In breve») e, in fondo, la richiesta della riga «In breve:»
     // nota 236: le parti [DA COMPILARE] lasciate vuote diventano «non noto»
     const scritto = MB21Lista.nonNoto(t.value);
     const daCopiare = RISPOSTE_CLAUDE ? MB21Lista.testoDaCopiare(scritto, plat, ultima) : MB21Lista.conPlat(scritto, plat);
     if (RISPOSTE_CLAUDE) ricordaCopiato(c, scelta.voce);
-    if (await copiaTesto(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t.value ? t : null, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
+    if (await copiaTesto(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t.value && !t.hidden ? t : null, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
     if (RISPOSTE_CLAUDE) aggiornaRighePrompt(c);   // nota 238: anche nel foglio dell'impegno e nella pagina della persona
   };
+}
+
+// ── Nota Pagine 239 (Ignazio 06/12/2026, «si» al disegno a tendina): le scelte dei prompt ──
+// Ogni campo [DA COMPILARE] è una riga a tendina (tendina5Html, la stessa delle altre scelte): si spuntano anche più voci (la tendina resta aperta,
+// si chiude toccando la riga), in fondo sempre «Scrivo io» con una riga da scrivere. Le voci stanno in `prompt_voci` (migrazione 20261206182800),
+// una lettura piccola all'apertura del foglio. Solo l'Admin aggiunge («＋ Tienilo come voce», dopo «Scrivo io») e toglie (la ✕ sulla voce, con
+// «Annulla»): la regola è anche nel database. La partner, dopo «Scrivo io», ha «Segnala che manca»: una riga in `segnalazioni` (motivo 'idea')
+// che Ignazio legge in Admin › Segnalazioni. Un campo senza voci (es. «Il suo obiettivo, con parole sue») è solo la riga da scrivere.
+// Senza la tabella (prima del rilascio) ogni campo è solo la riga da scrivere.
+const VOCI_PROMPT = { righe: null, il: 0 };
+async function leggiVociPrompt() {
+  if (VOCI_PROMPT.righe && Date.now() - VOCI_PROMPT.il < 60 * 1000) return VOCI_PROMPT.righe;
+  const { data, error } = await dbq('voci dei prompt', supa.from('prompt_voci').select('id, codice, campo, testo, ordine, creata_il, tolta_il').is('tolta_il', null));
+  VOCI_PROMPT.righe = error || !Array.isArray(data) ? [] : data; VOCI_PROMPT.il = Date.now();
+  return VOCI_PROMPT.righe;
+}
+async function vociPromptDi(codice, c) {
+  const righe = await leggiVociPrompt();
+  let evento = '';
+  if (righe.some(v => v.codice === codice && v.testo.trim() === MB21Lista.VOCE_EVENTO && !v.tolta_il)) {
+    // il prossimo SdS/OPEN nell'Agenda di chi ha il contatto (nei prossimi 60 giorni)
+    const da = new Date().toISOString(), a = new Date(Date.now() + 60 * 86400000).toISOString();
+    const { data } = await dbq('prossimo evento', supa.from('spazi').select('tipo, nome, inizio').eq('user_id', c.user_id || ST.utente.id).eq('tipo', 'SdS/OPEN').gte('inizio', da).lt('inizio', a).order('inizio').limit(5));
+    evento = MB21Lista.eventoAgenda(data || [], da);
+  }
+  return { evento };
+}
+function campiAScelta(posto, voce, campi, dati, pv, c) {
+  const L = MB21Lista, admin = eAdmin();
+  const st = campi.map(f => ({ ...f, etichetta: L.compilaPrompt(f.campo, dati), scelte: [], scritto: '', scrivo: false, aperta: false }));
+  const vociDi = f => L.vociCampo(VOCI_PROMPT.righe, voce.codice, f.campo, dati, pv.evento);
+  const disegna = () => {
+    posto.innerHTML = st.map(f => {
+      const vv = vociDi(f);
+      const riga = `<input class="pr-scrivi" data-pr-scrivi="${f.n}" maxlength="${L.MAX_VOCE * 2}" autocomplete="off" placeholder="Scrivi qui" value="${esc(f.scritto)}">`;
+      if (!vv.length) return `<div class="campo pr-campo"><label>${esc(f.etichetta)}</label>${riga}</div>`;
+      f.scelte = f.scelte.filter(x => vv.some(v => v.testo === x));
+      const sunto = [...f.scelte, f.scrivo && f.scritto.trim() ? '«' + f.scritto.trim() + '»' : ''].filter(Boolean);
+      const voceHtml = v => { const s = f.scelte.includes(v.testo);
+        return `<button type="button" data-pr-voce="${f.n}" data-testo="${esc(v.testo)}" class="${s ? 'scelto' : ''}"><span>${esc(v.testo)}</span>${s ? '<b>✓</b>' : ''}${
+          admin && v.id ? `<i class="voce-via" role="button" data-pr-via="${esc(v.id)}" aria-label="Togli ${esc(v.testo)}">${ic('chiudi')}</i>` : ''}</button>`; };
+      const dentro = vv.map(voceHtml).join('') + `<button type="button" data-pr-io="${f.n}" class="${f.scrivo ? 'scelto' : ''}"><span>${ic('modifica')} Scrivo io</span>${f.scrivo ? '<b>✓</b>' : ''}</button>`;
+      return `<div class="campo pr-campo" data-pr-campo="${f.n}"><label>${esc(f.etichetta)}</label>${tendina5Html(sunto.length ? `<b>${esc(sunto.join(' · '))}</b>` : '<small>Non noto · scegli</small>', dentro, '', f.aperta)}
+        ${f.scrivo ? riga + (admin ? `<button class="link pr-azione" data-pr-tieni="${f.n}">${ic('piu')} Tienilo come voce</button>` : `<button class="link pr-azione" data-pr-segnala="${f.n}">${ic('segnala')} Segnala che manca</button>`) : ''}</div>`;
+    }).join('');
+    collega();
+  };
+  const campo = el => st[Number(el.dataset.prVoce ?? el.dataset.prIo ?? el.dataset.prScrivi ?? el.dataset.prTieni ?? el.dataset.prSegnala)];
+  const collega = () => {
+    posto.querySelectorAll('.pr-campo').forEach(box => { const b = box.querySelector('[data-tnd5]'); if (b) b.onclick = () => { const f = st[Number(box.dataset.prCampo)]; f.aperta = !f.aperta; disegna(); }; });
+    posto.querySelectorAll('[data-pr-voce]').forEach(b => { b.onclick = () => {
+      const f = campo(b), x = b.dataset.testo;
+      f.scelte = f.scelte.includes(x) ? f.scelte.filter(y => y !== x) : [...f.scelte, x];
+      disegna();
+    }; });
+    posto.querySelectorAll('[data-pr-io]').forEach(b => { b.onclick = () => {
+      const f = campo(b); f.scrivo = !f.scrivo; f.aperta = false; disegna();
+      if (f.scrivo) { const i = posto.querySelector(`[data-pr-scrivi="${f.n}"]`); if (i) i.focus(); }
+    }; });
+    posto.querySelectorAll('[data-pr-scrivi]').forEach(i => { i.oninput = () => { campo(i).scritto = i.value; }; });
+    posto.querySelectorAll('[data-pr-via]').forEach(x => { x.onclick = ev => { if (ev && ev.stopPropagation) ev.stopPropagation(); togliVoce(x.dataset.prVia); }; });
+    posto.querySelectorAll('[data-pr-tieni]').forEach(b => { b.onclick = () => tieniVoce(campo(b)); });
+    posto.querySelectorAll('[data-pr-segnala]').forEach(b => { b.onclick = () => segnalaVoce(campo(b), b); });
+  };
+  const togliVoce = async id => {
+    const v = (VOCI_PROMPT.righe || []).find(y => y.id === id);
+    if (!v || !eAdmin()) return;
+    const { error } = await dbq('togli voce', supa.from('prompt_voci').update({ tolta_il: new Date().toISOString() }).eq('id', id));
+    if (error) return mostraToast('Non tolta: riprova.');
+    VOCI_PROMPT.righe = VOCI_PROMPT.righe.filter(y => y.id !== id);
+    disegna();
+    mostraToast('Voce tolta, per tutti e due', async () => {
+      const { error: e2 } = await dbq('rimetti voce', supa.from('prompt_voci').update({ tolta_il: null }).eq('id', id));
+      if (e2) return mostraToast('Non rimessa: riprova.');
+      VOCI_PROMPT.righe.push({ ...v, tolta_il: null });
+      if (posto.isConnected) disegna();
+    });
+  };
+  const tieniVoce = async f => {
+    const testo = String(f.scritto || '').replace(/\s+/g, ' ').trim();
+    if (!testo) return mostraToast('Scrivi prima la frase.');
+    if (testo.length > L.MAX_VOCE) return mostraToast(`Troppo lunga per una voce: al massimo ${L.MAX_VOCE} caratteri.`);
+    if (!eAdmin()) return;
+    if (!vociDi(f).some(v => v.testo === testo)) {
+      const ordine = Math.max(0, ...(VOCI_PROMPT.righe || []).filter(v => v.codice === voce.codice && v.campo === f.campo).map(v => v.ordine || 0)) + 10;
+      const { data, error } = await dbq('nuova voce', supa.from('prompt_voci').insert({ codice: voce.codice, campo: f.campo, testo, ordine }).select('id, codice, campo, testo, ordine, creata_il, tolta_il').single());
+      if (error) return mostraToast('Non aggiunta: riprova.');
+      VOCI_PROMPT.righe.push(data && data.id ? data : { id: '', codice: voce.codice, campo: f.campo, testo, ordine, tolta_il: null });
+    }
+    f.scelte = [...f.scelte.filter(x => x !== testo), testo]; f.scritto = ''; f.scrivo = false;
+    disegna();
+    mostraToast('Aggiunta: ora è una voce, per tutti e due');
+  };
+  const segnalaVoce = async (f, b) => {
+    const frase = String(f.scritto || '').trim();
+    if (!frase) return mostraToast('Scrivi prima la frase che manca.');
+    const S = MB21Segnala;
+    const riga = S.riga({ id: S.nuovoId(n => crypto.getRandomValues(new Uint8Array(n))), userId: ST.utente.id, motivo: 'idea',
+      testo: MB21Lista.testoVoceMancante(voce.titolo, f.etichetta, frase), dove: { pagina: ST.tab, fogli: ['Prompt › ' + voce.titolo] }, versione: APP_VERSION });
+    b.disabled = true;
+    const { error } = await dbq('segnala voce', supa.from('segnalazioni').insert(riga));
+    if (error) { b.disabled = false; return mostraToast('Non segnalata: riprova.'); }
+    b.textContent = 'Segnalata a Ignazio ✓';
+    mostraToast('Segnalata a Ignazio. La tua frase va lo stesso nel prompt.');
+  };
+  disegna();
+  return { valori: () => st.map(f => L.valoreCampo(f.scelte, f.scrivo || !vociDi(f).length ? f.scritto : '')) };
 }
 
 // ── Nota Pagine 235 (Ignazio 05/12/2026, «ok» alla proposta): «Incolla la risposta di Claude» ──

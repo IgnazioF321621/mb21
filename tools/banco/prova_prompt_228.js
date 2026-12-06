@@ -118,7 +118,7 @@ prova('La riga «Prompt» sotto «Avvio» nelle schede Partner, per tutte e due 
   assert.equal(L.statoPrompt({ categoria: 'Partner' }, '2026-12-02'), 'partner');   // dalla nota 229 la riga vale anche per i Prospect: per i Partner sempre
   assert.match(pag, /LS\.promptDati = null;/);   // una scheda nuova rilegge i dati
   assert.match(pag, /const daCopiare = RISPOSTE_CLAUDE \? MB21Lista\.testoDaCopiare\(scritto, plat, ultima\) : MB21Lista\.conPlat\(scritto, plat\);/);   // dalla 236 con «non noto»   // dalla nota 232 con il materiale N21, dalla 235 con l'ultima risposta
-  assert.match(pag, /copiaTesto\(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t\.value \? t : null,/);
+  assert.match(pag, /copiaTesto\(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t\.value && !t\.hidden \? t : null,/);   // dalla 239 il riquadro può essere nascosto
 });
 
 (async () => {

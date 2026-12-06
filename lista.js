@@ -959,7 +959,45 @@
     };
   }
 
-  const api = { DA_COMPILARE, compilaPrompt, TEMI_PROMPT, scegliPlat, nomePlat, bloccoPlat, conPlat, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  // ── Nota Pagine 239 (Ignazio 06/12/2026, «si» al disegno a tendina): le parti [DA COMPILARE] dei prompt diventano scelte ──
+  // Ogni [DA COMPILARE] scritto nel testo del prompt è un «campo»: il nome è la riga prima dei due punti, com'è nel testo (con i segnaposto,
+  // es. «L'ultima cosa che so di {{lui_lei}}»), ed è la chiave delle voci in `prompt_voci` (codice + campo). Prima di compilare, ogni campo
+  // diventa un segno ⟦n⟧, così i [DA COMPILARE] dei dati che mancano non si confondono con i campi; dopo, il segno prende le voci scelte
+  // (e la frase di «Scrivo io»), oppure torna [DA COMPILARE], che con «Copia» diventa «non noto» (nota 236).
+  const segnoCampo = n => '⟦' + n + '⟧';
+  function campiPrompt(testo) {
+    const campi = [];
+    const marcato = String(testo || '').split('\n').map(riga => {
+      const pezzi = riga.split(DA_COMPILARE);
+      if (pezzi.length === 1) return riga;
+      const due = riga.indexOf(':');
+      const campo = (due > 0 ? riga.slice(0, due) : pezzi[0]).trim();
+      return pezzi.reduce((acc, pezzo) => { const n = campi.length; campi.push({ n, campo }); return acc + segnoCampo(n) + pezzo; });
+    }).join('\n');
+    return { marcato, campi };
+  }
+  const valoreCampo = (scelte, scritto) => [...(scelte || []), String(scritto || '').trim()].filter(Boolean).join(', ');
+  const riempiPrompt = (testo, valori) => String(testo || '').replace(/⟦(\d+)⟧/g, (_, n) => (valori && valori[n] ? valori[n] : DA_COMPILARE));
+  // Le voci di un campo, nell'ordine; le tolte (tolta_il) non ci sono. {{evento_agenda}} = il prossimo evento dell'Agenda (se non c'è, la voce non compare);
+  // gli altri segnaposto (es. «Si è sposat{{o_a}}») si riempiono con i dati della persona.
+  const VOCE_EVENTO = '{{evento_agenda}}';
+  function vociCampo(righe, codice, campo, dati, evento) {
+    return (righe || []).filter(v => v.codice === codice && v.campo === campo && !v.tolta_il)
+      .sort((a, b) => (a.ordine || 0) - (b.ordine || 0) || String(a.creata_il || '').localeCompare(String(b.creata_il || '')))
+      .map(v => ({ id: v.id, testo: v.testo.trim() === VOCE_EVENTO ? (evento || '') : compilaPrompt(v.testo, { ...(dati || {}), o_a: (dati && dati.o_a) || 'o/a', lui_lei: (dati && dati.lui_lei) || 'lui o lei' }) }))
+      .filter(v => v.testo && !v.testo.includes(DA_COMPILARE));
+  }
+  // Il prossimo evento in Agenda per l'invito (SdS/OPEN, da adesso in poi): «Nome della serata del 15/12», o «SdS/OPEN del 15/12» senza nome
+  function eventoAgenda(spazi, adesso) {
+    const t = new Date(adesso || Date.now()).getTime();
+    const prossimo = (spazi || []).filter(s => s.tipo === 'SdS/OPEN' && new Date(s.inizio).getTime() >= t).sort((a, b) => (a.inizio < b.inizio ? -1 : 1))[0];
+    return prossimo ? `${String(prossimo.nome || '').trim() || 'SdS/OPEN'} del ${ggmm(giornoRoma(prossimo.inizio))}` : '';
+  }
+  // «Segnala che manca» (solo la partner): il testo della segnalazione che arriva a Ignazio in Admin › Segnalazioni
+  const testoVoceMancante = (titolo, etichetta, frase) => `Voce che manca · ${titolo} › ${etichetta}: ${String(frase || '').trim()}`;
+  const MAX_VOCE = 120;
+
+  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, TEMI_PROMPT, scegliPlat, nomePlat, bloccoPlat, conPlat, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

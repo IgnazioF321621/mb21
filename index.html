@@ -430,6 +430,13 @@
   .pr-testo { width: 100%; box-sizing: border-box; font-size: 15px; line-height: 1.4; padding: 10px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sfondo); color: var(--testo); resize: vertical; margin-bottom: 12px; }
   .pr-plat { font-size: 13px; color: var(--grigio); margin: -4px 0 12px; line-height: 1.35; }
   .pr-sotto { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; }
+  /* nota Pagine 239: le scelte dei prompt a tendina (tendina5Html), con la ✕ dell'Admin come in «Che incontro?» (nota 171) */
+  .pr-campo { margin-bottom: 12px; } .pr-campo .tnd5 { margin-bottom: 0; }
+  .pr-campo .tendina5 button { display: flex; align-items: center; gap: 8px; } .pr-campo .tendina5 button > span { flex: 1; }
+  .pr-campo .voce-via { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--rosso); font-style: normal; }
+  .pr-scrivi { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 12px; margin-top: 8px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sfondo); color: var(--testo); }
+  .pr-azione { margin-top: 6px; font-size: 14px; } .pr-azione svg.ic { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+  .pr-intero { margin: 0 0 10px; }
   .sezioni { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
   .sezioni button { flex: none; font-size: 14px; font-weight: 600; min-height: var(--pill-h); padding: 8px 14px; border-radius: var(--raggio-pill); border: 0; background: transparent; color: var(--testo-soft); }
   .sezioni button.scelto { background: var(--accento); color: var(--accento-su); }
