@@ -509,9 +509,11 @@ function disegnaPersonaV5() {
       chi: `<div class="p5-chi"><span class="p5-sigla" style="color:${colore}">${esc(iniziali(nome))}</span><div><b>${esc(nome)}${segnoCoach(chiContatto, nome)}</b><small>${esc(sotto)}</small></div></div>`,
       comandi: conto && !LV.daClienti ? `<span class="v5-conto">${esc(conto)}</span>` : '' })}
     ${telefonata ? contattaHtml(dato.telefono) : ''}</div>
-    <div class="c5-corpo lv-scheda">${corpo}${chiContatto ? schedaInPiuV5(chiContatto, cat, dato) : ''}</div>` + versione();
+    <div class="c5-corpo lv-scheda">${chiContatto ? `<div class="posto-prompt" data-prompt-posto="${esc(chiContatto)}"></div>` : ''}${corpo}${chiContatto ? schedaInPiuV5(chiContatto, cat, dato) : ''}</div>` + versione();
   attaccaIndietroLV();
   collegaTestaV5();
+  // nota 238: la riga «Prompt» della scheda, uguale, in cima (Prospect e Partner; mettiRigaPrompt in pagina-lista.js)
+  if (chiContatto && typeof mettiRigaPrompt === 'function') mettiRigaPrompt(app.querySelector('[data-prompt-posto]'), chiContatto, cat);
   // il «Da fare» della persona dentro «Prossimo»: stessa funzione, stessa lettura, stessi fogli della scheda della Lista; la lettura si tiene finché non c'è una scrittura
   const pc = document.getElementById('p5-cose'), chiave = LV.persona;
   if (pc && chiContatto && typeof cosePersonaHtml === 'function') cosePersonaHtml({ id: chiContatto, user_id: dato.user_id }, { posto: pc, dentro: true,

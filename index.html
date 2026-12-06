@@ -3113,6 +3113,9 @@
   .p5-prossimo .scheda-cose.dentro { margin: 4px 0 0; padding: 0; background: none; box-shadow: none; }
   .p5-prossimo .scheda-cose.dentro .link { padding-left: 0; }
   .p5-box { background: var(--superficie); border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .c5-corpo .posto-prompt:not(:empty) { margin-bottom: 0; }   /* nota 238: in Oggi v5 la riga «Prompt» come i riquadri (fondo bianco, angoli tondi) */
+  .c5-corpo .posto-prompt .app-riga { margin-top: 0; background: var(--superficie); border-radius: 20px; padding: 12px 14px; }
+  .c5-corpo .posto-prompt .app-riga + .app-riga { margin-top: 8px; }
   .p5-box b { font-size: 15px; font-weight: 800; } .p5-box small { font-size: 12px; font-weight: 600; color: var(--testo-soft); }
   .p5-tit { font-size: 13px; font-weight: 800; color: var(--testo-soft); letter-spacing: .02em; }
   .p5-ultime { margin-top: 12px; gap: 8px; }

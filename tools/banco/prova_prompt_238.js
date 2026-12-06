@@ -2,7 +2,7 @@
 // in Agenda e nella pagina della persona aperta da Oggi. Uso: node tools/banco/prova_prompt_238.js
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
-const pag = leggi('pagina-lista.js'), ag = leggi('pagina-agenda.js'), ds = leggi('pagina-dashboard.js'), html = leggi('index.html');
+const pag = leggi('pagina-lista.js'), ag = leggi('pagina-agenda.js'), ds = leggi('pagina-dashboard.js'), og = leggi('pagina-oggi.js'), html = leggi('index.html');
 let ok = 0;
 const prove = [];
 const prova = (nome, fn) => prove.push([nome, fn]);
@@ -41,6 +41,11 @@ prova('La pagina della persona da Oggi: il posto sotto la riga del motivo, solo 
   assert.match(ds, /\(chiContatto \? `<div class="posto-prompt" data-prompt-posto="\$\{esc\(chiContatto\)\}"><\/div>` : ''\)/);
   assert.match(ds, /mettiRigaPrompt\(app\.querySelector\('\[data-prompt-posto\]'\), chiContatto,/);
   assert.match(html, /\.posto-prompt:not\(:empty\) \{ margin-bottom: 12px; \}/);
+});
+
+prova('La pagina della persona da Oggi nella veste v5 (disegnaPersonaV5, quella del telefono): il posto in cima, con la categoria', () => {
+  assert.match(og, /<div class="c5-corpo lv-scheda">\$\{chiContatto \? `<div class="posto-prompt" data-prompt-posto="\$\{esc\(chiContatto\)\}"><\/div>` : ''\}\$\{corpo\}/);
+  assert.match(og, /mettiRigaPrompt\(app\.querySelector\('\[data-prompt-posto\]'\), chiContatto, cat\);/);
 });
 
 (async () => {
