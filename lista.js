@@ -1008,7 +1008,7 @@
     const conti = `${tracce === 1 ? '1 traccia' : `${tracce} tracce`}, ${capitoli === 1 ? '1 capitolo' : `${capitoli} capitoli`}`;
     const base = r.length ? `aggiornato il ${quando(ultimo)} · ${conti}` : 'ancora vuoto';
     if (richiesta && !richiesta.fatta_il) return { aperta: true, testo: richiesta.iniziata_il ? `si sta aggiornando (dalle ${quando(richiesta.iniziata_il).split(' alle ')[1]})`
-      : `richiesto${momento(richiesta.chiesta_il) ? ` il ${quando(richiesta.chiesta_il)}` : ''} · si aggiorna entro un'ora, col Mac acceso`, base };
+      : `richiesto${momento(richiesta.chiesta_il) ? ` il ${quando(richiesta.chiesta_il)}` : ''} · si aggiorna al prossimo controllo (9, 14 o 21), col Mac acceso`, base };   // nota 243: tre controlli al giorno
     const esito = richiesta && richiesta.fatta_il ? (richiesta.riuscita ? '' : 'ultimo tentativo non riuscito: ') + String(richiesta.esito || '').trim() : '';
     return { aperta: false, testo: esito ? `${base} · ${esito}` : base, base };
   }
