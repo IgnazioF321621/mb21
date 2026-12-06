@@ -996,9 +996,25 @@
   // «Segnala che manca» (solo la partner): il testo della segnalazione che arriva a Ignazio in Admin › Segnalazioni
   const testoVoceMancante = (titolo, etichetta, frase) => `Voce che manca · ${titolo} › ${etichetta}: ${String(frase || '').trim()}`;
   const MAX_VOCE = 120;
+  // Nota Pagine 242 (Ignazio 06/12/2026, «A»: «tasto in admin che attivo solo io a mia scelta»): la riga «Materiale N21» in Admin. `righe`: le righe attive
+  // di n21_plat ({ tipo, caricata_il }); `richiesta`: l'ultima di plat_richieste (o null). Dice com'è il materiale e a che punto è l'aggiornamento;
+  // `aperta` = c'è già una richiesta da fare (il tasto non ne scrive un'altra).
+  function statoMaterialeN21(righe, richiesta) {
+    const r = righe || [], tracce = r.filter(x => x.tipo === 'traccia').length, capitoli = r.length - tracce;
+    const quando = t => new Date(momento(t)).toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(', ', ' alle ');
+    // l'ultimo caricamento, o l'ultimo controllo riuscito (anche se non c'era niente di nuovo da caricare)
+    const ultimo = [...r.map(x => x.caricata_il), richiesta && richiesta.fatta_il && richiesta.riuscita ? richiesta.fatta_il : null]
+      .reduce((m, t) => (t && (!m || momento(t) > momento(m)) ? t : m), null);
+    const conti = `${tracce === 1 ? '1 traccia' : `${tracce} tracce`}, ${capitoli === 1 ? '1 capitolo' : `${capitoli} capitoli`}`;
+    const base = r.length ? `aggiornato il ${quando(ultimo)} · ${conti}` : 'ancora vuoto';
+    if (richiesta && !richiesta.fatta_il) return { aperta: true, testo: richiesta.iniziata_il ? `si sta aggiornando (dalle ${quando(richiesta.iniziata_il).split(' alle ')[1]})`
+      : `richiesto${momento(richiesta.chiesta_il) ? ` il ${quando(richiesta.chiesta_il)}` : ''} · si aggiorna entro un'ora, col Mac acceso`, base };
+    const esito = richiesta && richiesta.fatta_il ? (richiesta.riuscita ? '' : 'ultimo tentativo non riuscito: ') + String(richiesta.esito || '').trim() : '';
+    return { aperta: false, testo: esito ? `${base} · ${esito}` : base, base };
+  }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, TEMI_PROMPT, scegliPlat, nomePlat, bloccoPlat, conPlat, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, scegliPlat, nomePlat, bloccoPlat, conPlat, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

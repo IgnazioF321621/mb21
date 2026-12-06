@@ -4,7 +4,10 @@
 Nessun testo delle note sta in questo file né nel repo: le note e l'SQL prodotto restano fuori (scratchpad), e l'SQL
 lo applica la Regia al rilascio, dopo la migrazione 20261203120000_n21_plat.sql.
 
-Uso:  python3 tools/plat/plat_sql.py <cartella con le note .json> <temi_capitoli.json> <uscita.sql>
+Uso:  python3 tools/plat/plat_sql.py <cartella con le note .json> <temi_capitoli.json> <uscita.sql> [--parziale <guid_tutti.txt>]
+Con --parziale (nota Pagine 242, la routine «MB21 aggiorna materiale N21»): nella cartella ci sono solo le note nuove o cambiate; <guid_tutti.txt> ha i guid
+di TUTTE le note che ci sono ora in Evernote (uno per riga). Si spengono le righe delle note che non ci sono più e quelle delle note cambiate, poi si
+ricaricano le cambiate; le righe senza PLAT o senza temi non fermano tutto: si saltano e si elencano. Alla fine stampa una riga JSON con i conti.
 (nella cartella vanno anche file .json con una lista di righe già pronte, con gli stessi campi della tabella)
 - traccia «[BSM] Oratore - Titolo [IF]»: una riga; temi dalla riga «MB21:» in fondo, categoria dalla riga «BSM:»
 - nota «[PLAT] Autore»: una riga per capitolo (h2) dei libri elencati in temi_capitoli.json
@@ -68,19 +71,27 @@ def libri(n, temi_capitoli):
                               temi=temi, plat=corto(cap), aggiornata_il=n['updated']))
     return righe
 
-def main(cartella, file_temi, uscita):
+def main(cartella, file_temi, uscita, parziale=None):
     temi_capitoli = json.load(open(file_temi, encoding='utf-8'))
-    righe = []
+    righe, guid_cambiati = [], []
     for f in sorted(Path(cartella).glob('*.json')):
         n = json.load(open(f, encoding='utf-8'))
         if isinstance(n, list):   # righe già pronte (per le note che il collegamento a Evernote mostra senza salvarle in un file)
             for r in n: assert all(t in PAROLE for t in r['temi']), (r['id'], r['temi'])
             righe += n
             continue
+        guid_cambiati.append(n['id'])
         righe += libri(n, temi_capitoli) if n['title'].startswith('[PLAT]') else [r for r in [traccia(n)] if r]
-    vuote = [r['id'] for r in righe if not r['plat'] or not r['temi']]
-    assert not vuote, 'righe senza PLAT o senza temi: ' + ', '.join(vuote)
-    sql = ['begin;', 'update public.n21_plat set attivo = false;']
+    vuote = [r for r in righe if not r['plat'] or not r['temi']]
+    if parziale is None:
+        assert not vuote, 'righe senza PLAT o senza temi: ' + ', '.join(r['id'] for r in vuote)
+        sql = ['begin;', 'update public.n21_plat set attivo = false;']
+    else:
+        tutti = [g.strip() for g in Path(parziale).read_text(encoding='utf-8').split() if g.strip()]
+        assert tutti, 'elenco dei guid vuoto: non spengo tutto'
+        righe = [r for r in righe if r['plat'] and r['temi']]
+        sql = ['begin;', 'update public.n21_plat set attivo = false where attivo and guid not in (' + ', '.join(q(g) for g in tutti) + ');']
+        if guid_cambiati: sql.append('update public.n21_plat set attivo = false where guid in (' + ', '.join(q(g) for g in guid_cambiati) + ');')
     for r in righe:
         sql.append('insert into public.n21_plat (id, guid, tipo, oratore, titolo, capitolo, bsm, temi, plat, aggiornata_il, caricata_il, attivo) values ('
                    + ', '.join([q(r['id']), q(r['guid']), q(r['tipo']), q(r['oratore']), q(r['titolo']), q(r['capitolo']), q(r['bsm'] or None),
@@ -92,6 +103,10 @@ def main(cartella, file_temi, uscita):
     Path(uscita).write_text('\n'.join(sql) + '\n', encoding='utf-8')
     tr = sum(r['tipo'] == 'traccia' for r in righe)
     print(f'{len(righe)} righe: {tr} tracce, {len(righe) - tr} capitoli → {uscita}')
+    if parziale is not None:   # per la routine: i conti e le righe saltate (senza parole MB21 o senza PLAT)
+        print(json.dumps({'tracce': tr, 'capitoli': len(righe) - tr, 'note': len(guid_cambiati),
+                          'saltate': [(r['titolo'] + (' › ' + r['capitolo'] if r['capitolo'] else '')) for r in vuote]}, ensure_ascii=False))
 
 if __name__ == '__main__':
-    main(*sys.argv[1:4])
+    a = sys.argv[1:]
+    main(a[0], a[1], a[2], a[a.index('--parziale') + 1] if '--parziale' in a else None)
