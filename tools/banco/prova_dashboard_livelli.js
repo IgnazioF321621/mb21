@@ -74,7 +74,7 @@ prova('Chi sento oggi? (tappa 6): un elenco solo, prima da chiudere poi si conta
 
 prova('La persona: la stessa scheda per tutti, col motivo in alto; il motivo cambia gli esiti', () => {
   let h = P.vista('persona', { persona: 'coda|c1' }).html;
-  assert.match(h, /<span class="lv-chip">Telefonata<\/span><\/div><h1[^>]*>Laura Ferri<\/h1><div class="sotto">Mai contattato<\/div><div class="lv-scheda">/);
+  assert.match(h, /<span class="lv-chip">Telefonata<\/span><\/div><h1[^>]*>Laura Ferri<\/h1><div class="sotto">Mai contattato<\/div><div class="posto-prompt" data-prompt-posto="c1"><\/div><div class="lv-scheda">/);   // nota 238: il posto della riga «Prompt»
   assert.match(h, /‹ Chi sento oggi\?/);
   assert.match(h, /class="contatta"/);
   assert.match(h, /data-bottone=/);   // gli esiti della telefonata
@@ -108,7 +108,7 @@ prova('Tappa 8: via il codice delle 5 righe che si aprivano (aperteDash, contiOg
 });
 
 prova('Tappa 7: una scheda sola per ogni motivo — stessa testata (motivo, nome, riga di sotto), cambiano solo i tasti', () => {
-  const testata = (h, chip, nome) => assert.match(h, new RegExp(`<span class="lv-chip">${chip}</span></div><h1[^>]*>${nome}(<span[^>]*>[^<]*</span>)?</h1><div class="sotto">[^<]+</div><div class="lv-scheda">`));
+  const testata = (h, chip, nome) => assert.match(h, new RegExp(`<span class="lv-chip">${chip}</span></div><h1[^>]*>${nome}(<span[^>]*>[^<]*</span>)?</h1><div class="sotto">[^<]+</div>(<div class="posto-prompt" data-prompt-posto="[^"]+"></div>)?<div class="lv-scheda">`));   // nota 238: il posto della riga «Prompt», dove c'è una persona
   const tasti = h => [...h.matchAll(/data-(bottone|conferma|riordino-esito|riordino-nr|riordino-spento|scelta-esito)=/g)].map(m => m[1]);
   let h = P.vista('persona', { persona: 'coda|c1' }).html;              // coda: gli esiti della telefonata
   testata(h, 'Telefonata', 'Laura Ferri'); assert.ok(tasti(h).length >= 6 && tasti(h).every(t => t === 'bottone'));

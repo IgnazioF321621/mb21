@@ -3469,10 +3469,13 @@ function foglioEvento(e, solo) {
     velo.innerHTML = `<div class="foglio alto ${classeCat(cat)}">
       <div class="testa-foglio"><h3>${esc(r.titolo)}</h3><button id="fe-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
       <p>${esc(dataLunga(giorno))} · ${esc(A.orario(e))} · ${escIcone(r.sotto)}</p>
+      ${e.contatto_id ? `<div class="posto-prompt" data-prompt-posto="${esc(e.contatto_id)}"></div>` : ''}
       ${extraEvento(e)}
       ${feedbackEventoHtml(e)}
       ${e.contatto_id ? `<div class="fe-compiti"><h4>Compiti di ${esc((e.contatti && e.contatti.nome) || 'questa persona')}</h4><div id="fe-cose"></div></div>` : ''}</div>`;
     velo.querySelector('#fe-x').onclick = chiudi;
+    // nota 238: la riga «Prompt» della scheda, uguale, sotto data e ora (Prospect e Partner)
+    if (typeof mettiRigaPrompt === 'function') mettiRigaPrompt(velo.querySelector('[data-prompt-posto]'), e.contatto_id, cat);
     const fb = velo.querySelector('#fe-feedback');   // nota 219: il feedback dell'appuntamento chiuso
     if (fb) fb.onclick = async () => { const t = await foglioFeedback(e); if (t !== null) disegna(); };
     compitiEvento();

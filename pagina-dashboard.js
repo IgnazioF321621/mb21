@@ -559,8 +559,11 @@ function disegnaPersonaLV() {
   // dell'elenco; poi contatti ed esiti. Cambiano solo i tasti. La testata interna delle card (nome ripetuto, striscia, freccia) la nasconde `.lv-scheda`.
   const chip = { conf: 'Conferma', rio: 'Riordino', ds: 'Dare Seguito', coda: 'Telefonata', scelta: `${MB21Agenda.contattoDiModo(dato && dato.modalita).nome} · scelta` }[tipo];   // nota 225: anche Messaggio e Di persona
   app.innerHTML = indietroLV() + `<div><span class="lv-chip">${esc(chip)}</span></div><h1 style="margin-top:2px">${esc(nome)}${segnoCoach(chiContatto, nome)}</h1>`
-    + `<div class="sotto">${esc(sottoOggi({ motivo: tipo, dato }))}</div><div class="lv-scheda">${corpo}</div>` + versione();
+    + `<div class="sotto">${esc(sottoOggi({ motivo: tipo, dato }))}</div>`
+    + (chiContatto ? `<div class="posto-prompt" data-prompt-posto="${esc(chiContatto)}"></div>` : '')   // nota 238: la riga «Prompt» della scheda
+    + `<div class="lv-scheda">${corpo}</div>` + versione();
   attaccaIndietroLV();
+  if (chiContatto && typeof mettiRigaPrompt === 'function') mettiRigaPrompt(app.querySelector('[data-prompt-posto]'), chiContatto, dato && ((dato.contatti && dato.contatti.categoria) || dato.categoria));
 }
 
 // ── Come sto andando questo mese? (secondo livello): una card per area, con tutte le sue voci e la barra; "Dettaglio ›" apre l'area (terzo livello) ──

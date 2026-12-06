@@ -781,25 +781,48 @@ async function leggiPrompt() {
 // no, rimandato o «Non ora» → «Riprendere un no» e «Perché ha detto no»; in corso, dalla nota 230 → «Prepara la telefonata» e «Il primo contatto»).
 // Le schede Partner come nella 228.
 const statoPromptDi = c => MB21Lista.statoPrompt(c, MB21Coda.oggiRoma());
-function mostraPrompt(c) {
-  const posto = document.getElementById('prompt-posto');
-  const stato = statoPromptDi(c);
+// Nota Pagine 238 (Ignazio 06/12/2026, «ok riga»): la riga «Prompt» (e «Incolla la risposta di Claude») è una sola, in tre posti: la scheda
+// (#prompt-posto, con gli id di sempre), il foglio dell'impegno in Agenda (foglioEvento) e la pagina della persona aperta da Oggi
+// (pagina-dashboard.js); negli ultimi due il posto è un elemento con data-prompt-posto="<id del contatto>" (mettiRigaPrompt).
+function mostraPrompt(c) { rigaPromptIn(document.getElementById('prompt-posto'), c, true); }
+function rigaPromptIn(posto, c, scheda) {
+  const stato = c ? statoPromptDi(c) : null;
   if (!posto || !stato) return;
   leggiPrompt().then(tutte => {
-    const qui = document.getElementById('prompt-posto'), voci = MB21Lista.vociPrompt(tutte, stato);
-    if (!qui || !voci.length || !LS.contatto || LS.contatto.id !== c.id) return;
+    const qui = scheda ? document.getElementById('prompt-posto') : posto, voci = MB21Lista.vociPrompt(tutte, stato);
+    if (!qui || !qui.isConnected || !voci.length || (scheda && (!LS.contatto || LS.contatto.id !== c.id))) return;
     const sotto = stato === 'mai' ? 'Come fare il primo contatto: da copiare in Claude, già con i suoi dati'
       : stato === 'no' ? 'Per riprendere il suo no: da copiare in Claude, già con i suoi dati'
         : stato === 'corso' ? 'Per la prossima chiamata: da copiare in Claude, già con i suoi dati'
         : `${voci.length} tracce da copiare in Claude, già con i suoi dati`;
     const cp = copiatoDi(c);   // nota 235: il prompt appena copiato → la riga per incollare la risposta di Claude
-    qui.innerHTML = `<button class="app-riga" id="prompt-riga"><span class="ico">${ic('lampo')}</span>
+    const id = k => (scheda ? ` id="${k}"` : '');
+    qui.innerHTML = `<button class="app-riga"${id('prompt-riga')} data-pr="apri"><span class="ico">${ic('lampo')}</span>
       <div>Prompt<small>${sotto}</small></div><span class="freccia">›</span></button>`
-      + (cp ? `<button class="app-riga" id="prompt-incolla"><span class="ico">↩︎</span>
+      + (cp ? `<button class="app-riga"${id('prompt-incolla')} data-pr="incolla"><span class="ico">↩︎</span>
       <div>Incolla la risposta di Claude<small>${esc(cp.titolo)} · copiato ${esc(quandoCopiato(cp.il))}</small></div><span class="freccia">›</span></button>` : '');
-    document.getElementById('prompt-riga').onclick = () => foglioPrompt(c);
-    if (cp) document.getElementById('prompt-incolla').onclick = () => foglioIncolla(c, cp);
+    qui.querySelector('[data-pr="apri"]').onclick = () => foglioPrompt(c);
+    if (cp) qui.querySelector('[data-pr="incolla"]').onclick = () => foglioIncolla(c, cp);
   }).catch(() => {});
+}
+// Dal foglio dell'impegno e dalla pagina della persona: la riga della Lista di quella persona, già in memoria o letta (una riga sola; tenuta un minuto,
+// perché il foglio dell'impegno si ridisegna). `categoria` se si sa già: per Clienti e le altre categorie niente riga e niente lettura.
+let RIGA_PROMPT = null;
+async function mettiRigaPrompt(posto, contattoId, categoria) {
+  if (!posto || !contattoId || (categoria && categoria !== 'Prospect' && categoria !== 'Partner')) return;
+  let c = LS.righe.find(x => x.id === contattoId);
+  if (!c && RIGA_PROMPT && RIGA_PROMPT.c.id === contattoId && Date.now() - RIGA_PROMPT.il < 60000) c = RIGA_PROMPT.c;
+  if (!c) {
+    const { data, error } = await dbq('riga della lista', supa.from('contatti_lista').select(COLONNE_LISTA).eq('id', contattoId).maybeSingle());
+    if (error || !data) return;
+    c = data; RIGA_PROMPT = { c, il: Date.now() };
+  }
+  rigaPromptIn(posto, c, false);
+}
+// dopo «Copia» e dopo «Salva nella scheda»: la riga si aggiorna dove si vede (compare o sparisce «Incolla la risposta di Claude»)
+function aggiornaRighePrompt(c) {
+  mostraPrompt(c);
+  document.querySelectorAll('[data-prompt-posto]').forEach(p => { if (p.dataset.promptPosto === c.id) rigaPromptIn(p, c, false); });
 }
 // I dati del partner per i segnaposto: si leggono al primo tocco, una volta per scheda (LS.promptDati)
 async function datiPromptDi(c) {
@@ -874,7 +897,7 @@ async function foglioPrompt(c) {
     const daCopiare = RISPOSTE_CLAUDE ? MB21Lista.testoDaCopiare(scritto, plat, ultima) : MB21Lista.conPlat(scritto, plat);
     if (RISPOSTE_CLAUDE) ricordaCopiato(c, scelta.voce);
     if (await copiaTesto(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t.value ? t : null, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
-    if (RISPOSTE_CLAUDE) mostraPrompt(c);
+    if (RISPOSTE_CLAUDE) aggiornaRighePrompt(c);   // nota 238: anche nel foglio dell'impegno e nella pagina della persona
   };
 }
 
@@ -942,6 +965,7 @@ function foglioIncolla(c, cp) {
     if (error) return mostraToast('Non salvata: riprova.');
     dimenticaCopiato();
     LS.risposte = null;
+    aggiornaRighePrompt(c);   // nota 238
     chiudi();
     mostraToast('Risposta salvata nella scheda.');
     if (LS.contatto && LS.contatto.id === c.id) { LS.sezione = 'azioni'; disegnaScheda(); }   // la si vede subito, in «Azioni»
