@@ -530,6 +530,42 @@
     return { righe, doveSei: fatti.length ? fatti[fatti.length - 1].titolo : null, noto, linee: attive.map(x => ({ partner_id: x.partner_id, nome: x.nome })) };
   }
 
+  // Nota Pagine 244 (Ignazio 06/12/2026, «A»): i livelli di UN partner qualsiasi dal suo partner_id, anche se non usa l'app. È il conto che il Check
+  // faceva in livelliCheck (index.html) sull'utente guardato, portato qui perché lo usino tutti e due: il Check e il prompt «Verso il prossimo livello».
+  // `mese` = AAAAMM · `squadra` = file Amway [{ partner_id, sponsor_id, nome, data_ingresso }] · `volumi` = volumi_mese (almeno da settembre per i mesi al 21%)
+  // · `segni` = { cep, bbs, wes } del gruppo (MB21Mappa.segniAl; null = non lo so) · `pm` = Piani Marketing del ramo (pm_del_ramo; null = non lo so)
+  // · `lcLinee` = partner_id delle linee segnate Leaders Club nel mese · `nonOra` = partner_id dei passi «Non ora» · `core` = come prima.
+  // Torna il risultato di livelli() con in più `mese` e `primeLinee` (tutte, con VPP, bonus e VP che mancano allo scaglione dopo); null senza dati Amway.
+  const MP = () => (typeof module !== 'undefined' && module.exports ? require('./mappa.js') : radice.MB21Mappa);
+  function livelliDelPartner({ pid, mese, squadra, volumi, segni = null, pm = null, lcLinee = [], nonOra = [], core = null }) {
+    if (!pid || !Array.isArray(squadra) || !Array.isArray(volumi)) return null;
+    const M = MP(), ym = String(Math.floor(mese / 100)) + '-' + String(mese % 100).padStart(2, '0');
+    const vol = new Map(volumi.filter(v => Number(v.mese) === mese).map(v => [v.partner_id, v]));
+    const mio = vol.get(pid);
+    // nota 136: le prime linee entrate entro il mese guardato (tutte contano come «Prime linee»; per un mese passato non quelle entrate dopo)
+    const linee = squadra.filter(p => p.sponsor_id === pid && p.partner_id !== pid && String(p.data_ingresso || '').slice(0, 7) <= ym).map(p => {
+      const v = vol.get(p.partner_id) || {};
+      return { partner_id: p.partner_id, nome: M.nomeLeggibile(p.nome), vpp: v.vpp || 0, bonus: v.bonus || 0, manca: v.al_livello_successivo };
+    });
+    // Segni Vitali del gruppo (27/09): il ramo sotto di sé nell'albero Amway
+    const ramo = M.ramoDi(squadra, pid);
+    const iscritti = squadra.filter(p => p.partner_id !== pid && ramo.has(p.partner_id) && String(p.data_ingresso || '').slice(0, 7) === ym).length;
+    const planner = pm ? new Set(pm.filter(x => Number(x.mese) === mese && ramo.has(x.partner_id) && Number(x.pm) >= 15).map(x => x.user_id)).size : null;
+    // Platino: mesi di fila al 21% dall'inizio dell'anno di performance (settembre) fino al mese guardato
+    let mesi21 = 0;
+    for (let m = Math.floor(mese / 100) * 100 + 9 - (mese % 100 >= 9 ? 0 : 100); m <= mese; m = m % 100 === 12 ? m + 89 : m + 1) {
+      const v = volumi.find(x => x.partner_id === pid && Number(x.mese) === m);
+      if (!v || Number(v.bonus) < 21) break;
+      mesi21++;
+    }
+    const lv = livelli({ core, bonus: mio && mio.bonus != null ? Number(mio.bonus) : null, linee, cep: segni ? segni.cep : null,
+      mancaMio: mio ? mio.al_livello_successivo : null, nonOra, lcLinee, planner, iscritti: mio ? iscritti : null,
+      totale: mio && mio.dimensioni_gruppo != null ? Number(mio.dimensioni_gruppo) : null, bbs: segni ? segni.bbs : null, wes: segni ? segni.wes : null, mesi21 });
+    lv.mese = mese;
+    lv.primeLinee = linee;
+    return lv;
+  }
+
   // «Il più vicino» (Ignazio 04/10): tra Leader 1° livello, Core e Pacesetter, quello a cui mancano meno passi (a parità, quello più avanti, poi l'ordine di sempre).
   // Un gradino non ancora letto (`pronto` falso, il Core senza dati) non si sceglie. Torna il gradino o null (tutti fatti).
   function piuVicino(gradini) {
@@ -568,7 +604,7 @@
     return { nome: r.titolo, mancano: r.passi.map(x => x.testo) };
   }
 
-  const api = { GRUPPI, VOCI, CAMPI_GIORNO, CAMPI_STATO, andamento, valore, prepara, calcola, grafico, segniVitali, storicoLinee, LC1_VP, LC1_INIZIO, PACE_SPONSOR, LIVELLI, SCALA_BONUS, GRADINI_BONUS, obiettiviDelBonus, gradinoDalBonus, gradinoDaVpg, lc1, percorso, piuVicino, livelli, prossimoTraguardo, statoLuce, TESTI_CORE };
+  const api = { GRUPPI, VOCI, CAMPI_GIORNO, CAMPI_STATO, andamento, valore, prepara, calcola, grafico, segniVitali, storicoLinee, LC1_VP, LC1_INIZIO, PACE_SPONSOR, LIVELLI, SCALA_BONUS, GRADINI_BONUS, obiettiviDelBonus, gradinoDalBonus, gradinoDaVpg, lc1, percorso, piuVicino, livelli, livelliDelPartner, prossimoTraguardo, statoLuce, TESTI_CORE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Check = api;
 })(this);

@@ -777,6 +777,8 @@
     feedback: { temi: ['Leadership', 'Relazioni'], bsm: ['Persone'] },
     piano_30_60_90: { temi: ['Sistema', 'Obiettivi'], bsm: ['Avvio', 'Sistema'] },
     follow_up: { temi: ['Dare Seguito', 'Sistema'], bsm: ['Sistema'] },
+    // nota Pagine 244 (Ignazio 06/12/2026, «A»): il counseling verso il prossimo livello
+    verso_livello: { temi: ['Obiettivi', 'Duplicazione', 'Costanza', 'Leadership'], bsm: ['Piano Marketing', 'Creare volume', 'Persone', 'Sistema'] },
   };
   const PLAT_MAX = 3, PLAT_MIN_PUNTI = 2;
   // la categoria BSM di una traccia può averne due («Avvio · Dare Seguito»)
@@ -842,7 +844,46 @@
   const generePrompt = sesso => (sesso === 'F' ? { chi: 'donna', lui_lei: 'lei', o_a: 'a' } : sesso === 'M' ? { chi: 'uomo', lui_lei: 'lui', o_a: 'o' } : { chi: '', lui_lei: 'lui o lei', o_a: 'o/a' });
   // le cose che mancano al traguardo dette in chiaro: «arrivare a 100 VP» (Leader 1° livello, COSE_LC1 in check.js) è il volume personale del mese
   const mancaChiaro = t => (/^arrivare a 100 VP$/.test(t) ? '100 VPP nel mese (volume personale)' : t);
-  function datiPrompt({ nome, partner, sponsor, volumi, azioni, traguardo, generazione, oggi, adesso, contatto }) {
+  // Nota Pagine 244 (Ignazio 06/12/2026, «A», prime linee con i nomi): i pezzi del prompt «Verso il prossimo livello».
+  //  {{storico}}      — gli ultimi 12 mesi che ci sono (VPP · VPG · bonus), il mese in corso «fino a oggi»
+  //  {{livello}}      — il livello dei Segni Vitali raggiunto nel mese (MB21Check.livelliDelPartner), o «nessuno per ora»
+  //  {{segni_vitali}} — il prossimo livello con le voci fatte, quelle che mancano (col conto) e quelle non note
+  //  {{prime_linee}}  — le prime linee col nome, il bonus, i VPP e i VP che mancano allo scaglione dopo
+  // `lv` = il risultato di MB21Check.livelliDelPartner del mese in corso (null = file Amway non letto: i tre pezzi restano «non noto»).
+  const SCALA_PROMPT = [3, 6, 9, 12, 15, 18, 21], LINEE_PROMPT = 12;
+  function testiLivello({ volumi, lv, oggi }) {
+    const meseMin = m => MESI_PROMPT[(m % 100) - 1].toLowerCase().slice(0, 3) + ' ' + Math.floor(m / 100);
+    const meseOra = Number(String(oggi).slice(0, 4) + String(oggi).slice(5, 7));
+    const meno = (m, k) => { let x = m; for (let i = 0; i < k; i++) x = x % 100 === 1 ? x - 89 : x - 1; return x; };
+    const dal = meno(meseOra, 11);
+    const storico = (volumi || []).filter(v => Number(v.mese) >= dal && Number(v.mese) <= meseOra).sort((a, b) => a.mese - b.mese)
+      .map(v => `${meseMin(Number(v.mese))}${Number(v.mese) === meseOra ? ' (fino a oggi)' : ''}: ${intero(v.vpp)} VPP · ${intero(v.vpg)} VPG · ${percento(v.bonus)}`).join('; ');
+    const out = { storico, livello: '', segni_vitali: '', prime_linee: '' };
+    if (!lv || !lv.noto) return out;
+    out.livello = lv.doveSei || 'nessun livello dei Segni Vitali per ora (il primo è il Leaders Club)';
+    const ultimo = lv.righe.reduce((u, r, i) => (r.fatto ? i : u), -1);
+    const r = lv.righe.slice(ultimo + 1).find(x => !x.fatto);
+    if (!r) out.segni_vitali = 'tutti i livelli fatti, Platino compreso';
+    else {
+      const nome = v => (v.sotto ? 'Linee riceventi Bonus, ' + v.testo : v.testo);
+      const conto = v => (v.q != null && v.t != null ? ` ${v.stato}` : '');
+      const ignoto = v => !v.fatto && (v.q == null || v.stato === 'da segnare');
+      const fatte = r.voci.filter(v => v.fatto).map(v => nome(v) + conto(v));
+      const mancano = r.voci.filter(v => !v.fatto && !ignoto(v)).map(v => nome(v) + conto(v));
+      const nonNote = r.voci.filter(ignoto).map(nome);
+      const principali = r.voci.filter(v => !v.sotto);
+      out.segni_vitali = `${r.titolo}, ${MESI_PROMPT[(lv.mese % 100) - 1].toLowerCase()} ${Math.floor(lv.mese / 100)}: ${principali.filter(v => v.fatto).length} voci fatte su ${principali.length}`
+        + (fatte.length ? '. Fatte: ' + fatte.join(', ') : '') + (mancano.length ? '. Mancano: ' + mancano.join(', ') : '')
+        + (nonNote.length ? '. Non note: ' + nonNote.join(', ') : '') + (r.info ? '. ' + r.info.replace(/: arrivano con i passi sopra$/, '') : '');   // «i passi sopra» sono quelli del Check, non del prompt
+    }
+    const linee = (lv.primeLinee || []).slice().sort((a, b) => Number(b.bonus) - Number(a.bonus) || Number(b.vpp) - Number(a.vpp) || String(a.nome).localeCompare(String(b.nome)));
+    const riga = x => { const dopo = SCALA_PROMPT.find(g => g > (Number(x.bonus) || 0));
+      return `${x.nome} (${percento(x.bonus)}, ${intero(x.vpp)} VPP${dopo && Number(x.manca) > 0 ? `, ${intero(x.manca)} VP al ${dopo}%` : ''})`; };
+    out.prime_linee = linee.length ? linee.slice(0, LINEE_PROMPT).map(riga).join('; ') + (linee.length > LINEE_PROMPT ? `; e altre ${linee.length - LINEE_PROMPT}` : '')
+      : 'nessuna prima linea per ora';
+    return out;
+  }
+  function datiPrompt({ nome, partner, sponsor, volumi, azioni, traguardo, generazione, oggi, adesso, contatto, lv }) {
     const vol = (volumi || []).slice().sort((a, b) => b.mese - a.mese);
     const g = generePrompt(contatto && contatto.sesso);
     const meseMin = m => MESI_PROMPT[(m % 100) - 1].toLowerCase() + ' ' + Math.floor(m / 100);
@@ -893,6 +934,7 @@
       sponsor: sponsor || '',
       data_call: ggmmaaaa(ultima ? giornoRoma(ultima.inizio) : oggi),
       impegni_scorsa_call: impegni,
+      ...testiLivello({ volumi, lv, oggi }),   // nota 244
     };
   }
 
@@ -1014,7 +1056,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, scegliPlat, nomePlat, bloccoPlat, conPlat, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

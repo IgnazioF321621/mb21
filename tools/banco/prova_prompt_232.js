@@ -18,7 +18,7 @@ const righe = [
 
 prova('Ogni prompt ha i suoi temi, solo parole della riga «MB21:» (niente «Lista» né «Persone»)', () => {
   const PAROLE = 'Tempo Soldi Paure Credere Decisione Famiglia Piramide Critiche Amici Contatti Mercato Prodotti Entusiasmo Costanza Invito Sistema PM Avvio Sponsorizzare Duplicazione Obiettivi Leadership Relazioni Mentalità'.split(' ').concat(['Dare Seguito']);
-  assert.deepEqual(Object.keys(L.TEMI_PROMPT).sort(), ['agenda_1a1', 'feedback', 'follow_up', 'perche_no', 'piano_30_60_90', 'prepara_telefonata', 'primo_contatto', 'ripresa_no']);
+  assert.deepEqual(Object.keys(L.TEMI_PROMPT).sort(), ['agenda_1a1', 'feedback', 'follow_up', 'perche_no', 'piano_30_60_90', 'prepara_telefonata', 'primo_contatto', 'ripresa_no', 'verso_livello']);   // nota 244: + verso_livello
   for (const [k, v] of Object.entries(L.TEMI_PROMPT)) for (const t of v.temi) assert.ok(PAROLE.includes(t), k + ': ' + t);
 });
 

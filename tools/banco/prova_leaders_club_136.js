@@ -16,7 +16,9 @@ prova('Il giorno del WES arriva dappertutto (Lista, Dashboard, lettura comune), 
   assert.match(CK, /L\.eventoAttivo\(ev\[tipo\.toLowerCase\(\)\], quando, al\)/);   // il Leader 1° livello: il giorno della fotografia
 });
 prova('«Prime linee»: tutte le prime linee entrate entro il mese, niente più «attiva» nei passi', () => {
-  assert.match(IDX, /CK\.amway\.squadra\.filter\(p => p\.sponsor_id === pid && p\.partner_id !== pid && String\(p\.data_ingresso \|\| ''\)\.slice\(0, 7\) <= l\.mese\.slice\(0, 7\)\)/);
+  // nota 244: il conto è in check.js (livelliDelPartner), lo usano il Check (livelliCheck) e il prompt «Verso il prossimo livello»
+  assert.match(CK, /squadra\.filter\(p => p\.sponsor_id === pid && p\.partner_id !== pid && String\(p\.data_ingresso \|\| ''\)\.slice\(0, 7\) <= ym\)/);
+  assert.match(IDX, /MB21Check\.livelliDelPartner\(\{ pid, mese, squadra: CK\.amway\.squadra/);
   assert.doesNotMatch(CK, /prima linea attiva|prime linee attive in più/);
 });
 console.log(`\n${ok} prove superate`);

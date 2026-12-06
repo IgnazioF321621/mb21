@@ -825,8 +825,9 @@ function aggiornaRighePrompt(c) {
   document.querySelectorAll('[data-prompt-posto]').forEach(p => { if (p.dataset.promptPosto === c.id) rigaPromptIn(p, c, false); });
 }
 // I dati del partner per i segnaposto: si leggono al primo tocco, una volta per scheda (LS.promptDati)
+let PROMPT_AMWAY = null;   // nota 244: partner Amway, squadra e volumi dell'ultima scheda letta (livelloPromptDi)
 async function datiPromptDi(c) {
-  if (LS.promptDati && LS.promptDati.id === c.id) return LS.promptDati.dati;
+  if (LS.promptDati && LS.promptDati.id === c.id) { if (LS.promptDati.amway) PROMPT_AMWAY = LS.promptDati.amway; return LS.promptDati.dati; }
   if (c.categoria === 'Prospect') {   // nota 229: la scheda, il tipo di lavoro (non è nella Lista) e le sue azioni
     const [sch, az] = await Promise.all([
       dbq('lavoro del contatto', supa.from('contatti').select('lavoro, sesso').eq('id', c.id).maybeSingle()),   // nota 236: anche il sesso (non è nella Lista)
@@ -860,15 +861,36 @@ async function datiPromptDi(c) {
     azioni: az.error ? [] : az.data, traguardo, generazione: p ? MB21Lista.generazioneDi(squadra, p.partner_id, mio) : null,
     oggi: MB21Coda.oggiRoma(), adesso: new Date().toISOString(),
     contatto: { sesso: sch.data ? sch.data.sesso : null, note: sch.data && sch.data.note != null ? sch.data.note : c.note } });
-  if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati };
+  PROMPT_AMWAY = { id: c.id, p, squadra, volumi };   // nota 244: per «Verso il prossimo livello» (livelloPromptDi)
+  if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati, amway: PROMPT_AMWAY };
   return dati;
+}
+// Nota Pagine 244 (Ignazio 06/12/2026, «A»): i pezzi del prompt «Verso il prossimo livello» (storico, livello, Segni Vitali, prime linee col nome).
+// Si leggono solo quando si sceglie quel prompt: i volumi del ramo dall'inizio dell'anno di performance (settembre), i Piani Marketing del ramo e i segni
+// del ramo (la stessa lettura della Mappa). Il conto è quello del Check (MB21Check.livelliDelPartner) sul partner_id della scheda: vale anche per chi non
+// usa l'app. Senza file Amway per lui i pezzi restano vuoti e a Claude arrivano come «non noto».
+async function livelloPromptDi(c) {
+  const oggi = MB21Coda.oggiRoma(), mese = Number(oggi.slice(0, 4) + oggi.slice(5, 7));
+  const a = PROMPT_AMWAY && PROMPT_AMWAY.id === c.id ? PROMPT_AMWAY : null;
+  if (!a || !a.p) return MB21Lista.testiLivello({ volumi: [], lv: null, oggi });
+  const anno = Math.floor(mese / 100), inizio = (mese % 100 >= 9 ? anno : anno - 1) * 100 + 9;
+  const [vo, pm, g] = await Promise.all([
+    dbq('volumi del ramo', supa.from('volumi_mese').select('partner_id, mese, vpp, vpg, bonus, al_livello_successivo, dimensioni_gruppo').gte('mese', inizio)),
+    dbq('Piani Marketing del ramo', supa.rpc('pm_del_ramo', { da: inizio })),
+    leggiSegniGrezzi().catch(() => null),
+  ]);
+  let segni = null;
+  try { segni = g ? MB21Mappa.segniAl(g, a.p.partner_id, oggi, visto().id) : null; } catch (e) { segni = null; }
+  const lv = vo.error ? null : MB21Check.livelliDelPartner({ pid: a.p.partner_id, mese, squadra: a.squadra, volumi: vo.data || [], segni, pm: pm.error ? null : pm.data || [] });
+  return MB21Lista.testiLivello({ volumi: a.volumi, lv, oggi });
 }
 async function foglioPrompt(c) {
   const voci = MB21Lista.vociPrompt(await leggiPrompt(), statoPromptDi(c));
   // con un prompt solo (nota 229, «Il primo contatto») si apre subito, senza elenco
   const scelta = voci.length === 1 ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
   if (!scelta) return;
-  const dati = await datiPromptDi(c);
+  let dati = await datiPromptDi(c);
+  if (scelta.voce.codice === 'verso_livello') dati = { ...dati, ...await livelloPromptDi(c) };   // nota 244
   // nota 239: ogni [DA COMPILARE] scritto nel prompt è un campo con le sue scelte a tendina (prompt_voci); i prompt senza campi restano come prima
   const { marcato, campi } = MB21Lista.campiPrompt(scelta.voce.testo);
   const compilato = MB21Lista.compilaPrompt(marcato, dati);

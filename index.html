@@ -5971,31 +5971,11 @@ function livelliCheck(l, coreFatto) {
   const pid = visto().partner_id;
   if (!CK.amway || !pid || l.prima) return null;
   const mese = Number(l.mese.slice(0, 4) + l.mese.slice(5, 7));
-  const vol = new Map(CK.amway.volumi.filter(v => v.mese === mese).map(v => [v.partner_id, v]));
-  const mio = vol.get(pid);
-  // nota 136: le prime linee entrate entro il mese guardato (tutte contano come «Prime linee»; per un mese passato non quelle entrate dopo)
-  const linee = CK.amway.squadra.filter(p => p.sponsor_id === pid && p.partner_id !== pid && String(p.data_ingresso || '').slice(0, 7) <= l.mese.slice(0, 7)).map(p => {
-    const v = vol.get(p.partner_id) || {};
-    return { partner_id: p.partner_id, nome: MB21Mappa.nomeLeggibile(p.nome), vpp: v.vpp || 0, bonus: v.bonus || 0, manca: v.al_livello_successivo };
-  });
-  const nonOra = (CK.nonOra || []).filter(x => x.mese === mese).map(x => x.partner_id);
   let segni = null;
   try { segni = CK.segniAl ? CK.segniAl(l.al) : null; } catch (e) { segni = null; }
-  // Segni Vitali del gruppo (27/09): il ramo sotto di sé nell'albero Amway
-  const ramo = MB21Mappa.ramoDi(CK.amway.squadra, pid), ym = l.mese.slice(0, 7);
-  const iscritti = CK.amway.squadra.filter(p => p.partner_id !== pid && ramo.has(p.partner_id) && String(p.data_ingresso || '').slice(0, 7) === ym).length;
-  const planner = CK.pm ? new Set(CK.pm.filter(x => x.mese === mese && ramo.has(x.partner_id) && Number(x.pm) >= 15).map(x => x.user_id)).size : null;
-  // Platino: mesi di fila al 21% dall'inizio dell'anno di performance (settembre) fino al mese della card
-  let mesi21 = 0;
-  for (let m = Math.floor(mese / 100) * 100 + 9 - (mese % 100 >= 9 ? 0 : 100); m <= mese; m = m % 100 === 12 ? m + 89 : m + 1) {
-    const v = CK.amway.volumi.find(x => x.partner_id === pid && x.mese === m);
-    if (!v || Number(v.bonus) < 21) break;
-    mesi21++;
-  }
-  const lv = MB21Check.livelli({ core: coreFatto, bonus: mio && mio.bonus != null ? Number(mio.bonus) : null, linee, cep: segni ? segni.cep : null,
-    mancaMio: mio ? mio.al_livello_successivo : null, nonOra, lcLinee: (CK.lcLinee || []).filter(x => x.mese === mese).map(x => x.partner_id), planner, iscritti: mio ? iscritti : null,
-    totale: mio && mio.dimensioni_gruppo != null ? Number(mio.dimensioni_gruppo) : null, bbs: segni ? segni.bbs : null, wes: segni ? segni.wes : null, mesi21 });
-  lv.mese = mese;
+  // nota Pagine 244: il conto sta in MB21Check.livelliDelPartner, lo stesso del prompt «Verso il prossimo livello» (anche per chi non usa l'app)
+  const lv = MB21Check.livelliDelPartner({ pid, mese, squadra: CK.amway.squadra, volumi: CK.amway.volumi, segni, pm: CK.pm, core: coreFatto,
+    nonOra: (CK.nonOra || []).filter(x => x.mese === mese).map(x => x.partner_id), lcLinee: (CK.lcLinee || []).filter(x => x.mese === mese).map(x => x.partner_id) });
   lv.segnaLc = ST.utente.ruolo === 'Admin';   // le linee a Leaders Club le segna solo l'Admin (30/09)
   return lv;
 }
