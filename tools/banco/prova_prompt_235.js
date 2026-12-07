@@ -48,7 +48,7 @@ prova('La migrazione: solo la tabella nuova, RLS come coach_note più il control
 prova('Nella scheda: interruttore, riga «Incolla» dopo «Copia», foglio con «Incolla» e riserva, card in «Azioni» con «Leggi tutto» ed «Elimina»', () => {
   const pag = leggi('pagina-lista.js');
   assert.match(pag, /^const RISPOSTE_CLAUDE = true;$/m);
-  assert.match(pag, /if \(RISPOSTE_CLAUDE\) ricordaCopiato\(c, scelta\.voce\);/);
+  assert.match(pag, /if \(RISPOSTE_CLAUDE\) ricordaCopiato\(c, traccia \? \{ \.\.\.scelta\.voce, titolo: /);   // dalla 246 il titolo ricorda la traccia scelta
   assert.match(pag, /Incolla la risposta di Claude<small>/);
   assert.match(pag, /navigator\.clipboard\.readText\(\)/);
   assert.match(pag, /supa\.from\('claude_risposte'\)\s*\.insert\(\{ user_id: c\.user_id, contatto_id: c\.id, prompt_codice: cp\.codice, prompt_titolo: cp\.titolo, testo \}\)/);

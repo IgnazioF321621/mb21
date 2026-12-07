@@ -903,13 +903,18 @@ async function foglioPrompt(c) {
   const aiuto = pv ? ' Scegli quello che sai, anche più d\'una voce: quello che lasci vuoto arriva a Claude come «non noto».'
     : (vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): se ${vuoti === 1 ? 'la lasci' : 'le lasci'}, a Claude arriva «non noto».` : '')
     + (daIncollare ? ` ${daIncollare === 1 ? 'Una parte da incollare' : daIncollare + ' parti da incollare'} (tra parentesi quadre): qui o dopo, in Claude.` : '');
+  // nota 246: la riga 📚 dice cosa entra con «Copia»: la traccia scelta, se c'è, se no il materiale automatico di sempre
+  let traccia = null;
+  const rigaPlat = () => (traccia ? `📚 Con «Copia» imposto tutto su: ${esc(MB21Lista.nomeTraccia(traccia))}`
+    : `📚 Con «Copia» aggiungo il materiale N21: ${plat.map(r => esc(r.oratore + ' «' + (r.tipo === 'libro' && r.capitolo ? r.titolo + ', ' + r.capitolo : r.titolo) + '»')).join(' · ')}`);
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>${ic('lampo')} ${esc(scelta.voce.titolo)}</h3>
     <p class="pr-aiuto">Con i dati di ${esc(c.nome)}.${aiuto}</p>
     ${pv ? '<div id="pr-campi"></div><button class="link pr-intero" id="pr-intero">Vedi il testo intero ›</button>' : ''}
     <textarea class="pr-testo" id="pr-testo" rows="14"${pv ? ' hidden' : ''}>${esc(testo)}</textarea>
-    ${plat.length ? `<p class="pr-plat">📚 Con «Copia» aggiungo il materiale N21: ${plat.map(r => esc(r.oratore + ' «' + (r.tipo === 'libro' && r.capitolo ? r.titolo + ', ' + r.capitolo : r.titolo) + '»')).join(' · ')}</p>` : ''}
+    <div id="pr-traccia"></div>
+    <p class="pr-plat" id="pr-plat"${plat.length ? '' : ' hidden'}>${rigaPlat()}</p>
     <button class="primario" id="pr-copia">${ic('copia')} Copia</button><div class="pr-sotto">${voci.length > 1 ? '<button class="link" id="pr-altri">‹ Altri prompt</button>' : '<span></span>'}<button class="link" id="pr-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
   const chiudi = () => velo.remove();
@@ -917,6 +922,12 @@ async function foglioPrompt(c) {
   velo.querySelector('#pr-chiudi').onclick = chiudi;
   if (voci.length > 1) velo.querySelector('#pr-altri').onclick = () => { chiudi(); foglioPrompt(c); };
   const t = velo.querySelector('#pr-testo');
+  const tutte = await leggiPlat();
+  sceltaTraccia(velo.querySelector('#pr-traccia'), tutte, plat, r => {
+    traccia = r;
+    const riga = velo.querySelector('#pr-plat');
+    riga.innerHTML = rigaPlat(); riga.hidden = !traccia && !plat.length;
+  });
   const sc = pv ? campiAScelta(velo.querySelector('#pr-campi'), scelta.voce, campi, dati, pv, c) : null;
   if (pv) velo.querySelector('#pr-intero').onclick = () => {
     // il testo intero, con le scelte dentro: si può ritoccare a mano, e allora «Copia» copia questo; «‹ Torna alle scelte» lo rifà dalle scelte
@@ -931,11 +942,59 @@ async function foglioPrompt(c) {
     // nota 235: dopo il prompt l'ultima risposta salvata («In breve») e, in fondo, la richiesta della riga «In breve:»
     // nota 236: le parti [DA COMPILARE] lasciate vuote diventano «non noto»
     const scritto = MB21Lista.nonNoto(t.value);
-    const daCopiare = RISPOSTE_CLAUDE ? MB21Lista.testoDaCopiare(scritto, plat, ultima) : MB21Lista.conPlat(scritto, plat);
-    if (RISPOSTE_CLAUDE) ricordaCopiato(c, scelta.voce);
+    // nota 246: con una traccia scelta va solo lei (Ignazio, «A»), e la risposta da incollare la ricorda nel titolo
+    const daCopiare = RISPOSTE_CLAUDE ? MB21Lista.testoDaCopiare(scritto, plat, ultima, traccia) : MB21Lista.conPlat(scritto, plat, traccia);
+    if (RISPOSTE_CLAUDE) ricordaCopiato(c, traccia ? { ...scelta.voce, titolo: `${scelta.voce.titolo} · con «${traccia.tipo === 'libro' && traccia.capitolo ? traccia.capitolo : traccia.titolo}»` } : scelta.voce);
     if (await copiaTesto(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t.value && !t.hidden ? t : null, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
     if (RISPOSTE_CLAUDE) aggiornaRighePrompt(c);   // nota 238: anche nel foglio dell'impegno e nella pagina della persona
   };
+}
+
+// ── Nota Pagine 246 (Ignazio 07/12/2026, «A»: nel prompt va solo la traccia scelta): «Basati su una traccia» ──
+// Nel foglio di ogni prompt (Prospect e Partner) una tendina (tendina5Html) per scegliere una riga di n21_plat: in cima la ricerca (oratore, titolo,
+// capitolo, temi, categoria; MB21Lista.cercaTracce), poi «Consigliate per questo prompt» (le stesse di scegliPlat), le tracce per oratore e i libri
+// coi capitoli (MB21Lista.gruppiTracce; un tocco sul libro apre i capitoli). «Nessuna: come oggi» toglie la scelta. Nessuna lettura nuova: il materiale
+// è già in memoria (leggiPlat). `quando(r)` riceve la scelta (null = nessuna).
+function sceltaTraccia(posto, tutte, consigliate, quando) {
+  if (!posto) return;
+  const L = MB21Lista, perId = new Map((tutte || []).map(r => [String(r.id), r]));
+  const g = L.gruppiTracce(tutte);
+  if (!g.quante && !g.libri.length) return;
+  const st = { scelta: null, aperta: false, cerca: '', libro: null };
+  // `sotto` = dentro il suo gruppo: sotto l'oratore solo «titolo», sotto il libro solo il capitolo
+  const voce = (r, sotto) => `<button type="button" data-tr="${esc(r.id)}" class="${st.scelta === r ? 'scelto' : ''}"><span>${esc(sotto ? (r.tipo === 'libro' ? r.capitolo || r.titolo : `«${r.titolo}»`) : r.tipo === 'libro' ? L.nomeTraccia(r) : `${r.oratore} — «${r.titolo}»`)}${
+    (r.temi || []).length ? `<small>${esc(r.temi.join(' · '))}</small>` : ''}</span>${st.scelta === r ? '<b>✓</b>' : ''}</button>`;
+  const testa = t => `<div class="pr-tr-gruppo">${esc(t)}</div>`;
+  const elenco = () => {
+    if (st.cerca.trim()) {
+      const trovate = L.cercaTracce(tutte, st.cerca);
+      return testa(trovate.length ? `Trovate ${trovate.length}${trovate.length === 40 ? ' (le prime 40)' : ''}` : 'Nessuna traccia con queste parole') + trovate.map(r => voce(r)).join('');
+    }
+    return `<button type="button" data-tr="" class="${st.scelta ? '' : 'scelto'}"><span>Nessuna: come oggi</span>${st.scelta ? '' : '<b>✓</b>'}</button>`
+      + ((consigliate || []).length ? testa('Consigliate per questo prompt') + consigliate.map(r => voce(r)).join('') : '')
+      + (g.quante ? testa(`Tracce BSM (${g.quante})`) + g.tracce.map(o => `<div class="pr-tr-oratore">${esc(o.oratore)}</div>` + o.righe.map(r => voce(r, true)).join('')).join('') : '')
+      + (g.libri.length ? testa(`Libri (${g.libri.length})`) + g.libri.map(l => `<button type="button" data-tr-libro="${esc(l.titolo)}" class="pr-tr-libro"><span>«${esc(l.titolo)}» · ${esc(l.autore)}<small>${l.capitoli.length} capitoli</small></span><b>${st.libro === l.titolo ? '⌄' : '›'}</b></button>`
+        + (st.libro === l.titolo ? l.capitoli.map(r => voce(r, true)).join('') : '')).join('') : '');
+  };
+  const collegaElenco = () => {
+    posto.querySelectorAll('[data-tr]').forEach(b => { b.onclick = () => {
+      st.scelta = b.dataset.tr ? perId.get(b.dataset.tr) || null : null; st.aperta = false; disegna(); quando(st.scelta);
+    }; });
+    posto.querySelectorAll('[data-tr-libro]').forEach(b => { b.onclick = () => {
+      st.libro = st.libro === b.dataset.trLibro ? null : b.dataset.trLibro;
+      const e = posto.querySelector('.pr-tr-elenco'); e.innerHTML = elenco(); collegaElenco();
+    }; });
+  };
+  const disegna = () => {
+    const sunto = st.scelta ? `<b>${esc(L.nomeTraccia(st.scelta))}</b>` : '<small>Nessuna: come oggi</small>';
+    const dentro = `<div class="pr-tr-cerca"><input type="search" data-tr-cerca placeholder="Cerca per oratore, titolo o tema" autocomplete="off" value="${esc(st.cerca)}"></div><div class="pr-tr-elenco">${elenco()}</div>`;
+    posto.innerHTML = `<div class="campo pr-campo"><label>Basati su una traccia</label>${tendina5Html(sunto, dentro, '', st.aperta)}</div>`;
+    posto.querySelector('[data-tnd5]').onclick = () => { st.aperta = !st.aperta; disegna(); };
+    const i = posto.querySelector('[data-tr-cerca]');
+    i.oninput = () => { st.cerca = i.value; const e = posto.querySelector('.pr-tr-elenco'); e.innerHTML = elenco(); collegaElenco(); };
+    collegaElenco();
+  };
+  disegna();
 }
 
 // ── Nota Pagine 239 (Ignazio 06/12/2026, «si» al disegno a tendina): le scelte dei prompt ──

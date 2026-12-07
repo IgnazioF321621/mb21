@@ -803,7 +803,45 @@
   const TESTA_PLAT = 'Materiale N21 per questo caso (riassunti PLAT delle tracce BSM e dei libri). Basa la risposta su questo materiale, accanto a ogni consiglio scrivi da dove viene (oratore o autore e titolo) e non aggiungere altro materiale. Se qui non c\'è niente di adatto, dillo.';
   const bloccoPlat = scelte => (scelte && scelte.length ? TESTA_PLAT + '\n\n' + scelte.map((r, i) =>
     `${i + 1}. ${nomePlat(r)} (${r.tipo === 'libro' ? 'libro' : 'traccia BSM' + (r.bsm ? ': ' + r.bsm : '')})\n${String(r.plat).trim()}`).join('\n\n') : '');
-  const conPlat = (testo, scelte) => { const b = bloccoPlat(scelte); return String(testo || '') + (b ? '\n\n' + b : ''); };
+  // Nota Pagine 246 (Ignazio 07/12/2026, «A»: nel prompt va solo la traccia scelta): «Basati su una traccia». Scelta una riga di n21_plat, al posto del
+  // materiale automatico va questo blocco, col PLAT intero; senza scelta tutto come prima (bloccoPlat).
+  const bloccoTraccia = r => {
+    if (!r || !r.plat) return '';
+    const libro = r.tipo === 'libro', cosa = libro ? 'questo capitolo di un libro' : 'questa traccia';
+    return `Imposta tutto il lavoro su ${cosa} di N21: ${nomePlat(r)} (${libro ? 'libro' : 'traccia BSM' + (r.bsm ? ': ' + r.bsm : '')}).\n`
+      + `Applica i suoi punti, principi e azioni ai dati qui sopra. Per ogni consiglio scrivi tra parentesi il punto ${libro ? 'del capitolo' : 'della traccia'} da cui viene. `
+      + `Non aggiungere idee che ${libro ? 'il capitolo' : 'la traccia'} non contiene; se un punto non si adatta a questa persona, dillo.\n\n${String(r.plat).trim()}`;
+  };
+  const conPlat = (testo, scelte, traccia) => { const b = traccia ? bloccoTraccia(traccia) : bloccoPlat(scelte); return String(testo || '') + (b ? '\n\n' + b : ''); };
+  // il nome corto della scelta (nella tendina chiusa, nella riga 📚 e nel titolo della risposta da incollare)
+  const nomeTraccia = r => (r ? (r.tipo === 'libro' && r.capitolo ? `${r.oratore} «${r.titolo}», ${r.capitolo}` : `${r.oratore} «${r.titolo}»`) : '');
+  // l'ordine dei capitoli: il numero dopo «#» nell'id (guid#3), se no il nome del capitolo con i numeri in ordine
+  const numCapitolo = r => { const m = String(r.id || '').match(/#(\d+)$/); return m ? Number(m[1]) : Infinity; };
+  const perCapitolo = (a, b) => numCapitolo(a) - numCapitolo(b) || String(a.capitolo || '').localeCompare(String(b.capitolo || ''), 'it', { numeric: true });
+  const perNome = (a, b) => String(a).localeCompare(String(b), 'it', { sensitivity: 'base', numeric: true });
+  // tutte le righe in gruppi: le tracce per oratore (in ordine di titolo), i libri con i loro capitoli
+  function gruppiTracce(righe) {
+    const tracce = new Map(), libri = new Map();
+    for (const r of righe || []) {
+      if (!r || !r.plat) continue;
+      if (r.tipo === 'libro') { const k = r.titolo; if (!libri.has(k)) libri.set(k, { titolo: r.titolo, autore: r.oratore, capitoli: [] }); libri.get(k).capitoli.push(r); }
+      else { if (!tracce.has(r.oratore)) tracce.set(r.oratore, { oratore: r.oratore, righe: [] }); tracce.get(r.oratore).righe.push(r); }
+    }
+    const t = [...tracce.values()].sort((a, b) => perNome(a.oratore, b.oratore));
+    t.forEach(g => g.righe.sort((a, b) => perNome(a.titolo, b.titolo)));
+    const l = [...libri.values()].sort((a, b) => perNome(a.titolo, b.titolo));
+    l.forEach(g => g.capitoli.sort(perCapitolo));
+    return { tracce: t, libri: l, quante: t.reduce((n, g) => n + g.righe.length, 0) };
+  }
+  // la ricerca: ogni parola scritta deve stare in oratore, titolo, capitolo, temi o categoria BSM (senza accenti né maiuscole); prima le tracce, poi i capitoli
+  function cercaTracce(righe, testo, massimo = 40) {
+    const parole = piega(testo).split(' ').filter(Boolean);
+    if (!parole.length) return [];
+    const dentro = r => piega([r.oratore, r.titolo, r.capitolo, (r.temi || []).join(' '), r.bsm].filter(Boolean).join(' '));
+    return (righe || []).filter(r => r && r.plat && parole.every(p => dentro(r).includes(p)))
+      .sort((a, b) => (a.tipo === 'libro') - (b.tipo === 'libro') || perNome(a.oratore, b.oratore) || perNome(a.titolo, b.titolo) || perCapitolo(a, b))
+      .slice(0, massimo);
+  }
   // Nota Pagine 235 (Ignazio 05/12/2026, «ok» alla proposta): la risposta di Claude si incolla nella scheda (tabella claude_risposte).
   // Con «Copia» l'app aggiunge, dopo il prompt, l'ultima risposta salvata su quella persona (solo la riga «In breve», con data e prompt),
   // poi il materiale N21, e in fondo chiede a Claude di chiudere con una riga «In breve:». Il testo dei prompt nel database non cambia.
@@ -822,7 +860,8 @@
   const bloccoRisposta = r => (r && r.testo ? `Ultima risposta di Claude su questa persona (${dataRoma(r.creata_il)}, «${r.prompt_titolo}»): ${inBreve(r.testo)}` : '');
   // nota 236: le parti [DA COMPILARE] lasciate vuote arrivano a Claude come «non noto» (tutti gli 8 prompt; le [DA INCOLLARE …] restano)
   const nonNoto = testo => String(testo || '').split(DA_COMPILARE).join('non noto');
-  const testoDaCopiare = (testo, scelte, ultima) => [String(testo || ''), bloccoRisposta(ultima), bloccoPlat(scelte), RICHIESTA_IN_BREVE].filter(Boolean).join('\n\n');
+  // nota 246: con una traccia scelta (`traccia`) al posto del materiale automatico va solo lei
+  const testoDaCopiare = (testo, scelte, ultima, traccia) => [String(testo || ''), bloccoRisposta(ultima), traccia ? bloccoTraccia(traccia) : bloccoPlat(scelte), RICHIESTA_IN_BREVE].filter(Boolean).join('\n\n');
   const MESI_PROMPT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
   const ggmm = iso => (iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) : '');
   const ggmmaaaa = iso => (iso ? ggmm(iso) + '/' + String(iso).slice(0, 4) : '');
@@ -1056,7 +1095,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

@@ -437,6 +437,13 @@
   .pr-scrivi { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 12px; margin-top: 8px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sfondo); color: var(--testo); }
   .pr-azione { margin-top: 6px; font-size: 14px; } .pr-azione svg.ic { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
   .pr-intero { margin: 0 0 10px; }
+  /* nota Pagine 246: «Basati su una traccia»: la ricerca in cima, i gruppi (tracce per oratore, libri coi capitoli), l'elenco che scorre */
+  .pr-tr-cerca { padding: 8px 10px; border-bottom: 1px solid var(--linea); }
+  .pr-tr-cerca input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--linea); background: var(--sfondo); color: var(--testo); }
+  .pr-tr-elenco { max-height: 52vh; overflow-y: auto; }
+  .pr-tr-gruppo { padding: 10px 14px 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--testo-soft); border-top: 1px solid var(--linea); }
+  .pr-tr-elenco > .pr-tr-gruppo:first-child { border-top: 0; }
+  .pr-tr-oratore { padding: 8px 14px 2px; font-size: 13px; font-weight: 700; color: var(--testo); }
   .sezioni { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
   .sezioni button { flex: none; font-size: 14px; font-weight: 600; min-height: var(--pill-h); padding: 8px 14px; border-radius: var(--raggio-pill); border: 0; background: transparent; color: var(--testo-soft); }
   .sezioni button.scelto { background: var(--accento); color: var(--accento-su); }
