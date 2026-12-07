@@ -19,7 +19,9 @@ prova('Quando compare la riga: mai contattato · no · «Non ora» · in corso �
   assert.equal(L.statoPrompt(P({ ultimo_tipo: 'Piano Marketing', ultima_il: '2026-12-05T10:00:00Z', ultima_fase: null }), oggi), 'corso');   // appuntamento in programma
   assert.equal(L.statoPrompt(P({ ultimo_tipo: 'Contatto', ultima_il: '2026-11-01T10:00:00Z', ultima_fase: 'PM Fissato' }), oggi), 'corso');
   assert.equal(L.statoPrompt({ categoria: 'Partner' }, oggi), 'partner');
-  for (const cat of ['Cliente', 'Ex Partner/Cliente', 'Unlinked', 'Archiviato', null]) assert.equal(L.statoPrompt({ categoria: cat }, oggi), null);
+  // dalla nota 249 le altre categorie hanno «Riprendere la relazione» (stato 'altri'); solo gli Archiviati restano senza riga
+  for (const cat of ['Cliente', 'Ex Partner/Cliente', 'Unlinked', null]) assert.equal(L.statoPrompt({ categoria: cat }, oggi), 'altri');
+  assert.equal(L.statoPrompt({ categoria: 'Archiviato' }, oggi), null);
 });
 
 const voci = [
@@ -116,7 +118,7 @@ prova('La protezione: storia, trigger, i tre gesti per l\'Admin e la Regia, nien
 
 const pag = leggi('pagina-lista.js');
 prova('Nella scheda: il posto della riga anche per i Prospect; un prompt solo si apre senza elenco', () => {
-  assert.match(pag, /c\.categoria === 'Prospect' \? '<span id="prompt-posto"><\/span>' : ''/);
+  assert.match(pag, /c\.categoria !== 'Partner' && c\.categoria !== 'Archiviato' \? '<span id="prompt-posto"><\/span>' : ''/);   // nota 249: ogni categoria tranne gli Archiviati
   assert.match(pag, /<span id="avvio-posto"><\/span><span id="prompt-posto"><\/span>/);   // Partner: come nella 228
   assert.match(pag, /MB21Lista\.vociPrompt\(await leggiPrompt\(\), statoPromptDi\(c\)\)/);
   assert.match(pag, /voci\.length === 1 \? \{ voce: voci\[0\] \}/);

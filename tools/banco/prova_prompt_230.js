@@ -22,7 +22,7 @@ prova('Il Prospect con «Richiamare» e una telefonata in programma è «in cors
   assert.equal(L.statoPrompt({ categoria: 'Prospect' }, oggi), 'mai');
   assert.equal(L.statoPrompt({ ...c, ultima_fase: 'No Interesse' }, oggi), 'no');
   assert.equal(L.statoPrompt({ categoria: 'Partner' }, oggi), 'partner');
-  assert.equal(L.statoPrompt({ categoria: 'Cliente', ultima_fase: 'Richiamare' }, oggi), null);
+  assert.equal(L.statoPrompt({ categoria: 'Cliente', ultima_fase: 'Richiamare' }, oggi), 'altri');   // nota 249: «Riprendere la relazione»
 });
 
 const contatto = { nome: 'Prospect Finto', categoria: 'Prospect', professione: 'Insegnante', citta: 'Città Finta', area: 'Attività', note: 'ama la montagna' };

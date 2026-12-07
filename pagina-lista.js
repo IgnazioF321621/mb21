@@ -802,6 +802,7 @@ function rigaPromptIn(posto, c, scheda) {
     const sotto = stato === 'mai' ? 'Come fare il primo contatto: da copiare in Claude, già con i suoi dati'
       : stato === 'no' ? 'Per riprendere il suo no: da copiare in Claude, già con i suoi dati'
         : stato === 'corso' ? 'Per la prossima chiamata: da copiare in Claude, già con i suoi dati'
+        : stato === 'altri' ? 'Per riprendere la relazione: da copiare in Claude, già con i suoi dati'   // nota 249
         : `${voci.length} tracce da copiare in Claude, già con i suoi dati`;
     const cp = copiatoDi(c);   // nota 235: il prompt appena copiato → la riga per incollare la risposta di Claude
     const id = k => (scheda ? ` id="${k}"` : '');
@@ -814,10 +815,11 @@ function rigaPromptIn(posto, c, scheda) {
   }).catch(() => {});
 }
 // Dal foglio dell'impegno e dalla pagina della persona: la riga della Lista di quella persona, già in memoria o letta (una riga sola; tenuta un minuto,
-// perché il foglio dell'impegno si ridisegna). `categoria` se si sa già: per Clienti e le altre categorie niente riga e niente lettura.
+// perché il foglio dell'impegno si ridisegna). `categoria` se si sa già: per gli Archiviati niente riga e niente lettura (dalla nota 249 le altre categorie
+// hanno «Riprendere la relazione»).
 let RIGA_PROMPT = null;
 async function mettiRigaPrompt(posto, contattoId, categoria) {
-  if (!posto || !contattoId || (categoria && categoria !== 'Prospect' && categoria !== 'Partner')) return;
+  if (!posto || !contattoId || categoria === 'Archiviato') return;
   let c = LS.righe.find(x => x.id === contattoId);
   if (!c && RIGA_PROMPT && RIGA_PROMPT.c.id === contattoId && Date.now() - RIGA_PROMPT.il < 60000) c = RIGA_PROMPT.c;
   if (!c) {
@@ -836,20 +838,22 @@ function aggiornaRighePrompt(c) {
 let PROMPT_AMWAY = null;   // nota 244: partner Amway, squadra e volumi dell'ultima scheda letta (livelloPromptDi)
 async function datiPromptDi(c) {
   if (LS.promptDati && LS.promptDati.id === c.id) { if (LS.promptDati.amway) PROMPT_AMWAY = LS.promptDati.amway; return LS.promptDati.dati; }
-  if (c.categoria === 'Prospect') {   // nota 229: la scheda, il tipo di lavoro (non è nella Lista) e le sue azioni
+  const oggi = MB21Coda.oggiRoma(), adesso = new Date().toISOString();
+  if (c.categoria !== 'Partner') {   // nota 229: la scheda, il tipo di lavoro (non è nella Lista) e le sue azioni; dalla nota 249 anche Clienti, Ex e le altre
     const [sch, az] = await Promise.all([
       dbq('lavoro del contatto', supa.from('contatti').select('lavoro, sesso').eq('id', c.id).maybeSingle()),   // nota 236: anche il sesso (non è nella Lista)
       dbq('azioni del contatto', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, senza_ora, note, punti, riflessione').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
     ]);
-    const dati = MB21Lista.datiPromptProspect({ contatto: { ...c, lavoro: sch.data ? sch.data.lavoro : null, sesso: sch.data ? sch.data.sesso : null }, azioni: az.error ? [] : az.data,
-      oggi: MB21Coda.oggiRoma(), adesso: new Date().toISOString() });
+    const contatto = { ...c, lavoro: sch.data ? sch.data.lavoro : null, sesso: sch.data ? sch.data.sesso : null }, azioni = az.error ? [] : az.data;
+    // nota 249: con i pezzi di «Riprendere la relazione» (categoria, ultimo contatto, contatti recenti, note)
+    const dati = { ...MB21Lista.datiPromptProspect({ contatto, azioni, oggi, adesso }), ...MB21Lista.datiRelazione({ contatto, azioni, oggi, adesso }) };
     if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati };
     return dati;
   }
   const [sch, sq, az] = await Promise.all([
     dbq('codice del partner', supa.from('contatti').select('codice_amway, sesso, note').eq('id', c.id).maybeSingle()),   // nota 237: anche sesso e nota della scheda
     dbq('squadra', supa.from('squadra').select('partner_id, sponsor_id, nome, data_ingresso')),
-    dbq('azioni del partner', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, punti, riflessione').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
+    dbq('azioni del partner', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, punti, riflessione, note').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
   ]);
   const squadra = sq.error ? [] : sq.data || [];
   const p = squadra.length ? MB21Mappa.partnerDellaScheda({ nome: c.nome, codice_amway: sch.data && sch.data.codice_amway }, squadra) : null;
@@ -865,10 +869,10 @@ async function datiPromptDi(c) {
   }
   const sponsor = p && p.sponsor_id ? squadra.find(x => x.partner_id === p.sponsor_id) : null;
   const mio = (visto() || {}).partner_id || (ST.utente && ST.utente.partner_id);
-  const dati = MB21Lista.datiPrompt({ nome: c.nome, partner: p, sponsor: sponsor ? MB21Mappa.nomeLeggibile(sponsor.nome) : '', volumi,
+  const contatto = { ...c, sesso: sch.data ? sch.data.sesso : null, note: sch.data && sch.data.note != null ? sch.data.note : c.note };
+  const dati = { ...MB21Lista.datiPrompt({ nome: c.nome, partner: p, sponsor: sponsor ? MB21Mappa.nomeLeggibile(sponsor.nome) : '', volumi,
     azioni: az.error ? [] : az.data, traguardo, generazione: p ? MB21Lista.generazioneDi(squadra, p.partner_id, mio) : null,
-    oggi: MB21Coda.oggiRoma(), adesso: new Date().toISOString(),
-    contatto: { sesso: sch.data ? sch.data.sesso : null, note: sch.data && sch.data.note != null ? sch.data.note : c.note } });
+    oggi, adesso, contatto }), ...MB21Lista.datiRelazione({ contatto, azioni: az.error ? [] : az.data, oggi, adesso }) };   // nota 249
   PROMPT_AMWAY = { id: c.id, p, squadra, volumi };   // nota 244: per «Verso il prossimo livello» (livelloPromptDi)
   if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati, amway: PROMPT_AMWAY };
   return dati;
@@ -903,7 +907,8 @@ async function foglioPrompt(c) {
   const { marcato, campi } = MB21Lista.campiPrompt(scelta.voce.testo);
   const compilato = MB21Lista.compilaPrompt(marcato, dati);
   const testo = MB21Lista.riempiPrompt(compilato, {});
-  const plat = MB21Lista.scegliPlat(await leggiPlat(), scelta.voce.codice, scelta.voce.categoria === 'Prospect');   // nota 232
+  // nota 232; nota 249: «Riprendere la relazione» fuori dai Partner come per i Prospect (niente Training avanzato)
+  const plat = MB21Lista.scegliPlat(await leggiPlat(), scelta.voce.codice, scelta.voce.categoria === 'Prospect' || (scelta.voce.categoria === 'Tutti' && c.categoria !== 'Partner'));
   const ultima = RISPOSTE_CLAUDE ? (await leggiRisposte(c))[0] || null : null;   // nota 235: letta prima, così «Copia» resta un tocco solo
   const pv = campi.length ? await vociPromptDi(scelta.voce.codice, c) : null;
   // nota 236: le parti da scrivere lasciate vuote arrivano a Claude come «non noto»; quelle da incollare (follow_up) restano come prima
@@ -1226,8 +1231,8 @@ function disegnaScheda() {
         ${eAdmin() && c.user_id !== ST.utente.id ? `<div class="sotto" style="margin:10px 0 0">Nome di ${esc(c.partner)}</div>` : ''}
         <div class="vn-brand-testata" id="vn-brand-testata"></div>
         ${c.categoria === 'Partner' ? '<span id="invita-posto"></span><span id="avvio-posto"></span><span id="prompt-posto"></span>' : ''}
-        ${c.categoria === 'Prospect' ? '<span id="prompt-posto"></span>' : ''}
         ${c.categoria === 'Cliente' ? '<div id="account-posto"></div>' : ''}
+        ${c.categoria !== 'Partner' && c.categoria !== 'Archiviato' ? '<span id="prompt-posto"></span>' : ''}
       </div>
     </div>
     <div id="scheda-cose"></div>

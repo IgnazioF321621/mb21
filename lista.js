@@ -779,6 +779,8 @@
     follow_up: { temi: ['Dare Seguito', 'Sistema'], bsm: ['Sistema'] },
     // nota Pagine 244 (Ignazio 06/12/2026, «A»): il counseling verso il prossimo livello
     verso_livello: { temi: ['Obiettivi', 'Duplicazione', 'Costanza', 'Leadership'], bsm: ['Piano Marketing', 'Creare volume', 'Persone', 'Sistema'] },
+    // nota Pagine 249 (Ignazio 07/12/2026): riprendere la relazione, anche solo una telefonata di piacere
+    riconnessione: { temi: ['Relazioni', 'Amici', 'Famiglia', 'Contatti'], bsm: ['Persone', 'Lista e Contatti', 'Dare Seguito'], evita: EVITA_PROSPECT },
   };
   const PLAT_MAX = 3, PLAT_MIN_PUNTI = 2;
   // la categoria BSM di una traccia può averne due («Avvio · Dare Seguito»)
@@ -984,21 +986,43 @@
   //   'mai'     — Prospect senza nessuna azione e senza «Non ora»: «Il primo contatto»
   //   'no'      — Prospect con l'ultimo esito «No Interesse», «Rimandato» o «No BuonFine», o messo in «Non ora» (rientro più avanti di oggi): i 2 prompt del no
   //   'corso'   — gli altri Prospect (già contattati, senza un no; nota 230, Ignazio 02/12): «Prepara la telefonata» e «Il primo contatto»
-  //   null      — le altre categorie: niente riga
+  //   'altri'   — dalla nota 249: Clienti, Ex Partner/Cliente, Referral, Non collegato e senza categoria: solo «Riprendere la relazione»
+  //   null      — gli Archiviati: niente riga
+  // Nota Pagine 249 (Ignazio 07/12/2026): i prompt della categoria 'Tutti' («Riprendere la relazione») valgono in ogni stato, dopo quelli del suo momento.
   // `c` è la riga della Lista (`contatti_lista`: ultimo_tipo, ultima_fase = esito dell'ultima azione, rientro_il).
   const ESITI_NO = ['No Interesse', 'Rimandato', 'No BuonFine'];
   const PROMPT_STATO = { mai: ['primo_contatto'], no: ['ripresa_no', 'perche_no'], corso: ['prepara_telefonata', 'primo_contatto'] };
   function statoPrompt(c, oggi) {
     if (!c) return null;
     if (c.categoria === 'Partner') return 'partner';
-    if (c.categoria !== 'Prospect') return null;
+    if (c.categoria === 'Archiviato') return null;
+    if (c.categoria !== 'Prospect') return 'altri';
     if (c.rientro_il && c.rientro_il > oggi) return 'no';
     if (!c.ultimo_tipo && !c.ultima_il) return 'mai';
     return ESITI_NO.includes(c.ultima_fase) ? 'no' : 'corso';
   }
   // i prompt attivi (righe di `prompt_templates`) per quello stato, nell'ordine della tabella
-  const vociPrompt = (voci, stato) => (voci || []).filter(v => (stato === 'partner' ? v.categoria === 'Partner'
-    : v.categoria === 'Prospect' && (PROMPT_STATO[stato] || []).includes(v.codice)));
+  const vociPrompt = (voci, stato) => (stato ? (voci || []).filter(v => (stato === 'partner' ? v.categoria === 'Partner'
+    : v.categoria === 'Prospect' && (PROMPT_STATO[stato] || []).includes(v.codice))).concat((voci || []).filter(v => v.categoria === 'Tutti')) : []);
+  // Nota Pagine 249 (Ignazio 07/12/2026: «può essere anche solo una telefonata di piacere, quindi relazione e quindi riconnessione»): i dati di
+  // «Riprendere la relazione», uguali per ogni categoria. `contatto`: la riga della Lista (con note e sesso) · `azioni`: le sue azioni.
+  function datiRelazione({ contatto, azioni, oggi, adesso }) {
+    const c = contatto || {}, g = generePrompt(c.sesso);
+    const passate = (azioni || []).filter(a => a.inizio && a.inizio <= adesso).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
+    const nomeAzione = a => a.tipo_azione + (a.modalita ? ` (${a.modalita})` : '');
+    const ultima = passate[0];
+    const giorni = ultima ? Math.round((Date.parse(oggi + 'T12:00:00Z') - Date.parse(giornoRoma(ultima.inizio) + 'T12:00:00Z')) / 864e5) : null;
+    const fa = giorni === null ? '' : giorni <= 0 ? 'oggi' : giorni === 1 ? 'ieri' : giorni < 60 ? giorni + ' giorni fa' : Math.round(giorni / 30) + ' mesi fa';
+    const ultimaNota = (passate.find(a => a.note && String(a.note).trim()) || {}).note;
+    return {
+      nome: c.nome || '', oggi: ggmmaaaa(oggi), lui_lei: g.lui_lei, o_a: g.o_a,
+      categoria: c.categoria ? nomeCategoria(c.categoria) : 'senza categoria',
+      ultimo_contatto: ultima ? `${ggmmaaaa(giornoRoma(ultima.inizio))}, ${fa} · ${nomeAzione(ultima)} · ${ultima.esito ? 'esito ' + ultima.esito : ultima.completata ? 'fatto' : 'senza esito'}`
+        : 'nessun contatto registrato',
+      contatti_recenti: passate.slice(0, 5).map(a => [ggmmaaaa(giornoRoma(a.inizio)), nomeAzione(a), a.esito || (a.completata ? 'fatto' : 'senza esito')].join(' · ')).join('; '),
+      note_persona: [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — '),
+    };
+  }
   // I dati di una scheda Prospect per i segnaposto. `contatto`: la riga della Lista più `lavoro` · `azioni`: le sue azioni (note, punti, riflessione)
   function datiPromptProspect({ contatto, azioni, oggi, adesso }) {
     const c = contatto || {};
@@ -1097,7 +1121,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

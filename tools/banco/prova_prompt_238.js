@@ -17,9 +17,9 @@ prova('Una funzione sola: la scheda usa rigaPromptIn con gli id di sempre (#prom
   assert.match(pag, /<span id="avvio-posto"><\/span><span id="prompt-posto"><\/span>/);   // la scheda: il posto di sempre
 });
 
-prova('mettiRigaPrompt: niente riga né lettura per Clienti e altre categorie; la riga della Lista dalla memoria, se no una riga letta', () => {
+prova('mettiRigaPrompt: niente riga né lettura per gli Archiviati (dalla nota 249 le altre categorie hanno «Riprendere la relazione»); la riga della Lista dalla memoria, se no una riga letta', () => {
   const f = pag.slice(pag.indexOf('async function mettiRigaPrompt('), pag.indexOf('function aggiornaRighePrompt('));
-  assert.match(f, /categoria && categoria !== 'Prospect' && categoria !== 'Partner'\)\) return;/);
+  assert.match(f, /if \(!posto \|\| !contattoId \|\| categoria === 'Archiviato'\) return;/);
   assert.match(f, /LS\.righe\.find\(x => x\.id === contattoId\)/);
   assert.match(f, /from\('contatti_lista'\)\.select\(COLONNE_LISTA\)\.eq\('id', contattoId\)\.maybeSingle\(\)/);
   assert.match(f, /Date\.now\(\) - RIGA_PROMPT\.il < 60000/);

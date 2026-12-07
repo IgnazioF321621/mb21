@@ -18,7 +18,7 @@ const righe = [
 
 prova('Ogni prompt ha i suoi temi, solo parole della riga «MB21:» (niente «Lista» né «Persone»)', () => {
   const PAROLE = 'Tempo Soldi Paure Credere Decisione Famiglia Piramide Critiche Amici Contatti Mercato Prodotti Entusiasmo Costanza Invito Sistema PM Avvio Sponsorizzare Duplicazione Obiettivi Leadership Relazioni Mentalità'.split(' ').concat(['Dare Seguito']);
-  assert.deepEqual(Object.keys(L.TEMI_PROMPT).sort(), ['agenda_1a1', 'feedback', 'follow_up', 'perche_no', 'piano_30_60_90', 'prepara_telefonata', 'primo_contatto', 'ripresa_no', 'verso_livello']);   // nota 244: + verso_livello
+  assert.deepEqual(Object.keys(L.TEMI_PROMPT).sort(), ['agenda_1a1', 'feedback', 'follow_up', 'perche_no', 'piano_30_60_90', 'prepara_telefonata', 'primo_contatto', 'riconnessione', 'ripresa_no', 'verso_livello']);   // nota 244: + verso_livello; nota 249: + riconnessione
   for (const [k, v] of Object.entries(L.TEMI_PROMPT)) for (const t of v.temi) assert.ok(PAROLE.includes(t), k + ': ' + t);
 });
 
@@ -47,7 +47,7 @@ prova('Il testo copiato: il prompt, una riga vuota, l\'invito a basarsi sul mate
 prova('Nella scheda: letta una volta, la riga con i nomi sotto il riquadro, «Copia» con il materiale; la riga Evernote della 231 non c\'è più', () => {
   const pag = leggi('pagina-lista.js');
   assert.match(pag, /supa\.from\('n21_plat'\)\.select\('id, tipo, oratore, titolo, capitolo, bsm, temi, plat, aggiornata_il'\)\.eq\('attivo', true\)/);
-  assert.match(pag, /MB21Lista\.scegliPlat\(await leggiPlat\(\), scelta\.voce\.codice, scelta\.voce\.categoria === 'Prospect'\)/);
+  assert.match(pag, /MB21Lista\.scegliPlat\(await leggiPlat\(\), scelta\.voce\.codice, scelta\.voce\.categoria === 'Prospect'( \|\| [^)]*\))?\)/);
   assert.match(pag, /📚 Con «Copia» aggiungo il materiale N21: /);
   assert.match(pag, /MB21Lista\.testoDaCopiare\(scritto, plat, ultima, traccia\) : MB21Lista\.conPlat\(scritto, plat, traccia\)/);   // dalla 246 anche la traccia scelta   // dalla nota 235 anche l'ultima risposta di Claude
   assert.doesNotMatch(pag, /conEvernote|RIGA_EVERNOTE/);
