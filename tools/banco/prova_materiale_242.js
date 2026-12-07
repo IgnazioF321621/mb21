@@ -12,7 +12,7 @@ prova('Lo stato sotto il tasto: aggiornato, in coda, in corso, com\'è andata', 
   const righe = [{ tipo: 'traccia', caricata_il: '2026-12-03T05:45:51Z' }, { tipo: 'traccia', caricata_il: '2026-12-03T05:45:51Z' }, { tipo: 'libro', caricata_il: '2026-12-03T05:45:51Z' }];
   assert.deepEqual(L.statoMaterialeN21(righe, null), { aperta: false, testo: 'aggiornato il 03/12 alle 06:45 · 2 tracce, 1 capitolo', base: 'aggiornato il 03/12 alle 06:45 · 2 tracce, 1 capitolo' });
   const coda = L.statoMaterialeN21(righe, { chiesta_il: '2026-12-06T19:15:00Z' });
-  assert.equal(coda.aperta, true); assert.equal(coda.testo, "richiesto il 06/12 alle 20:15 · si aggiorna al prossimo controllo (9, 14 o 21), col Mac acceso");   // nota 243
+  assert.equal(coda.aperta, true); assert.equal(coda.testo, "richiesto il 06/12 alle 20:15 · si aggiorna al prossimo controllo (9, 14, 18 o 21), col Mac acceso");   // note 243 e 248
   assert.equal(L.statoMaterialeN21(righe, { chiesta_il: '2026-12-06T19:15:00Z', iniziata_il: '2026-12-06T20:00:00Z' }).testo, 'si sta aggiornando (dalle 21:00)');
   assert.equal(L.statoMaterialeN21(righe, { chiesta_il: 'x', fatta_il: '2026-12-06T20:02:00Z', riuscita: true, esito: 'Niente di nuovo da caricare' }).testo,
     'aggiornato il 06/12 alle 21:02 · 2 tracce, 1 capitolo · Niente di nuovo da caricare');   // un controllo riuscito vale come aggiornamento
@@ -46,9 +46,11 @@ prova('La routine: prima un controllo leggero e si ferma subito senza richieste'
   assert.match(DOC, /Se non torna nessuna riga: rispondi solo «Nessuna richiesta\.» e \*\*fermati subito\*\*/);
   assert.match(DOC, /--parziale guid_tutti\.txt/);
   assert.match(DOC, /La crea solo la Regia, dopo il «sì» di Ignazio al rilascio/);
-  // nota 243 (Ignazio 06/12): tre controlli al giorno, alle 9, 14 e 21; la scritta in Admin lo dice
-  assert.match(DOC, /tre volte al giorno, alle 9, alle 14 e alle 21/); assert.doesNotMatch(DOC, /ogni ora/);
-  assert.match(AD, /'Richiesta mandata: si aggiorna al prossimo controllo \(9, 14 o 21\), col Mac acceso'/);
+  // note 243 e 248 (Ignazio 06/12 e 07/12): quattro controlli al giorno, alle 9, 14, 18 e 21; la scritta in Admin lo dice
+  assert.match(DOC, /quattro volte al giorno, alle 9, alle 14, alle 18 e alle 21/); assert.doesNotMatch(DOC, /ogni ora/);
+  assert.match(AD, /'Richiesta mandata: si aggiorna al prossimo controllo \(9, 14, 18 o 21\), col Mac acceso'/);
+  assert.match(AD, /'È già in coda: si aggiorna al prossimo controllo \(9, 14, 18 o 21\), col Mac acceso'/);
+  assert.doesNotMatch(AD + leggi('lista.js') + DOC, /14 o 21|alle 14 e alle 21/);
   assert.doesNotMatch(AD + leggi('lista.js'), /entro un\\?'ora/);
 });
 

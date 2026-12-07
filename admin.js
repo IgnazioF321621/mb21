@@ -79,7 +79,7 @@ async function apriAdmin() {
 
 // Nota Pagine 242 (Ignazio 06/12/2026, «A»: «tasto in admin che attivo solo io a mia scelta»): la riga «Materiale N21 (BSM e IF)» con «Aggiorna ora».
 // Si leggono le righe attive di n21_plat (solo tipo e data) e l'ultima richiesta di plat_richieste. Il tocco scrive una richiesta; la routine sul Mac
-// («MB21 aggiorna materiale N21», docs/routine_materiale_n21.md) la fa al prossimo controllo (alle 9, 14 e 21: nota 243) e scrive com'è andata. Senza la tabella (prima del rilascio) la riga non c'è.
+// («MB21 aggiorna materiale N21», docs/routine_materiale_n21.md) la fa al prossimo controllo (alle 9, 14, 18 e 21: note 243 e 248) e scrive com'è andata. Senza la tabella (prima del rilascio) la riga non c'è.
 async function leggiMaterialeN21() {
   const [p, r] = await Promise.all([
     dbq('materiale N21', supa.from('n21_plat').select('tipo, caricata_il').eq('attivo', true)),
@@ -90,10 +90,10 @@ async function leggiMaterialeN21() {
 }
 async function chiediMaterialeN21() {
   if (!AD.n21) return;
-  if (AD.n21.aperta) return mostraToast('È già in coda: si aggiorna al prossimo controllo (9, 14 o 21), col Mac acceso');
+  if (AD.n21.aperta) return mostraToast('È già in coda: si aggiorna al prossimo controllo (9, 14, 18 o 21), col Mac acceso');
   const { error } = await dbq('chiedi il materiale N21', supa.from('plat_richieste').insert({}));
   if (error) return mostraToast('Richiesta non mandata: riprova.');
-  mostraToast('Richiesta mandata: si aggiorna al prossimo controllo (9, 14 o 21), col Mac acceso');
+  mostraToast('Richiesta mandata: si aggiorna al prossimo controllo (9, 14, 18 o 21), col Mac acceso');
   await leggiMaterialeN21();
 }
 

@@ -4,7 +4,7 @@ Istruzioni della routine programmata sul Mac che esegue il tasto **Admin › Mat
 (Ignazio 06/12/2026, «A»: «tasto in admin che attivo solo io a mia scelta»).
 
 - **Dove gira:** Claude sul Mac di Ignazio, cartella `/Users/ignaziofiorito/mb21`, con Evernote e Supabase collegati.
-- **Quando:** tre volte al giorno, alle 9, alle 14 e alle 21 (ora di Roma; nota Pagine 243, scelta di Ignazio per consumare meno). Con il Mac spento quel controllo salta: la richiesta resta in coda per il controllo dopo.
+- **Quando:** quattro volte al giorno, alle 9, alle 14, alle 18 e alle 21 (ora di Roma; nota Pagine 243, scelta di Ignazio per consumare meno; il controllo delle 18 dalla nota Pagine 248, Ignazio 07/12/2026). Con il Mac spento quel controllo salta: la richiesta resta in coda per il controllo dopo.
 - **Modello:** Sonnet (basta, e consuma meno).
 - **La crea solo la Regia, dopo il «sì» di Ignazio al rilascio.**
 
