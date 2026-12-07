@@ -25,7 +25,7 @@ Se non torna nessuna riga: rispondi solo «Nessuna richiesta.» e **fermati subi
 
 **3. Cosa c'è adesso nel database.**
 ```
-select guid, max(aggiornata_il) as aggiornata_il, bool_or(tipo = 'libro') as libro from public.n21_plat where attivo group by guid;
+select guid, max(aggiornata_il) as aggiornata_il, bool_or(tipo = 'libro') as libro, bool_or(plat_intero is null) as senza_intero from public.n21_plat where attivo group by guid;
 ```
 e le parole MB21 dei capitoli già approvati (servono al passo 6):
 ```
@@ -39,7 +39,7 @@ Salva il risultato della seconda in `temi_capitoli.json`.
 - Libri: `search_notes` con `intitle:"[PLAT]"`; tieni solo le note «[PLAT] Autore» il cui guid è già nel database (passo 3, `libro` vero). Un libro nuovo non entra da solo: le parole MB21 dei suoi capitoli le approva Ignazio in una sessione.
 Scrivi in `guid_tutti.txt` i guid di tutte queste note, uno per riga.
 
-**5. Le note da ricaricare:** quelle nuove (guid non nel database) e quelle con `updatedAt` più recente di `aggiornata_il` del database.
+**5. Le note da ricaricare:** quelle nuove (guid non nel database), quelle con `updatedAt` più recente di `aggiornata_il` del database e quelle con `senza_intero` vero (il PLAT intero non ancora caricato: la prima volta sono tutte).
 Se non ce n'è nessuna e nessuna nota del database manca da Evernote:
 `update public.plat_richieste set fatta_il = now(), riuscita = true, esito = 'Niente di nuovo da caricare' where id = '<id>';` e fermati.
 

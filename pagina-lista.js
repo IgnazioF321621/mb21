@@ -772,6 +772,14 @@ async function leggiPlat() {
   const { data, error } = await dbq('materiale N21', supa.from('n21_plat').select('id, tipo, oratore, titolo, capitolo, bsm, temi, plat, aggiornata_il').eq('attivo', true));
   return (LS.plat = error || !data ? [] : data);
 }
+// Nota Pagine 247 (Ignazio 07/12/2026, «A»): il PLAT intero di una riga (colonna `plat_intero`), letto solo quando la si sceglie in «Basati su una
+// traccia» e tenuto sulla riga (una lettura per traccia per sessione). Colonna vuota, assente o lettura non riuscita → resta il PLAT corto.
+async function leggiPlatIntero(r) {
+  if (!r || r.plat_intero !== undefined) return r;
+  const { data, error } = await supa.from('n21_plat').select('plat_intero').eq('id', r.id).maybeSingle();
+  r.plat_intero = error || !data ? null : data.plat_intero || null;
+  return r;
+}
 async function leggiPrompt() {
   if (LS.prompt) return LS.prompt;
   const { data, error } = await dbq('prompt', supa.from('prompt_templates').select('codice, titolo, categoria, testo, ordine').eq('attivo', true).order('ordine'));
@@ -925,6 +933,7 @@ async function foglioPrompt(c) {
   const tutte = await leggiPlat();
   sceltaTraccia(velo.querySelector('#pr-traccia'), tutte, plat, r => {
     traccia = r;
+    leggiPlatIntero(r);   // nota 247: il PLAT intero arriva mentre si guarda il foglio, pronto per «Copia»
     const riga = velo.querySelector('#pr-plat');
     riga.innerHTML = rigaPlat(); riga.hidden = !traccia && !plat.length;
   });
@@ -942,6 +951,7 @@ async function foglioPrompt(c) {
     // nota 235: dopo il prompt l'ultima risposta salvata («In breve») e, in fondo, la richiesta della riga «In breve:»
     // nota 236: le parti [DA COMPILARE] lasciate vuote diventano «non noto»
     const scritto = MB21Lista.nonNoto(t.value);
+    if (traccia && traccia.plat_intero === undefined) await leggiPlatIntero(traccia);   // nota 247: «Copia» toccato prima che arrivasse
     // nota 246: con una traccia scelta va solo lei (Ignazio, «A»), e la risposta da incollare la ricorda nel titolo
     const daCopiare = RISPOSTE_CLAUDE ? MB21Lista.testoDaCopiare(scritto, plat, ultima, traccia) : MB21Lista.conPlat(scritto, plat, traccia);
     if (RISPOSTE_CLAUDE) ricordaCopiato(c, traccia ? { ...scelta.voce, titolo: `${scelta.voce.titolo} · con «${traccia.tipo === 'libro' && traccia.capitolo ? traccia.capitolo : traccia.titolo}»` } : scelta.voce);

@@ -805,12 +805,14 @@
     `${i + 1}. ${nomePlat(r)} (${r.tipo === 'libro' ? 'libro' : 'traccia BSM' + (r.bsm ? ': ' + r.bsm : '')})\n${String(r.plat).trim()}`).join('\n\n') : '');
   // Nota Pagine 246 (Ignazio 07/12/2026, «A»: nel prompt va solo la traccia scelta): «Basati su una traccia». Scelta una riga di n21_plat, al posto del
   // materiale automatico va questo blocco, col PLAT intero; senza scelta tutto come prima (bloccoPlat).
+  // Nota Pagine 247 (Ignazio 07/12/2026, «A»): il PLAT intero è `plat_intero` (titoli, sottotitoli e paragrafi, riquadri, Azioni, Termini), letto
+  // al momento della scelta; se non c'è ancora (colonna vuota o lettura non riuscita) va il PLAT corto, come nella 246.
   const bloccoTraccia = r => {
     if (!r || !r.plat) return '';
     const libro = r.tipo === 'libro', cosa = libro ? 'questo capitolo di un libro' : 'questa traccia';
     return `Imposta tutto il lavoro su ${cosa} di N21: ${nomePlat(r)} (${libro ? 'libro' : 'traccia BSM' + (r.bsm ? ': ' + r.bsm : '')}).\n`
       + `Applica i suoi punti, principi e azioni ai dati qui sopra. Per ogni consiglio scrivi tra parentesi il punto ${libro ? 'del capitolo' : 'della traccia'} da cui viene. `
-      + `Non aggiungere idee che ${libro ? 'il capitolo' : 'la traccia'} non contiene; se un punto non si adatta a questa persona, dillo.\n\n${String(r.plat).trim()}`;
+      + `Non aggiungere idee che ${libro ? 'il capitolo' : 'la traccia'} non contiene; se un punto non si adatta a questa persona, dillo.\n\n${String(r.plat_intero || r.plat).trim()}`;
   };
   const conPlat = (testo, scelte, traccia) => { const b = traccia ? bloccoTraccia(traccia) : bloccoPlat(scelte); return String(testo || '') + (b ? '\n\n' + b : ''); };
   // il nome corto della scelta (nella tendina chiusa, nella riga 📚 e nel titolo della risposta da incollare)
