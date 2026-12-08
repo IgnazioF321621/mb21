@@ -168,9 +168,9 @@ function chiusuraAdminHtml() {
     <div class="avviso"><b>Mandati ${tutti.filter(u => fatti.has(u.id)).length} su ${tutti.length}</b></div>`;
   if (!AD.chiusuraPronta) return h + `<div class="vuoto">Carico i numeri…</div>`;
   return h + tutti.map(u => {
-    const nome = (u.nome || nomeDi(u)).split(' ')[0], tel = telefonoInvito(u), link = tel ? MB21Segnala.linkWhatsApp(tel, messaggioChiusura(nome)) : null, fatto = fatti.has(u.id);
+    const nome = (u.nome || nomeDi(u)).split(' ')[0], num = MB21Segnala.numeroWhatsApp(telefonoInvito(u)), link = num ? MB21Lista.linkWhatsApp(num, messaggioChiusura(nome).trim(), sulComputer()) : null, fatto = fatti.has(u.id);
     return `<div class="ad-richiesta"><b>${fatto ? '✅ ' : ''}${esc(nomeDi(u))}</b>
-      ${link ? `<div class="ad-invita"><a class="ct-whatsapp" data-cw="${esc(u.id)}" href="${esc(link)}" target="_blank" rel="noopener">${ic('whatsapp')} ${fatto ? 'Manda di nuovo' : 'Manda WhatsApp'}</a>
+      ${link ? `<div class="ad-invita"><a class="ct-whatsapp" data-cw="${esc(u.id)}" href="${esc(link)}" ${schedaFuori('whatsapp')}>${ic('whatsapp')} ${fatto ? 'Manda di nuovo' : 'Manda WhatsApp'}</a>
         <button data-cw-spunta="${esc(u.id)}">${fatto ? 'Non mandato' : 'Segna come mandato'}</button></div>` : '<small>Manca il numero: avvisalo a voce</small>'}</div>`;
   }).join('');
 }

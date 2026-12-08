@@ -95,15 +95,15 @@
   const eAperta = s => !s.risolta_il;
   const ordinaSegnalazioni = righe => (Array.isArray(righe) ? righe : []).slice().sort((a, b) => Number(eAperta(b)) - Number(eAperta(a)) || String(b.creata_il).localeCompare(String(a.creata_il)));
   const quanteAperte = righe => (Array.isArray(righe) ? righe : []).filter(eAperta).length;
-  // Il link che apre WhatsApp con il testo già scritto (niente invio automatico); null se manca un numero con il +
-  function linkWhatsApp(telefono, testo) {
+  // Il numero per WhatsApp, col «+» («338…» senza prefisso → «+39338…»); null se non è un numero valido. Il link lo fa MB21Lista.linkWhatsApp (nota 251).
+  function numeroWhatsApp(telefono) {
     const n = String(telefono || '').replace(/[^0-9+]/g, '');
     const num = n.startsWith('+') ? n.slice(1) : /^3\d{8,9}$/.test(n) ? '39' + n : '';
-    return /^\d{8,15}$/.test(num) ? 'https://wa.me/' + num + '?text=' + encodeURIComponent(String(testo || '').trim()) : null;
+    return /^\d{8,15}$/.test(num) ? '+' + num : null;
   }
   const COLONNE_ADMIN = 'id,user_id,creata_il,motivo,testo,dove,versione,telefono,letta_il,risolta_il,risposta,immagine';
   const QUANTE_ADMIN = 100;
-  const api = { FRASE_GIA_C_E, ordinaSegnalazioni, quanteAperte, linkWhatsApp, COLONNE_ADMIN, QUANTE_ADMIN, immagineDaAppunti, CHIAVE_VISTE, risposteNuove, conViste, COLONNE_MIE, QUANTE_MIE, MEMORIA_MIE, statoSegnalazione, anteprima, MOTIVI, MAX_TESTO, MAX_LATO, QUALITA, BUCKET, NOMI_PAGINE, nomeMotivo, nomePagina, doveDa, descrizioneDove, telefonoDa, misuraRidotta, percorsoImmagine, nuovoId, riga };
+  const api = { FRASE_GIA_C_E, ordinaSegnalazioni, quanteAperte, numeroWhatsApp, COLONNE_ADMIN, QUANTE_ADMIN, immagineDaAppunti, CHIAVE_VISTE, risposteNuove, conViste, COLONNE_MIE, QUANTE_MIE, MEMORIA_MIE, statoSegnalazione, anteprima, MOTIVI, MAX_TESTO, MAX_LATO, QUALITA, BUCKET, NOMI_PAGINE, nomeMotivo, nomePagina, doveDa, descrizioneDove, telefonoDa, misuraRidotta, percorsoImmagine, nuovoId, riga };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Segnala = api;
 })(this);

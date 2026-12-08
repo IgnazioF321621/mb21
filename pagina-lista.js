@@ -233,7 +233,7 @@ const numeroDaChiamare = telefono => (telefono && telefono.startsWith('+') ? tel
 // `soloScrivere` (L10, i compleanni dell'Agenda): solo SMS, WhatsApp e Telegram, senza la cornetta
 function contattaHtml(telefono, soloScrivere) {
   const tel = numeroDaChiamare(telefono);
-  // nota 166: WhatsApp e Telegram sul computer nella loro scheda di sempre (schedaFuori), sul telefono una scheda nuova come prima
+  // nota 251: WhatsApp e Telegram sul computer nel programma (whatsapp://, tg://: niente scheda), sul telefono una scheda nuova come prima
   const link = (href, icona, testo) => `<a href="${esc(href)}" class="ct-${icona} ${tel ? '' : 'spento'}" ${href.startsWith('http') ? schedaFuori(icona) : ''}>${ICONE_TRATTO[icona] ? ic(ICONE_TRATTO[icona]) : ICONE_CONTATTA[icona]}<span>${testo}</span></a>`;
   return `<div class="contatta${soloScrivere ? ' tre' : ''}">${soloScrivere ? '' : link('tel:' + (tel || ''), 'call', 'Chiama')}${link('sms:' + (tel || ''), 'sms', 'SMS')}${link(MB21Lista.linkWhatsApp(tel, '', sulComputer()), 'whatsapp', 'WhatsApp')}${link(MB21Lista.linkTelegram(tel, sulComputer()), 'telegram', 'Telegram')}</div>`;
 }

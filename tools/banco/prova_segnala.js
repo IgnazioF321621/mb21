@@ -105,10 +105,13 @@ prova('Admin 005: aperte prima, poi le risolte, dalla più recente; il conto del
   assert.deepEqual(S.ordinaSegnalazioni(r).map(x => x.id), [3, 2, 4, 1]);
   assert.equal(S.quanteAperte(r), 2); assert.equal(S.quanteAperte(null), 0);
 });
-prova('Admin 005: il link WhatsApp col testo già scritto; senza numero col + niente link', () => {
-  assert.equal(S.linkWhatsApp('+39 338 123 4567', 'Ciao! Sì, c’è'), 'https://wa.me/393381234567?text=' + encodeURIComponent('Ciao! Sì, c’è'));
-  assert.equal(S.linkWhatsApp('3381234567', 'x'), 'https://wa.me/393381234567?text=x');
-  assert.equal(S.linkWhatsApp('', 'x'), null); assert.equal(S.linkWhatsApp(null, 'x'), null); assert.equal(S.linkWhatsApp('12', 'x'), null);
+prova('Admin 005 (nota 251): il numero per WhatsApp col «+»; senza un numero valido niente link; sul telefono il link di sempre', () => {
+  assert.equal(S.numeroWhatsApp('+39 338 123 4567'), '+393381234567');
+  assert.equal(S.numeroWhatsApp('3381234567'), '+393381234567');
+  assert.equal(S.numeroWhatsApp(''), null); assert.equal(S.numeroWhatsApp(null), null); assert.equal(S.numeroWhatsApp('12'), null);
+  const L = require('../../lista.js');
+  assert.equal(L.linkWhatsApp(S.numeroWhatsApp('+39 338 123 4567'), 'Ciao! Sì, c’è', false), 'https://wa.me/393381234567?text=' + encodeURIComponent('Ciao! Sì, c’è'));
+  assert.equal(L.linkWhatsApp(S.numeroWhatsApp('3381234567'), 'x', true), 'whatsapp://send?phone=393381234567&text=x');
   assert.match(S.FRASE_GIA_C_E, /^Questa funzione già c’è: $/);
 });
 console.log(`\n${ok} prove superate`);

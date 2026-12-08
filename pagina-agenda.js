@@ -3157,7 +3157,7 @@ function collegaCondividi(el, e, preset) {
     const via = posto.querySelector('[data-condividi-via]');
     if (via) via.onclick = () => {
       const testo = testoAppuntamento(e, st.cosa);
-      if (st.come === 'whatsapp') apriFuori(MB21Lista.linkWhatsApp(tel, testo, sulComputer()), 'whatsapp');   // nota 166: sul computer sempre la stessa scheda
+      if (st.come === 'whatsapp') apriFuori(MB21Lista.linkWhatsApp(tel, testo, sulComputer()), 'whatsapp');   // nota 251: sul computer il programma WhatsApp
       else apriTelegramCon(tel, testo);
     };
     if (partner) legaCondivisioneAzione(posto, e, disegna, st);   // condiviso o tolto: si ridisegna il riquadro (la lista dell'Agenda la aggiorna «localmente»)

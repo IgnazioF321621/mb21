@@ -3952,16 +3952,14 @@ function mostraToast(testo, suAnnulla, rifai) {
 // (il riquadro di testo del foglio) lo seleziona e dice `aiuto`; senza, apre un foglio con il testo già selezionato (in sola
 // lettura: si tiene premuto e si sceglie «Copia»), con in più la `nota` se c'è (il Calendario: «Non darlo a nessuno…»).
 // Nota Pagine 166: sul computer (niente iPhone, iPad, Android, niente touch screen; l'iPad si presenta come un Mac, ma ha il touch: la regola di avvisi.js)
-// WhatsApp e Telegram si aprono nel browser (WhatsApp Web, Telegram Web). Seguito (Ignazio 01/11: «aprendo nuove pagine web, quelle precedenti si
-// chiudono»): ogni tocco riusa la stessa scheda, una per WhatsApp e una per Telegram (un nome fisso: «mb21-whatsapp», «mb21-telegram»), perché le due
-// web app lavorano in una scheda sola alla volta. Il nome regge solo senza «noopener»: si toglie dopo il legame con MB21 (opener = null). Si riusa
-// solo la scheda aperta da MB21, non una aperta a mano. Sul telefono tutto come prima: una scheda nuova, che apre l'app.
+// Nota Pagine 251 (Ignazio 08/12): sul computer WhatsApp e Telegram si aprono nel programma, sulla chat della persona (whatsapp://, tg://, i link di
+// MB21Lista): niente schede nuove, il link si apre dalla pagina stessa, che resta dov'è. Sul telefono tutto come prima: una scheda nuova, che apre l'app.
+// `chi` («whatsapp», «telegram») resta per chi chiama, non serve più.
 const sulComputer = () => !/iPhone|iPad|iPod|Android/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
-const schedaFuori = chi => (sulComputer() ? `target="mb21-${chi}"` : 'target="_blank" rel="noopener"');   // per i link <a>
+const schedaFuori = chi => (sulComputer() ? '' : 'target="_blank" rel="noopener"');   // per i link <a>
 function apriFuori(url, chi) {   // per i tocchi che aprono da codice
   if (!sulComputer()) return window.open(url, '_blank', 'noopener');
-  const w = window.open(url, 'mb21-' + chi);
-  try { if (w) w.opener = null; } catch (e) { /* niente */ }
+  location.href = url;
 }
 async function copiaTesto(testo, detto, campo, aiuto, nota) {
   try {
@@ -6723,9 +6721,9 @@ function foglioLinkInvito(opz = {}) {
   // Il link del bottone si prepara al tocco, con il testo del riquadro
   velo.querySelectorAll('[data-canale]').forEach(a => a.onclick = () => {
     const t = encodeURIComponent(attuale());
-    const chi = { wa: 'whatsapp', tg: 'telegram' }[a.dataset.canale];   // nota 166: sul computer la stessa scheda di WhatsApp Web e di Telegram Web
-    a.target = !chi ? '' : sulComputer() ? 'mb21-' + chi : '_blank';
-    a.rel = chi && sulComputer() ? '' : 'noopener';
+    const chi = { wa: 'whatsapp', tg: 'telegram' }[a.dataset.canale];   // nota 251: sul computer il programma, dalla pagina stessa; sul telefono una scheda nuova
+    a.target = chi && !sulComputer() ? '_blank' : '';
+    a.rel = 'noopener';
     a.href = a.dataset.canale === 'wa' ? MB21Lista.linkWhatsApp(tel, attuale(), sulComputer())
       : a.dataset.canale === 'tg' ? MB21Lista.linkTelegramCondividi(link, attuale().replace(link, '').trim(), sulComputer())
       : `sms:${tel}?&body=${t}`;

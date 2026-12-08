@@ -140,7 +140,7 @@ const senzaAvvisi = () => AD.utenti.filter(u => u.accesso_attivo && !(AD.disposi
 async function apriTelegramCon(tel, testo) {
   let copiato = false;
   try { await navigator.clipboard.writeText(testo); copiato = true; } catch (e) { /* si scrive a mano */ }
-  apriFuori(MB21Lista.linkTelegram(tel, sulComputer()), 'telegram');   // nota 166: sul computer Telegram Web, sempre nella stessa scheda
+  apriFuori(MB21Lista.linkTelegram(tel, sulComputer()), 'telegram');   // nota 251: sul computer il programma Telegram, sulla chat della persona
   const avviso = copiato ? 'Messaggio copiato: nella chat di Telegram tieni premuto e scegli «Incolla»' : 'Telegram aperto: scrivi tu il messaggio';
   mostraToast(avviso);
   return avviso;

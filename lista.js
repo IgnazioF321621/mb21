@@ -125,24 +125,22 @@
     return (righe || []).filter(r => r.user_id === utenteId && corrisponde(r, testo))
       .sort((a, b) => ((eArchiviato(a) ? 1 : 0) - (eArchiviato(b) ? 1 : 0)) || ordinaPerNome(a, b)).slice(0, max);
   }
-  // Nota Pagine 166 (Ignazio 01/11: sul Mac non ha il programma Telegram, usa Telegram Web; «si si apre» provando il link): i link di Telegram, una regola
-  // sola. `web` = un Mac senza touch screen: Telegram Web nel browser (web.telegram.org legge i link tg:// dopo «#?tgaddr=»); altrimenti t.me, che su
-  // iPhone e iPad apre l'app. `tel` = il numero col «+». La chat di un numero: tg://resolve?phone=… (il numero senza «+»).
-  const telegramWeb = tg => 'https://web.telegram.org/k/#?tgaddr=' + encodeURIComponent(tg);
+  // I link di WhatsApp e Telegram, una regola sola per tutti i punti dell'app. Nota Pagine 251 (Ignazio 08/12: «voglio la chat anche direttamente su Mac,
+  // diretta della persona»): `web` = un Mac senza touch screen → il programma WhatsApp o Telegram, già sulla chat della persona (whatsapp://send,
+  // tg://resolve), niente più WhatsApp Web e Telegram Web (nota 166). Su iPhone e iPad come prima: wa.me e t.me, che aprono l'app. `tel` = il numero col «+».
   function linkTelegram(tel, web) {
     const numero = String(tel || '').replace(/[^0-9]/g, '');
-    return web ? telegramWeb('tg://resolve?phone=' + numero) : 'https://t.me/' + (tel || '');
+    return web ? 'tg://resolve?phone=' + numero : 'https://t.me/' + (tel || '');
   }
-  // Seguito (Ignazio 01/11: «aprendo nuove pagine web, quelle precedenti si chiudono»): anche WhatsApp sul computer va dritto a WhatsApp Web
-  // (web.whatsapp.com/send), senza la pagina «Continua alla chat» di wa.me; sul telefono wa.me come prima. Il testo è facoltativo.
+  // Il testo è facoltativo.
   function linkWhatsApp(tel, testo, web) {
     const numero = String(tel || '').replace(/[^0-9]/g, ''), t = testo ? encodeURIComponent(testo) : '';
-    return web ? `https://web.whatsapp.com/send?phone=${numero}${t ? '&text=' + t : ''}` : `https://wa.me/${numero}${t ? '?text=' + t : ''}`;
+    return web ? `whatsapp://send?phone=${numero}${t ? '&text=' + t : ''}` : `https://wa.me/${numero}${t ? '?text=' + t : ''}`;
   }
-  // Condividere un link con un testo (si sceglie la chat in Telegram): t.me/share, sul Mac lo stesso in Telegram Web (tg://msg_url)
+  // Condividere un link con un testo (si sceglie la chat in Telegram): t.me/share, sul Mac il programma (tg://msg_url)
   function linkTelegramCondividi(url, testo, web) {
     const q = `url=${encodeURIComponent(url)}&text=${encodeURIComponent(testo)}`;
-    return web ? telegramWeb('tg://msg_url?' + q) : 'https://t.me/share/url?' + q;
+    return web ? 'tg://msg_url?' + q : 'https://t.me/share/url?' + q;
   }
   // Nota Pagine 158 (Ignazio 31/10, «perfetto» sulla foto scorri4_158.png): dalla scheda aperta dalla Lista, il nome prima e dopo nello stesso elenco
   // (filtro, ricerca e ordine di filtraContatti). `ids` = gli id dell'elenco, in ordine → { prima, dopo, n, di } (prima/dopo null ai bordi); null se `id` non c'è.
