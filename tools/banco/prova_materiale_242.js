@@ -1,5 +1,6 @@
 // Prova della nota Pagine 242 (Ignazio 06/12/2026, «A»: «tasto in admin che attivo solo io a mia scelta»): in Admin la riga «Materiale N21 (BSM e IF)»
 // con «Aggiorna ora» scrive una richiesta in `plat_richieste` (migrazione 20261206201500); la routine sul Mac la esegue con plat_sql.py --parziale.
+// Dalla nota Pagine 250 (Ignazio 08/12/2026, «A»): niente tasto e niente orari, la riga resta solo informativa e la routine la lancia la Regia.
 // Dati finti (note inventate). Uso: node tools/banco/prova_materiale_242.js
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync } = require('node:child_process');
 const L = require('../../lista.js');
@@ -12,7 +13,7 @@ prova('Lo stato sotto il tasto: aggiornato, in coda, in corso, com\'è andata', 
   const righe = [{ tipo: 'traccia', caricata_il: '2026-12-03T05:45:51Z' }, { tipo: 'traccia', caricata_il: '2026-12-03T05:45:51Z' }, { tipo: 'libro', caricata_il: '2026-12-03T05:45:51Z' }];
   assert.deepEqual(L.statoMaterialeN21(righe, null), { aperta: false, testo: 'aggiornato il 03/12 alle 06:45 · 2 tracce, 1 capitolo', base: 'aggiornato il 03/12 alle 06:45 · 2 tracce, 1 capitolo' });
   const coda = L.statoMaterialeN21(righe, { chiesta_il: '2026-12-06T19:15:00Z' });
-  assert.equal(coda.aperta, true); assert.equal(coda.testo, "richiesto il 06/12 alle 20:15 · si aggiorna al prossimo controllo (9, 14, 18 o 21), col Mac acceso");   // note 243 e 248
+  assert.equal(coda.aperta, true); assert.equal(coda.testo, "richiesto il 06/12 alle 20:15 · non ancora partito");   // nota 250: niente più orari
   assert.equal(L.statoMaterialeN21(righe, { chiesta_il: '2026-12-06T19:15:00Z', iniziata_il: '2026-12-06T20:00:00Z' }).testo, 'si sta aggiornando (dalle 21:00)');
   assert.equal(L.statoMaterialeN21(righe, { chiesta_il: 'x', fatta_il: '2026-12-06T20:02:00Z', riuscita: true, esito: 'Niente di nuovo da caricare' }).testo,
     'aggiornato il 06/12 alle 21:02 · 2 tracce, 1 capitolo · Niente di nuovo da caricare');   // un controllo riuscito vale come aggiornamento
@@ -32,25 +33,25 @@ prova('Database: tabella nuova, legge e chiede solo l\'Admin, una richiesta aper
   assert.doesNotMatch(MIG.split('\n').filter(r => !r.startsWith('--')).join('\n'), /alter table public\.n21_plat|drop |delete from/);   // fuori dai commenti
 });
 
-prova('Admin: la riga «Materiale N21», solo nella pagina Admin; il tocco scrive la richiesta, una sola alla volta', () => {
-  assert.match(AD, /riga\('ad-n21', 'aggiorna', '#0098A3', 'Materiale N21 \(BSM e IF\)', esc\(AD\.n21\.testo\), AD\.n21\.aperta \? 'in coda' : '<b>Aggiorna ora<\/b>'\)/);
-  assert.match(AD, /su\('ad-n21', \(\) => chiediMaterialeN21\(\)\);/);
-  assert.match(AD, /if \(AD\.n21\.aperta\) return mostraToast\('È già in coda/);
-  assert.match(AD, /supa\.from\('plat_richieste'\)\.insert\(\{\}\)/);
+prova('Admin: la riga «Materiale N21», solo nella pagina Admin; dalla nota 250 solo informativa, senza tasto, con «chiedi alla Regia»', () => {
+  assert.match(AD, /<div class="ad6-riga" id="ad-n21">/);
+  assert.match(AD, /<div class="rp-apri ad-voce" id="ad-n21">/);   // anche fuori dalla veste v5
+  assert.equal((AD.match(/\$\{MATERIALE_N21_COME\}/g) || []).length, 2);
+  assert.match(AD, /const MATERIALE_N21_COME = 'Per aggiornarlo, chiedi alla Regia: «aggiorna il materiale»';/);
+  assert.doesNotMatch(AD, /chiediMaterialeN21|su\('ad-n21'|Aggiorna ora|plat_richieste'\)\.insert/);   // il tocco non c'è più
   assert.match(AD, /AD\.n21 = p\.error \|\| r\.error \? null :/);   // senza la tabella (prima del rilascio) la riga non c'è
   assert.match(AD, /async function apriAdmin\(\) \{\n  if \(!eAdmin\(\)\)/);   // la pagina Admin resta solo dell'Admin
 });
 
-prova('La routine: prima un controllo leggero e si ferma subito senza richieste', () => {
+prova('La routine: la lancia la Regia; prende la richiesta aperta o, se non c\'è, la crea', () => {
   assert.match(DOC, /select id from public\.plat_richieste where fatta_il is null order by chiesta_il limit 1;/);
-  assert.match(DOC, /Se non torna nessuna riga: rispondi solo «Nessuna richiesta\.» e \*\*fermati subito\*\*/);
+  assert.match(DOC, /Se non torna nessuna riga, creala e prendi il suo id:\n`insert into public\.plat_richieste default values returning id;`/);
+  assert.doesNotMatch(DOC, /Nessuna richiesta\.|fermati subito/);
   assert.match(DOC, /--parziale guid_tutti\.txt/);
   assert.match(DOC, /La crea solo la Regia, dopo il «sì» di Ignazio al rilascio/);
-  // note 243 e 248 (Ignazio 06/12 e 07/12): quattro controlli al giorno, alle 9, 14, 18 e 21; la scritta in Admin lo dice
-  assert.match(DOC, /quattro volte al giorno, alle 9, alle 14, alle 18 e alle 21/); assert.doesNotMatch(DOC, /ogni ora/);
-  assert.match(AD, /'Richiesta mandata: si aggiorna al prossimo controllo \(9, 14, 18 o 21\), col Mac acceso'/);
-  assert.match(AD, /'È già in coda: si aggiorna al prossimo controllo \(9, 14, 18 o 21\), col Mac acceso'/);
-  assert.doesNotMatch(AD + leggi('lista.js') + DOC, /14 o 21|alle 14 e alle 21/);
+  // nota 250 (Ignazio 08/12): niente più orari fissi, da nessuna parte
+  assert.match(DOC, /\*\*Quando:\*\* solo quando Ignazio lo chiede alla Regia/); assert.doesNotMatch(DOC, /ogni ora|quattro volte al giorno/);
+  assert.doesNotMatch(AD + leggi('lista.js') + DOC, /14 o 21|alle 14 e alle 21|prossimo controllo|col Mac acceso`/);
   assert.doesNotMatch(AD + leggi('lista.js'), /entro un\\?'ora/);
 });
 

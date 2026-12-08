@@ -1105,7 +1105,7 @@
   const MAX_VOCE = 120;
   // Nota Pagine 242 (Ignazio 06/12/2026, «A»: «tasto in admin che attivo solo io a mia scelta»): la riga «Materiale N21» in Admin. `righe`: le righe attive
   // di n21_plat ({ tipo, caricata_il }); `richiesta`: l'ultima di plat_richieste (o null). Dice com'è il materiale e a che punto è l'aggiornamento;
-  // `aperta` = c'è già una richiesta da fare (il tasto non ne scrive un'altra).
+  // `aperta` = c'è una richiesta non ancora finita (nota 250: la crea la routine quando la lancia la Regia).
   function statoMaterialeN21(righe, richiesta) {
     const r = righe || [], tracce = r.filter(x => x.tipo === 'traccia').length, capitoli = r.length - tracce;
     const quando = t => new Date(momento(t)).toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(', ', ' alle ');
@@ -1115,7 +1115,7 @@
     const conti = `${tracce === 1 ? '1 traccia' : `${tracce} tracce`}, ${capitoli === 1 ? '1 capitolo' : `${capitoli} capitoli`}`;
     const base = r.length ? `aggiornato il ${quando(ultimo)} · ${conti}` : 'ancora vuoto';
     if (richiesta && !richiesta.fatta_il) return { aperta: true, testo: richiesta.iniziata_il ? `si sta aggiornando (dalle ${quando(richiesta.iniziata_il).split(' alle ')[1]})`
-      : `richiesto${momento(richiesta.chiesta_il) ? ` il ${quando(richiesta.chiesta_il)}` : ''} · si aggiorna al prossimo controllo (9, 14, 18 o 21), col Mac acceso`, base };   // note 243 e 248: quattro controlli al giorno
+      : `richiesto${momento(richiesta.chiesta_il) ? ` il ${quando(richiesta.chiesta_il)}` : ''} · non ancora partito`, base };   // nota 250: niente più orari, la lancia la Regia
     const esito = richiesta && richiesta.fatta_il ? (richiesta.riuscita ? '' : 'ultimo tentativo non riuscito: ') + String(richiesta.esito || '').trim() : '';
     return { aperta: false, testo: esito ? `${base} · ${esito}` : base, base };
   }

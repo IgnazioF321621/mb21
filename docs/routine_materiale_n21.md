@@ -1,10 +1,11 @@
 # Routine «MB21 aggiorna materiale N21» (nota Pagine 242)
 
-Istruzioni della routine programmata sul Mac che esegue il tasto **Admin › Materiale N21 (BSM e IF) › Aggiorna ora**
-(Ignazio 06/12/2026, «A»: «tasto in admin che attivo solo io a mia scelta»).
+Istruzioni della routine sul Mac che aggiorna il materiale N21 dei prompt (Ignazio 06/12/2026, «A»: «tasto in admin che attivo solo io a mia scelta»;
+dalla nota Pagine 250, Ignazio 08/12/2026, «A»: niente tasto e niente orari, la lancia la Regia quando Ignazio le dice «aggiorna il materiale»).
+In Admin la riga **Materiale N21 (BSM e IF)** dice solo quando è stato aggiornato e com'è andata.
 
 - **Dove gira:** Claude sul Mac di Ignazio, cartella `/Users/ignaziofiorito/mb21`, con Evernote e Supabase collegati.
-- **Quando:** quattro volte al giorno, alle 9, alle 14, alle 18 e alle 21 (ora di Roma; nota Pagine 243, scelta di Ignazio per consumare meno; il controllo delle 18 dalla nota Pagine 248, Ignazio 07/12/2026). Con il Mac spento quel controllo salta: la richiesta resta in coda per il controllo dopo.
+- **Quando:** solo quando Ignazio lo chiede alla Regia («aggiorna il materiale»): la Regia la lancia subito, col Mac acceso. Nessun orario fisso (nota Pagine 250, Ignazio 08/12/2026; prima, note 243 e 248, controlli a orari fissi).
 - **Modello:** Sonnet (basta, e consuma meno).
 - **La crea solo la Regia, dopo il «sì» di Ignazio al rilascio.**
 
@@ -15,10 +16,11 @@ Il testo da incollare nella routine è tutto quello che segue la riga.
 Sei la routine «MB21 aggiorna materiale N21». Lavori solo così, in quest'ordine, senza fare altro.
 Progetto Supabase: `exwgjlhbhlgebkgxtanq`. I testi delle note non vanno mai nel repo né nei messaggi: i file temporanei stanno nella cartella della sessione (scratchpad), mai in `/Users/ignaziofiorito/mb21`.
 
-**1. Controllo leggero (sempre, e quasi sempre basta questo).**
+**1. La richiesta.** Ti lancia la Regia quando Ignazio chiede di aggiornare il materiale.
 Con `execute_sql`:
 `select id from public.plat_richieste where fatta_il is null order by chiesta_il limit 1;`
-Se non torna nessuna riga: rispondi solo «Nessuna richiesta.» e **fermati subito**. Nessun altro strumento, nessuna lettura in più.
+Se non torna nessuna riga, creala e prendi il suo id:
+`insert into public.plat_richieste default values returning id;`
 
 **2. Prendi la richiesta.**
 `update public.plat_richieste set iniziata_il = now() where id = '<id>';`
@@ -57,6 +59,6 @@ L'ultima riga stampata è un JSON con i conti (`tracce`, `capitoli`, `note`, `sa
 
 **Se qualcosa non va** (Evernote o il database non rispondono, lo script si ferma, un controllo non torna): non lasciare mezze cose. Se `carica.sql` è già partito, è dentro una transazione: si annulla da solo. Scrivi
 `update public.plat_richieste set fatta_il = now(), riuscita = false, esito = 'Non riuscito: <motivo in poche parole>' where id = '<id>';`
-Ignazio lo vede sotto il tasto e può riprovare.
+Ignazio lo vede in Admin e può chiedere alla Regia di riprovare.
 
 **Mai:** toccare altre tabelle, spegnere tutto `n21_plat` (con `--parziale` lo script spegne solo le note che non ci sono più o che si ricaricano), scrivere nel repo, fare commit o push, mandare messaggi.

@@ -77,9 +77,11 @@ async function apriAdmin() {
   leggiMaterialeN21().catch(() => {});   // nota 242: la riga «Materiale N21», dopo, senza fermare la pagina
 }
 
-// Nota Pagine 242 (Ignazio 06/12/2026, «A»: «tasto in admin che attivo solo io a mia scelta»): la riga «Materiale N21 (BSM e IF)» con «Aggiorna ora».
-// Si leggono le righe attive di n21_plat (solo tipo e data) e l'ultima richiesta di plat_richieste. Il tocco scrive una richiesta; la routine sul Mac
-// («MB21 aggiorna materiale N21», docs/routine_materiale_n21.md) la fa al prossimo controllo (alle 9, 14, 18 e 21: note 243 e 248) e scrive com'è andata. Senza la tabella (prima del rilascio) la riga non c'è.
+// Nota Pagine 242 (Ignazio 06/12/2026): la riga «Materiale N21 (BSM e IF)». Dalla nota Pagine 250 (Ignazio 08/12/2026, «A»: niente più orari) è solo
+// informativa, senza tasto: il materiale si aggiorna quando Ignazio dice alla Regia «aggiorna il materiale» e lei lancia la routine sul Mac
+// («MB21 aggiorna materiale N21», docs/routine_materiale_n21.md), che scrive com'è andata in plat_richieste.
+// Si leggono le righe attive di n21_plat (solo tipo e data) e l'ultima richiesta di plat_richieste. Senza la tabella la riga non c'è.
+const MATERIALE_N21_COME = 'Per aggiornarlo, chiedi alla Regia: «aggiorna il materiale»';   // nota 250
 async function leggiMaterialeN21() {
   const [p, r] = await Promise.all([
     dbq('materiale N21', supa.from('n21_plat').select('tipo, caricata_il').eq('attivo', true)),
@@ -87,14 +89,6 @@ async function leggiMaterialeN21() {
   ]);
   AD.n21 = p.error || r.error ? null : MB21Lista.statoMaterialeN21(p.data, (r.data || [])[0] || null);
   if (!AD.sezione && ST.tab === 'admin') disegnaAdmin();
-}
-async function chiediMaterialeN21() {
-  if (!AD.n21) return;
-  if (AD.n21.aperta) return mostraToast('È già in coda: si aggiorna al prossimo controllo (9, 14, 18 o 21), col Mac acceso');
-  const { error } = await dbq('chiedi il materiale N21', supa.from('plat_richieste').insert({}));
-  if (error) return mostraToast('Richiesta non mandata: riprova.');
-  mostraToast('Richiesta mandata: si aggiorna al prossimo controllo (9, 14, 18 o 21), col Mac acceso');
-  await leggiMaterialeN21();
 }
 
 // ── SENZA OBIETTIVI DEL MESE (lista «Avvisi», nota 040, Ignazio 02/10) ── chi entra nell'app e gli obiettivi del mese non li ha ancora scritti:
@@ -387,7 +381,8 @@ function disegnaAdmin() {
         ${riga('ad-vai-segnalazioni', 'segnala', '#E11D48', 'Segnalazioni', 'feedback dei partner, rispondi anche su Telegram', AD.segnAperte ? `<b class="ad-scad">${AD.segnAperte} aperte</b>` : '')}
         ${riga('ad-vai-training', 'medaglia', '#9333EA', 'Training', 'chi si allena e dove è arrivato')}</div>
       ${AD.n21 ? `<div class="zona-oggi">Materiale per i prompt</div><div class="ad6-gruppo">
-        ${riga('ad-n21', 'aggiorna', '#0098A3', 'Materiale N21 (BSM e IF)', esc(AD.n21.testo), AD.n21.aperta ? 'in coda' : '<b>Aggiorna ora</b>')}</div>` : ''}
+        <div class="ad6-riga" id="ad-n21"><i style="background:#0098A3">${ic('aggiorna')}</i><span class="ad6-t"><span class="ad6-su"><b>Materiale N21 (BSM e IF)</b></span>
+          <small>${esc(AD.n21.testo)}<br>${MATERIALE_N21_COME}</small></span></div></div>` : ''}
       <div class="zona-oggi">Eventi</div><div class="ad6-gruppo">
         ${riga('ad-vai-wes', 'biglietto', '#E11D48', 'WES', '', `ultimo ${ultimo(AD.wes)}`)}
         ${riga('ad-vai-bbs', 'biglietto', '#0866D6', 'BBS', '', `ultimo ${ultimo(AD.bbs)}`)}</div>`;
@@ -401,7 +396,7 @@ function disegnaAdmin() {
       ${typeof chiusuraAdminHtml === 'function' && !chiusuraAvvenuta() ? voce('ad-vai-chiusura', ic('whatsapp') + ' Avvisa della chiusura', `manda il messaggio a ogni partner · mandati ${daAvvisare().filter(u => mandati().has(u.id)).length} su ${daAvvisare().length}`) : ''}
       ${voce('ad-vai-segnalazioni', ic('segnala') + ' Segnalazioni', AD.segnAperte ? `<b class="ad-scad">${AD.segnAperte} aperte</b> · feedback dei partner, rispondi anche su Telegram` : 'feedback dei partner, rispondi anche su Telegram')}
       ${voce('ad-vai-training', ic('medaglia') + ' Training', 'chi si allena e dove è arrivato')}
-      ${AD.n21 ? voce('ad-n21', ic('aggiorna') + (AD.n21.aperta ? ' Materiale N21 (BSM e IF) · in coda' : ' Materiale N21 (BSM e IF) · Aggiorna ora'), esc(AD.n21.testo)) : ''}
+      ${AD.n21 ? `<div class="rp-apri ad-voce" id="ad-n21"><span>${ic('aggiorna')} Materiale N21 (BSM e IF)<small>${esc(AD.n21.testo)} · ${MATERIALE_N21_COME}</small></span></div>` : ''}
       ${voce('ad-vai-wes', ic('biglietto') + ' WES', `ultimo ${ultimo(AD.wes)}`)}
       ${voce('ad-vai-bbs', ic('biglietto') + ' BBS', `ultimo ${ultimo(AD.bbs)}`)}
       ${voce('ad-vai-fc', ic('vendite') + ' Fattore di conversione', AD.fc && AD.fc.length ? `oggi ${MB21Lista.numeroFattore(AD.fc[AD.fc.length - 1].valore)} · per la provvigione delle vendite` : 'per la provvigione delle vendite')}`;
@@ -551,7 +546,6 @@ function collegaAdmin() {
   if (AD.sezione === 'chiusura' && typeof collegaChiusuraAdmin === 'function') collegaChiusuraAdmin();
   su('ad-vai-segnalazioni', () => { AD.sezione = 'segnalazioni'; AD.segnalazioni = null; AD.segnalazioneAperta = null; disegnaAdmin(); window.scrollTo(0, 0); if (typeof caricaSegnalazioniAdmin === 'function') caricaSegnalazioniAdmin(); });
   if (AD.sezione === 'segnalazioni' && typeof collegaSegnalazioniAdmin === 'function') collegaSegnalazioniAdmin();
-  su('ad-n21', () => chiediMaterialeN21());   // nota 242
   su('ad-vai-training', () => { AD.sezione = 'training'; AD.training = null; disegnaAdmin(); window.scrollTo(0, 0); caricaTrainingAdmin(); });
   su('ad-vai-schede', () => { AD.sezione = 'schede'; AD.schede = null; disegnaAdmin(); window.scrollTo(0, 0); anteprimaSchede(); });
   su('ad-allinea', async () => {
