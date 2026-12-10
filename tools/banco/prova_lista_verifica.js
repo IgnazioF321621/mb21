@@ -793,7 +793,7 @@ async function scrivoEScelgo(D, k, testo, nome) {
 prova('160 (seguito, «misto»): un riquadro solo come prima con tutte le voci, anche vuote («aggiungi»), niente titoli di gruppo, righe sottili; in fondo «Elimina dalla lista»', () => {
   const D = datiVeri(P1), h = D.app.innerHTML;
   const ordine = ['data-dt="nome"', 'data-dt="telefono"', 'id="dt-cat"', 'data-dt="referral_di"', 'data-dt-scrivi="interesse"', 'data-dt="note"', 'class="dt-sep"',
-    'data-dt-scrivi="fascia_eta"', 'data-dt-scrivi="comp"', 'data-dt-scrivi="sesso"', 'data-dt="professione"', 'data-dt-scrivi="lavoro"', 'data-dt-scrivi="citta"', 'id="coppia"', 'id="dt-elimina"'];
+    'data-dt-scrivi="fascia_eta"', 'data-dt-scrivi="sesso"', 'data-dt-scrivi="comp"', 'data-dt-scrivi="citta"', 'data-dt="professione"', 'data-dt-scrivi="lavoro"', 'id="coppia"', 'id="dt-elimina"'];   // nota 254: l'ordine del flusso
   const pos = ordine.map(x => h.indexOf(x));
   assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), JSON.stringify(pos));
   assert.equal(h.split('class="riquadro dt ').length - 1, 1);   // un riquadro solo

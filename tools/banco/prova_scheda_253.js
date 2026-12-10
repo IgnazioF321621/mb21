@@ -1,5 +1,5 @@
-// Prova della nota Pagine 253 (Ignazio 10/12/2026): «Quello che so di lui/lei» nella sezione Dati della scheda di ogni nome
-// (Relazione · Parlare di lavoro · Personalità max 2 · Cosa so · Momento delicato) e il testo che va in {{note_persona}} dei prompt.
+// Prova delle note Pagine 253 e 254 (Ignazio 10/12/2026): «Quello che so di lui/lei» nella sezione Dati della scheda di ogni nome, dalla 254 un flusso solo
+// con tutte le voci in vista (niente più «Cosa so»), e il testo che va in {{note_persona}} dei prompt.
 // Codice vero (pagina-lista.js, lista.js, index.html) a pezzi, finto DOM (tools/design/mini_dom.js), dati finti. Uso: node tools/banco/prova_scheda_253.js
 const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const L = require('../../lista.js');
@@ -9,19 +9,19 @@ const PL = leggi('pagina-lista.js'), IDX = leggi('index.html'), MIGR = leggi('su
 const pezzo = (src, inizio) => { const da = src.indexOf(inizio); assert.ok(da >= 0, inizio); return src.slice(da, src.indexOf('\n}\n', da) + 3); };
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const uguale = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
-const BLOCCO = PL.slice(PL.indexOf('const DOVE_NEI_DATI'), PL.indexOf('\n}\n', PL.indexOf('function salvaQuelloCheSo')) + 3);
+const BLOCCO = pezzo(PL, 'function salvaQuelloCheSo');
 let ok = 0;
 const coda = [];
 const prova = (nome, fn) => coda.push([nome, fn]);
 
 // la sezione Dati vera in un finto mondo, con un database che registra le scritture
-function datiVeri(c, quello) {
+function datiVeri(c, quello, piu = {}) {
   const app = new Nodo(), scritte = [], avvisi = [];
   app.innerHTML = '<div id="sezione"></div>';
   const adesso = () => Object.assign({}, c, ...scritte.filter(x => x.op === 'update').map(x => x.v));
   const from = t => { const x = { t, op: null, v: null }; const q = new Proxy({}, { get: (_, p) => (p === 'then' ? (ok2 => Promise.resolve(ok2({ data: x.op === 'select' ? adesso() : null, error: null })))
     : (...a) => { if (['update', 'insert', 'delete'].includes(p)) { x.op = p; x.v = a[0]; scritte.push(x); } if (p === 'select' && !x.op) x.op = 'select'; return q; }) }); return q; };
-  const LSf = { righe: [{ ...c }], datiExtra: { id: c.id, compleanno: null, sesso: 'F', lavoro: null, codice_amway: null, quello_che_so: quello }, account: { id: c.id, dal: null }, sezione: 'dati', promptDati: { id: c.id, dati: {} } };
+  const LSf = { righe: [{ ...c }], datiExtra: { id: c.id, compleanno: null, sesso: 'F', lavoro: null, codice_amway: null, quello_che_so: quello, ...piu }, account: { id: c.id, dal: null }, sezione: 'dati', promptDati: { id: c.id, dati: {} } };
   LSf.contatto = LSf.righe[0];
   const ctx = { esc, ic: n => `[${n}]`, MB21Lista: L, MB21Rubrica: require('../../rubrica.js'), MB21Coda: { oggiRoma: () => '2026-12-10' }, MB21Agenda: require('../../agenda.js'), LS: LSf,
     soloGuardo: () => false, classeCat: k => 'cat-' + k, dbq: (n, p) => Promise.resolve(p), leggiComuni: async () => [], comuniPronti: null, testoDoppioni: () => '',
@@ -46,14 +46,23 @@ async function scelgo(D, k, nome) {
 }
 const P = { id: 'c1', user_id: 'io', nome: 'Persona Finta', categoria: 'Prospect', telefono: '+393330000001' };
 
-prova('Le cinque righe, nell\'ordine di Ignazio, dopo i dati personali e prima della coppia; vuote dicono «aggiungi»', () => {
+prova('254: un flusso solo, ogni voce una riga sempre in vista, nell\'ordine deciso con Ignazio; niente «Cosa so»; vuote dicono «aggiungi»', () => {
   const D = datiVeri(P, null), h = D.app.innerHTML;
-  const ordine = ['data-dt-scrivi="citta"', 'data-dt-apri="relazione"', 'data-dt-apri="parla"', 'data-dt-apri="pers"', 'data-dt-apri="so"', 'data-dt-apri="delicato"', 'id="coppia"'];
+  const ordine = ['data-dt="note"', 'class="dt-sep"', 'data-dt-apri="relazione"', 'data-dt-apri="fascia_eta"', 'data-dt-apri="sesso"', 'data-dt-apri="comp"', 'data-dt-apri="citta"',
+    'data-dt="so_famiglia"', 'data-dt="professione"', 'data-dt-apri="lavoro"', 'data-dt="so_interessi"', 'data-dt="so_sogno"', 'data-dt-apri="pers"', 'data-dt="so_orari"',
+    'data-dt="so_dubbi"', 'data-dt-apri="delicato"', 'data-dt-apri="parla"', 'id="coppia"'];
   const pos = ordine.map(x => h.indexOf(x));
   assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), JSON.stringify(pos));
-  for (const t of ['Relazione', 'Parlare di lavoro', 'Personalità', 'Cosa so', 'Momento delicato']) assert.match(h, new RegExp(`<small>${t}</small>`));
+  for (const t of ['Relazione', 'Famiglia', 'Interessi', 'Sogno / Motivazione', 'Personalità', 'Orari', 'Dubbi', 'Momento delicato', 'Parlare di lavoro']) assert.match(h, new RegExp(`<small>${t}</small>`));
+  assert.doesNotMatch(h, /Cosa so|data-dt-apri="so"|data-dt="so_(lavoro|compleanno|citta)"|data-dt="delicato_nota"|\d+ su \d+/);   // niente contenitore né doppioni, niente contatore
   assert.match(h, /data-dt-apri="relazione" tabindex="0">aggiungi <em>▾<\/em>/);
-  assert.doesNotMatch(h, /data-dt="so_|data-dt="delicato_nota"|su 8|\d+ su \d+/);   // niente righe aperte, niente contatore
+  assert.equal(h.split('class="dt-sep"').length - 1, 2);
+});
+
+prova('254: «Contatti fatti» sta con i dati dell\'attività, prima del flusso', () => {
+  const D = datiVeri(P, null, { contatti_fatti: 4 }), h = D.app.innerHTML;
+  const f = h.indexOf('<small>Contatti fatti</small>');
+  assert.ok(f > h.indexOf('data-dt="note"') && f < h.indexOf('class="dt-sep"'), String(f));
 });
 
 prova('Le voci delle scelte, una o due parole', () => {
@@ -88,34 +97,18 @@ prova('Personalità: al massimo due; la terza prende il posto della seconda; un 
   assert.equal(D.scritto().at(-1), null);   // tutto vuoto: il campo torna com'era
 });
 
-prova('Cosa so: tutte e 8 nell\'ordine deciso; Lavoro, Compleanno e Città spuntate dai campi dei Dati, e toccandole si apre quel campo (niente righe doppie)', async () => {
-  const D = datiVeri({ ...P, professione: 'cuoco', citta: 'Paese Finto (PF)' }, null);
-  assert.match(D.app.innerHTML, /data-dt-apri="so" tabindex="0">Lavoro · Città <em>▾<\/em>/);
-  D.app.clic('[data-dt-apri="so"]');
-  const voci = D.app.querySelectorAll('[data-dt-sugg="so"] [data-dt-voce]').map(v => v.innerHTML);
-  uguale(voci.map(v => v.match(/<span>(.*?)<\/span>/)[1]), ['Famiglia', 'Lavoro', 'Interessi', 'Sogno / Motivazione', 'Compleanno', 'Città', 'Orari', 'Dubbi']);
-  assert.match(voci[1], /<small>✓ cuoco<\/small>/); assert.match(voci[4], /<small>nei Dati, qui sopra<\/small>/); assert.match(voci[5], /✓ Paese Finto \(PF\)/);
-  await D.app.querySelectorAll('[data-dt-sugg="so"] [data-dt-voce]')[4].onclick();   // Compleanno: si apre il Compleanno dei Dati
-  assert.equal(D.$('[data-dt-fila="comp"]').hidden, false);
-  assert.doesNotMatch(D.app.innerHTML, /data-dt="so_(lavoro|compleanno|citta)"/);
-  uguale(D.scritto(), []);
-});
-
-prova('Cosa so: si sceglie la voce, compare la sua riga; scritta resta spuntata; svuotata si toglie', async () => {
-  const D = datiVeri(P, null);
-  await scelgo(D, 'so', 'Famiglia');
+prova('Le voci scritte (Famiglia, Interessi, Sogno, Orari, Dubbi): si scrive sulla riga, si salva da sola; svuotata si toglie; i dati già scritti restano', async () => {
+  const D = datiVeri(P, { so: { orari: 'sera' } });
+  assert.match(D.app.innerHTML, /data-dt="so_orari" value="sera"/);
   const riga = D.$('[data-dt="so_famiglia"]');
-  assert.ok(riga, 'la riga di Famiglia');
   riga.value = 'sposata, due figli'; riga.onchange();
   await new Promise(r => setImmediate(r));
-  uguale(D.scritto().at(-1), { so: { famiglia: 'sposata, due figli' } });
-  assert.match(D.app.innerHTML, /data-dt-apri="so" tabindex="0">Famiglia <em>▾<\/em>/);
-  D.app.clic('[data-dt-apri="so"]');
-  assert.match(D.app.innerHTML, /<span>Famiglia<\/span><small>✓ sposata, due figli<\/small>/);
+  uguale(D.scritto().at(-1), { so: { famiglia: 'sposata, due figli', orari: 'sera' } });   // nell'ordine delle voci
+  assert.match(D.app.innerHTML, /data-dt="so_famiglia" value="sposata, due figli"/);
   const r2 = D.$('[data-dt="so_famiglia"]'); r2.value = ' '; r2.onchange();
   await new Promise(r => setImmediate(r));
-  assert.equal(D.scritto().at(-1), null);
-  assert.doesNotMatch(D.app.innerHTML, /data-dt="so_famiglia"/);
+  uguale(D.scritto().at(-1), { so: { orari: 'sera' } });
+  assert.ok(D.$('[data-dt="so_famiglia"]'), 'la riga resta in vista, vuota');
 });
 
 prova('Momento delicato: con Sì compare la nota breve; con No la nota sparisce', async () => {
