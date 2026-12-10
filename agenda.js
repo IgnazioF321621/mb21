@@ -22,7 +22,8 @@
   const FASI_PM = ['Presentazione', 'Dare Seguito', 'Iscrizione', 'No BuonFine', 'Rimandato', 'No Show', 'Prodotti'];
   const FASI_FU = ['Ulteriore Follow Up', 'Iscrizione', 'No BuonFine', 'Rimandato', 'No Show', 'Prodotti'];
   const FASI_PRD = ['Vendita', 'No Vendita'];                                   // decisione 1
-  const FASI_CONTATTO_PC = ['Appuntamento', 'Richiamare'];                        // decisione 2
+  // «Relazione» anche per Partner e Clienti (nota Azioni 085, Ignazio 10/12: «deve essere per tutte le categorie possibili»): stesso comportamento del Prospect
+  const FASI_CONTATTO_PC = ['Appuntamento', 'Relazione', 'Richiamare'];          // decisione 2
   // Appuntamento: fasi per sottotipo (decisione 3; tolti i nomi vecchi non in Sequenze)
   const FASI_APPUNTAMENTO = {
     'Avvio': ['Motivazione', 'ListaStart', 'OrdineStart', 'Lista nomi', 'RolePlay', 'Telefonate', 'Inaugurazione'],   // l'ordine dell'Avvio (Ignazio 30/09); i nomi non cambiano: danno le statistiche
@@ -723,7 +724,7 @@
   const chiudeRelazione = esito => ESITI_CHIUSURA.includes(esito);
   // Esito «Relazione» (Ignazio 25/09: «non presuppone altri esiti a parte richiamare più in là»): niente «prossimo appuntamento»
   // (proponeva un altro messaggio per domani: due azioni in un giorno), si chiede «Quando risentirlo?» con la data già a 20 giorni,
-  // gli stessi del rientro in coda (sequenze `Prospect-Contatto-Relazione`: se cambia uno, cambia l'altro)
+  // gli stessi del rientro in coda (sequenze `Prospect-`, `Partner-` e `Cliente-Contatto-Relazione`: se cambia uno, cambia l'altro)
   const GIORNI_RELAZIONE = 20;
   // Esiti dopo i quali si chiede solo quando risentire la persona: i giorni proposti, altrimenti null
   // No Risposta e Telefono spento (Ignazio 01/10: «lo dobbiamo mettere in coda fra due giorni o a una data che possiamo comunque scegliere»): lo stesso
