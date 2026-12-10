@@ -199,7 +199,7 @@
      e scorre con la pagina. Nei fogli resta in alto (in-foglio, nota 088). Le misure seguono la colonna: 520, da 700 px 760, le pagine larghe 1120 (nota 100). */
   .segnala-bottone:not(.in-foglio) { position: absolute; bottom: auto; top: calc(env(safe-area-inset-top) + 14px); right: max(16px, calc(50% - 244px)); opacity: 1; box-shadow: none; }
   body:has(#o5-feedback) .segnala-bottone:not(.in-foglio) { display: none; }
-  /* Nota Pagine 101 (Ignazio 27/10, «sì perfetto»): «Novità · Versione …» sempre in fondo, su ogni dispositivo: la pagina è alta almeno quanto lo schermo e la
+  /* Nota Pagine 101 (Ignazio 27/10, «sì perfetto»; dal 08/12 nota 252 solo «Versione …»): la versione sempre in fondo, su ogni dispositivo: la pagina è alta almeno quanto lo schermo e la
      riga (l'ultima della pagina, versione() in pagina-novita.js) sta nell'ultima striscia sopra la barra; con una pagina lunga resta dopo il contenuto */
   main { position: relative; min-height: 100dvh; padding-bottom: calc(env(safe-area-inset-bottom) + 130px); }
   main > .versione:last-child { position: absolute; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 70px); margin: 0; }
@@ -1107,16 +1107,6 @@
   .trn-pal li.citazione { font-style: italic; color: var(--testo-soft); }
   .trn-termini li { margin: 5px 0; font-size: 14.5px; }
   .trn-dafare { margin-top: 8px; } .trn-dafare b { font-size: 13px; color: var(--col); }
-  /* «✨ Novità» (cantiere 28): una riga per novità, nel foglio all'apertura e dal Profilo */
-  /* Novità: righe bianche staccate come nel resto dell'app (cantiere 34, 20/09) */
-  .nv-pagina { margin: 16px 2px 6px; font-size: var(--dim-etichetta); font-weight: 700; color: var(--testo-tenue); text-transform: uppercase; letter-spacing: 1.2px; }
-  .nv-riga { background: var(--superficie); border-radius: var(--raggio-riga); box-shadow: var(--ombra-card); margin-bottom: 8px; font-size: 14px; }
-  .nv-riga summary { padding: 12px 14px; font-weight: 600; font-size: 15px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-  .nv-riga summary::-webkit-details-marker { display: none; }
-  .nv-riga summary::after { content: "\203a"; color: var(--testo-tenue); font-size: 18px; flex: none; }
-  .nv-riga[open] summary::after { content: "\2304"; }
-  .nv-riga div { padding: 0 14px 12px; color: var(--testo-soft); line-height: 1.45; }
-  .nv-riga small { display: block; color: var(--grigio-chiaro); font-size: 11px; margin-top: 4px; }
   .foglio .testa-foglio { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .foglio .testa-foglio button { border: 0; background: none; font-size: 24px; color: var(--grigio); padding: 0 4px; }
   /* la «×» dei fogli è l'icona `chiudi`, non una lettera (cantiere 34, 20/09) */
@@ -2585,8 +2575,7 @@
   .mp-testa { display: flex; justify-content: space-between; align-items: center; color: var(--grigio); font-size: 12px; margin-bottom: 6px; }
   .mp-conti { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--testo-soft); font-size: 13px; margin: -2px 0 8px; }   /* nota 070: «BBS 11-2026: segnati 4 su 35» */
   .mp-conti b { color: var(--testo); }
-  .versione { text-align: center; color: var(--grigio-chiaro); font-size: 11px; margin-top: 28px; padding: 8px 0; cursor: pointer; }
-  .versione.nuova { color: var(--blu); font-size: 14px; font-weight: 600; }
+  .versione { text-align: center; color: var(--grigio-chiaro); font-size: 11px; margin-top: 28px; padding: 8px 0; }   /* nota 252: non si tocca */
   /* ── v5 (nota 095, Ignazio 25/10/2026): «Oggi» a riquadri pieni del colore della zona, ed «Esplora» a tessere (pagina-oggi.js) ── */
   :root { --z-contatti: #F26B00; --z-agenda: #0866D6; --z-lista: #2E9E3E; --z-clienti: #D99A00; --z-training: #9333EA; --z-segni: #E11D48;
     --z-check: #0098A3; --z-report: #3D4451; --z-mappa: #1E3A8A; }
@@ -3245,14 +3234,14 @@
 <script src="admin.js?v=202612081757"></script>   <!-- pagina Admin: solo definizioni, partono quando l'Admin apre la tab -->
 <script src="avvisi.js?v=202612081757"></script>   <!-- avvisi push (cantiere 24): solo definizioni -->
 <script src="pagina-profilo.js?v=202612081757"></script>   <!-- pagina Profilo (cantiere 25): solo definizioni -->
-<script src="novita.js?v=202612081757"></script>   <!-- «✨ Novità» (cantiere 28): elenco e logica, solo definizioni -->
+<script src="novita.js?v=202612081757"></script>   <!-- la versione dell'app (cantiere 28, nota 252): calcoli, solo definizioni -->
 <script src="pagina-novita.js?v=202612081757"></script>
 <script src="pagina-messaggi.js?v=202612081757"></script>   <!-- Messaggi dalla squadra (nota Admin 014): solo definizioni -->
 <script src="pagina-segnalazioni.js?v=202612081757"></script>   <!-- Admin › Segnalazioni (nota Admin 005): solo definizioni -->
 <script src="privacy.js?v=202612081757"></script>   <!-- informativa privacy (Partner 005): il testo e le funzioni pure -->
 <script src="pagina-privacy.js?v=202612081757"></script>   <!-- privacy: il foglio e la casella «accetto» -->
 <script src="benvenuto.js?v=202612081757"></script>   <!-- benvenuto per chi entra la prima volta (cantiere 32): testi, elenchi e funzioni pure -->
-<script src="pagina-benvenuto.js?v=202612081757"></script>   <!-- benvenuto (cantiere 32): le schermate, la cerchia ristretta e la riga «📲» in Dashboard -->   <!-- «✨ Novità» e avviso di versione (cantiere 28): fogli e riga in fondo alle pagine -->
+<script src="pagina-benvenuto.js?v=202612081757"></script>   <!-- benvenuto (cantiere 32): le schermate, la cerchia ristretta e la riga «📲» in Dashboard -->   <!-- riga «Versione …» in fondo alle pagine e avviso di versione più recente (cantiere 28, nota 252) -->
 <script>
 const APP_VERSION = '2026.12.08 · 17:57';
 
@@ -3613,7 +3602,7 @@ function foglioPassword(primaVolta) {
   };
 }
 
-// «✨ Novità» e «C'è una versione più recente» (cantiere 28): in pagina-novita.js (controllaNovita, foglioNovita, versione…)
+// «Versione …» in fondo alle pagine e «C'è una versione più recente» (cantiere 28, nota 252): in pagina-novita.js (versione, foglioVersione)
 async function dopoAccesso(sessione) {
   ST.emailAccount = sessione.user.email;   // per il foglio della password (i telefoni la salvano con l'email)
   await dbq('collega account', supa.rpc('collega_account'));   // primo accesso col link dell'email: collega l'account all'utente
@@ -3629,7 +3618,7 @@ async function dopoAccesso(sessione) {
     return supa.auth.signOut();   // → SIGNED_OUT mostra il motivo
   }
   ST.utente = data;
-  const ultimoUso = data.ultimo_uso;   // letto PRIMA di segna_uso: è l'ingresso precedente (per «✨ Novità», cantiere 28)
+  const ultimoUso = data.ultimo_uso;   // letto PRIMA di segna_uso: è l'ingresso precedente
   ST.primoIngresso = !ultimoUso;   // cantiere 32: al primo ingresso la riga «📲 Metti MB21 sul telefono» non si mostra
   dbq('ultimo utilizzo', supa.rpc('segna_uso'));   // per «ultimo utilizzo» in Admin → Utenti; se non riesce non blocca
   const [, percorso] = await Promise.all([caricaPersone(), leggiPercorso()]);   // il percorso serve al benvenuto (cantiere 32); non letto = null, si apre come sempre
@@ -3638,20 +3627,17 @@ async function dopoAccesso(sessione) {
   const avvisoT = REGISTRAZIONE.get('avvT'), avvisoM = REGISTRAZIONE.get('avvM');   // il testo intero dell'avviso toccato (04/10): pop-up di 3 secondi
   if (preparaApertura(REGISTRAZIONE)) history.replaceState(null, '', location.pathname);
   else { riprendiPagina(); if (avvisoM) history.replaceState(null, '', location.pathname); }   // l'Admin, ricaricando, riparte dalla pagina dov'era
-  // Un foglio alla volta: la password per chi è entrato col link, altrimenti le novità (che aspettano la prossima apertura)
-  // Dopo la password e le novità, l'annuncio del Training (lista «Avvisi», 25/09) a chi non l'ha mai usato; mai se si arriva da un avviso
+  // Un foglio alla volta: la password per chi è entrato col link (le «Novità» all'apertura non ci sono più, nota 252)
+  // Dopo la password, l'annuncio del Training (lista «Avvisi», 25/09) a chi non l'ha mai usato; mai se si arriva da un avviso
   const dopo = () => {
     if (!(sessione.user.user_metadata || {}).password_scelta) return foglioPassword(true);
-    controllaNovita(ultimoUso);
     if (REGISTRAZIONE.get('annuncio') === 'training') { history.replaceState(null, '', location.pathname); annuncioTraining(true); }
     // Messaggi dalla squadra (nota Admin 014): prima di tutto, mai se l'app si apre da un avviso; se se ne apre uno, l'annuncio del Training aspetta
     else codaApertura(apri);
   };
   // Benvenuto (cantiere 32): si apre da solo una volta sola, al posto della Dashboard, a chi non l'ha ancora visto: chi entra la prima
-  // volta e, una volta, chi usava già l'app. All'uscita porta in Dashboard su «Il mio avvio». Al primo ingresso le novità non si aprono
-  // ma vanno segnate come viste (cantiere 28), altrimenti al secondo ingresso uscirebbero tutte; agli altri arrivano alla prossima apertura
+  // volta e, una volta, chi usava già l'app. All'uscita porta in Dashboard su «Il mio avvio».
   if (MB21Benvenuto.daAprire(percorso, { daAvviso: ['check', 'agenda'].includes(apri) })) {
-    if (!ultimoUso) controllaNovita(ultimoUso);
     if (avvisoM) mostraAvvisoRicevuto(avvisoT, avvisoM);
     return apriBenvenuto({ percorso, dopo: () => { if (!(sessione.user.user_metadata || {}).password_scelta) foglioPassword(true); } });
   }

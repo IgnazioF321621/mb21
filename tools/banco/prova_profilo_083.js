@@ -34,7 +34,7 @@ function profilo(avvio = null) {
     percheRigheHtml: p => p.map(x => `<span>${x}</span>`), mioPassiHtml: () => '<div class="passi-finti"></div>', nomeDi: u => u.nome_cognome,
     dentroCerchio: () => 'PA', mieiSegniHtml: () => '', mioTrainingHtml: () => '', calendarioHtml: () => '', versione: () => '<div class="versione">Novità · Versione finta</div>', rigaSuHtml: x => x,
     collegaMieiSegni() {}, collegaMioAvvio() {}, collegaAvvisi() {}, collegaCalendario() {}, mostraTab() {}, foglioFoto() {}, salvaTelefono() {}, scegliNumero() {}, SCELTA_NUMERO: false,
-    apriLibri() {}, apriBenvenuto() {}, foglioPassword() {}, foglioPrivacy() {}, foglioNovita() {}, supa: { auth: { signOut() {} } }, TRN: {},
+    apriLibri() {}, apriBenvenuto() {}, foglioPassword() {}, foglioPrivacy() {}, supa: { auth: { signOut() {} } }, TRN: {},
   };
   const nomi = Object.keys(stub);
   new Function(...nomi, codice)(...nomi.map(n => stub[n]));

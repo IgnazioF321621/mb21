@@ -3,9 +3,9 @@
 // il suo, da guardare e basta (`apriProfiloDiAltro`, nota 070, Ignazio 04/10: «A»); con «Tutti» è il proprio.
 // Dal cantiere 25 bis è «il mio quadro»: ogni voce è chiusa e si apre al tocco; la foto si cambia dal cerchio in alto a destra.
 // Contiene: dati della persona (nome, email e codice Amway in lettura; telefono modificabile), Contatti al giorno,
-// avvisi sul telefono (da qui, non più in Dashboard), Cambia password, Esci («✨ Novità dell'app», cantiere 28: dal 24/10, nota 083, da «Novità · Versione» in fondo). Foto (passo 2, Ignazio 17/09: «una foto piccola
+// avvisi sul telefono (da qui, non più in Dashboard), Cambia password, Esci («✨ Novità dell'app» tolta: nota 083 il 24/10, poi nota 252 l'08/12 ha tolto le Novità del tutto). Foto (passo 2, Ignazio 17/09: «una foto piccola
 // nel database»): rimpicciolita dall'app a 200×200 JPEG e salvata come testo in `utenti.foto` con `imposta_foto`.
-// Usa ciò che definisce index.html (supa, dbq, ST, esc, mostraToast, foglioPassword…), pagina-novita.js (foglioNovita, versione),
+// Usa ciò che definisce index.html (supa, dbq, ST, esc, mostraToast, foglioPassword…), pagina-novita.js (versione),
 // pagina-dashboard.js (scegliNumero, domandaBigliettoHtml, collegaDomandaBiglietto) e avvisi.js (leggiStatoAvvisi, attivaAvvisi, spegniAvvisi, mandaAvvisoDiProva).
 // Si carica prima dello script della pagina: solo definizioni.
 
@@ -222,7 +222,7 @@ function disegnaProfilo() {
   su('pf-libri', () => apriLibri('profilo'));   // cantiere 40 lavoro 7: il diario di lettura (pagina-libri.js)
   if (typeof foglioMessaggi === 'function') su('pf-messaggi', foglioMessaggi);   // nota Admin 014 (pagina-messaggi.js)
   if (typeof toccoScaricaLista === 'function') su('pf-scarica-lista', () => toccoScaricaLista(document.getElementById('pf-scarica-lista')));   // nota Admin 017: per tutti, anche per chi è esente dalla chiusura (scarica-lista.js)
-  // nota 083, punto 7: la riga «Novità dell'app» non c'è più: le novità si aprono da «Novità · Versione …» in fondo (versione())
+  // nota 083, punto 7: la riga «Novità dell'app» non c'è più; dal 08/12 (nota 252) non ci sono più le Novità: in fondo solo «Versione …»
   su('pf-perche', () => apriBenvenuto({ solo: 'perche', ritorno: 'profilo' }));
   collegaMioAvvio(disegnaProfilo, 'profilo');
   su('pf-benvenuto', () => apriBenvenuto());   // cantiere 32: le cinque schermate da capo, con quello che aveva già scelto

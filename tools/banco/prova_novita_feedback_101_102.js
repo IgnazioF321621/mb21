@@ -10,11 +10,11 @@ let ok = 0;
 const prove = [];
 function prova(nome, fn) { prove.push([nome, fn]); }
 
-prova('101: la pagina è alta almeno quanto lo schermo e «Novità · Versione …» (l\'ultima riga) sta sempre nell\'ultima striscia sopra la barra', () => {
+prova('101: la pagina è alta almeno quanto lo schermo e «Versione …» (l\'ultima riga) sta sempre nell\'ultima striscia sopra la barra', () => {
   assert.match(stile, /\n  main \{ position: relative; min-height: 100dvh; padding-bottom: calc\(env\(safe-area-inset-bottom\) \+ 130px\); \}/);
   assert.match(stile, /\n  main > \.versione:last-child \{ position: absolute; left: 16px; right: 16px; bottom: calc\(env\(safe-area-inset-bottom\) \+ 70px\); margin: 0; \}/);
   // versione() è una riga sola, la stessa per tutte le pagine (pagina-novita.js): la regola vale ovunque senza toccare le pagine
-  assert.match(leggi('pagina-novita.js'), /<div class="versione" role="button">\$\{ic\('novita'\)\} Novità · Versione /);
+  assert.match(leggi('pagina-novita.js'), /<div class="versione">Versione /);   // nota 252 (08/12): solo «Versione …», non toccabile
 });
 
 prova('102: il tondo del feedback sta in alto a destra, allineato alla colonna (520, 760, 1120) e scorre con la pagina; nei fogli resta in alto', () => {
