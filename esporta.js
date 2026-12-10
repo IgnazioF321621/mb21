@@ -103,13 +103,16 @@
     onb_contatti: 'Avvio: contatti', onb_pack_ds: 'Avvio: Pack DS', onb_bbs: 'Avvio: BBS', onb_wes: 'Avvio: WES', onb_cep: 'Avvio: CEP', onb_primo_pm: 'Avvio: primo PM', onb_primo_abo: 'Avvio: primo ABO',
     tipo_azione: 'Tipo di azione', modalita: 'Modalità', esito: 'Esito', inizio: 'Inizio', fine: 'Fine', completata: 'Completata', ospite: 'Ospite', coach_script: 'Script del coach', data_scelta: 'Data scelta',
     confermato_il: 'Confermato il', promemoria_il: 'Promemoria il', riflessione: 'Riflessione', su_cosa: 'Su cosa', senza_ora: 'Senza ora', punti: 'Punti', link: 'Link', punti_condivisi: 'Punti condivisi',
-    luogo: 'Luogo', attesa_dal: 'In attesa dal', attesa_chiedi_il: 'Da richiedere il', attesa_chiusa_il: 'Attesa chiusa il', esito_il: 'Esito dato il', spostato_il: 'Spostato il', testo: 'Testo', scritta_il: 'Scritta il' };
+    luogo: 'Luogo', attesa_dal: 'In attesa dal', attesa_chiedi_il: 'Da richiedere il', attesa_chiusa_il: 'Attesa chiusa il', esito_il: 'Esito dato il', spostato_il: 'Spostato il', testo: 'Testo', scritta_il: 'Scritta il',
+    quello_che_so: 'Quello che so' };   // nota Pagine 253
   const etichetta = c => ETICHETTE[c] || (c.charAt(0).toUpperCase() + c.slice(1).replace(/_/g, ' '));
   // Lista Nomi L2 (Ignazio 23/10): il compleanno a parole, come nella scheda («25 dicembre», «12 aprile 1985»), con la stessa funzione
   // (MB21Rubrica.compleannoScritto; rubrica.js si carica dopo questo file: la si prende quando serve)
   const rubrica = () => (typeof module !== 'undefined' && module.exports ? require('./rubrica.js') : radice.MB21Rubrica);
+  const lista = () => (typeof module !== 'undefined' && module.exports ? require('./lista.js') : radice.MB21Lista);
   function fogliMiaLista({ contatti: schede, azioni, note }) {
-    const contatti = (schede || []).map(c => (c.compleanno ? { ...c, compleanno: rubrica().compleannoScritto(c.compleanno) } : c));
+    const contatti = (schede || []).map(c => (c.compleanno ? { ...c, compleanno: rubrica().compleannoScritto(c.compleanno) } : c))
+      .map(c => ('quello_che_so' in c ? { ...c, quello_che_so: lista().quelloCheSoScritto(c.quello_che_so) } : c));   // nota 253: a parole, non com'è nel database
     const nomi = new Map((contatti || []).map(c => [c.id, c.nome]));
     const colonneDi = (righe, prime = []) => [...new Set([...prime, ...(righe || []).flatMap(r => Object.keys(r))])].filter(c => !NASCOSTE.has(c));
     const conNome = righe => (righe || []).map(r => ({ persona: nomi.get(r.contatto_id) || '', ...r }));

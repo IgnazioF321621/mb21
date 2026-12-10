@@ -1004,6 +1004,90 @@
     : v.categoria === 'Prospect' && (PROMPT_STATO[stato] || []).includes(v.codice))).concat((voci || []).filter(v => v.categoria === 'Tutti')) : []);
   // Nota Pagine 249 (Ignazio 07/12/2026: «può essere anche solo una telefonata di piacere, quindi relazione e quindi riconnessione»): i dati di
   // «Riprendere la relazione», uguali per ogni categoria. `contatto`: la riga della Lista (con note e sesso) · `azioni`: le sue azioni.
+  // ── «Quello che so di lui/lei» (nota Pagine 253, Ignazio 10/12/2026): cinque righe nella scheda di ogni nome, voci di una o due parole ──
+  // Un campo solo nel database, `contatti.quello_che_so` (jsonb, facoltativo): { relazione, lavoro, personalita: [max 2], so: { famiglia: 'riga breve', … },
+  // delicato: true/false, delicato_nota }. Scopo (Ignazio): «deve servire soprattutto per un corretto invio a Claude per una risposta precisa del prompt»:
+  // tutto entra in {{note_persona}} (datiRelazione); niente contatore; le voci di «Cosa so» vuote diventano domande suggerite.
+  const RELAZIONI = [['famiglia', 'Famiglia'], ['amico', 'Amico stretto'], ['conoscente', 'Conoscente'], ['nuovo', 'Nuovo contatto'], ['ex_collega', 'Ex collega'], ['referral', 'Referral']];
+  const PARLARE_LAVORO = [['si', 'Sì'], ['se_chiede', 'Se chiede'], ['no', 'No']];
+  const PERSONALITA = [['sanguigno', 'Sanguigno'], ['collerico', 'Collerico'], ['melanconico', 'Melanconico'], ['flemmatico', 'Flemmatico']];   // i 4 temperamenti, al massimo 2
+  const MAX_PERSONALITA = 2;
+  // «Cosa so», nell'ordine di Ignazio (FORM in cima, senza la sigla) · [chiave, nome, la domanda suggerita quando manca]
+  const COSA_SO = [
+    ['famiglia', 'Famiglia', 'chi sono le persone care della sua famiglia'],
+    ['lavoro', 'Lavoro', 'che lavoro fa e come si trova'],
+    ['interessi', 'Interessi', 'cosa ama fare nel tempo libero, le sue passioni'],
+    ['sogno', 'Sogno / Motivazione', 'il suo sogno, o cosa la/lo motiva'],
+    ['compleanno', 'Compleanno', 'quando compie gli anni'],
+    ['citta', 'Città', 'dove vive'],
+    ['orari', 'Orari', 'quando è più comodo sentirsi'],
+    ['dubbi', 'Dubbi', 'i suoi dubbi, con le sue parole'],
+  ];
+  // Ignazio 10/12 (punto 9 della nota): «tutte 8 ma non duplicando quelle che esistono»: Lavoro, Compleanno e Città sono i campi che la scheda ha già
+  // (Professione e Tipo di lavoro, Compleanno, Località): un dato solo, scritto una volta nei Dati; in «Cosa so» si leggono da lì
+  const COSA_SO_DALLA_SCHEDA = ['lavoro', 'compleanno', 'citta'];
+  const MAX_COSA_SO = 80, MAX_DELICATO = 60;   // una riga breve; la nota del momento delicato ancora più breve e neutra
+  // il valore letto dal database → sempre un oggetto pulito (voci sconosciute fuori, al massimo 2 personalità, righe senza spazi in più)
+  function quelloCheSo(v) {
+    const x = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    const da = (lista, k) => (lista.some(y => y[0] === k) ? k : null);
+    const so = {};
+    for (const [k] of COSA_SO) { if (COSA_SO_DALLA_SCHEDA.includes(k)) continue; const t = x.so && typeof x.so[k] === 'string' ? x.so[k].trim() : ''; if (t) so[k] = t; }
+    const pers = [...new Set(Array.isArray(x.personalita) ? x.personalita : [])].filter(k => da(PERSONALITA, k)).slice(0, MAX_PERSONALITA);
+    return { relazione: da(RELAZIONI, x.relazione), lavoro: da(PARLARE_LAVORO, x.lavoro), personalita: pers, so,
+      delicato: x.delicato === true ? true : x.delicato === false ? false : null, delicato_nota: x.delicato === true && typeof x.delicato_nota === 'string' ? x.delicato_nota.trim() : '' };
+  }
+  // un cambio → l'oggetto nuovo da salvare (null se resta vuoto: il campo torna com'era prima della 253)
+  function cambiaQuelloCheSo(v, cambio) {
+    const q = quelloCheSo(v), n = { ...q, ...cambio, so: { ...q.so, ...(cambio.so || {}) } };
+    if (n.delicato !== true) n.delicato_nota = '';
+    const pulito = quelloCheSo(n);
+    const vuoto = !pulito.relazione && !pulito.lavoro && !pulito.personalita.length && !Object.keys(pulito.so).length && pulito.delicato === null;
+    if (vuoto) return null;
+    const fuori = {};
+    for (const [k, val] of Object.entries(pulito)) if (val !== null && val !== '' && !(Array.isArray(val) && !val.length) && !(k === 'so' && !Object.keys(val).length)) fuori[k] = val;
+    return fuori;
+  }
+  // Personalità: un tocco accende o spegne; con due già scelte, la nuova prende il posto della seconda (la prima è la principale)
+  function sceltaPersonalita(attuali, k) {
+    const a = (attuali || []).filter(x => PERSONALITA.some(y => y[0] === x));
+    if (a.includes(k)) return a.filter(x => x !== k);
+    return a.length < MAX_PERSONALITA ? [...a, k] : [a[0], k];
+  }
+  const nomeDi = (lista, k) => (lista.find(y => y[0] === k) || [])[1] || '';
+  const nomiPersonalita = ks => (ks || []).map(k => nomeDi(PERSONALITA, k)).filter(Boolean).join(' · ');
+  // Le voci di «Cosa so» che sono campi della scheda (compleanno, località, professione e tipo di lavoro): il loro valore, scritto a parole
+  function cosaSoDallaScheda(c) {
+    const comp = c.compleanno ? (String(c.compleanno).startsWith('1604-') ? ggmm(c.compleanno) : ggmmaaaa(c.compleanno)) : '';   // l'anno 1604 = anno non noto (rubrica.js, ANNO_IGNOTO)
+    const lav = [c.professione ? String(c.professione).trim() : '', nomeDi(LAVORI, c.lavoro)].filter(Boolean).join(', ');
+    return { compleanno: comp, citta: c.citta ? String(c.citta).trim() : '', lavoro: lav };
+  }
+  // In una riga sola, così com'è scritto nella scheda (per il file di «Scarica la mia lista», esporta.js): '' se non c'è niente
+  function quelloCheSoScritto(v) {
+    const q = quelloCheSo(v);
+    return [q.relazione ? 'Relazione: ' + nomeDi(RELAZIONI, q.relazione) : '', q.lavoro ? 'Parlare di lavoro: ' + nomeDi(PARLARE_LAVORO, q.lavoro) : '',
+      q.personalita.length ? 'Personalità: ' + nomiPersonalita(q.personalita) : '', ...COSA_SO.filter(([k]) => q.so[k]).map(([k, nome]) => `${nome}: ${q.so[k]}`),
+      q.delicato === null ? '' : 'Momento delicato: ' + (q.delicato ? 'Sì' + (q.delicato_nota ? ' (' + q.delicato_nota + ')' : '') : 'No')].filter(Boolean).join(' · ');
+  }
+  // Il testo per {{note_persona}}: le righe che si sanno, la nota della scheda e l'ultima nota di un'azione, il momento delicato, le domande suggerite.
+  // `note`: la parte di prima (nota della scheda — ultima azione), che resta identica quando la scheda non ha niente della 253.
+  function testoQuelloCheSo(c, note) {
+    const q = quelloCheSo(c.quello_che_so), scheda = cosaSoDallaScheda(c);
+    const so = k => (COSA_SO_DALLA_SCHEDA.includes(k) ? scheda[k] : q.so[k]) || '';
+    const haQualcosa = q.relazione || q.lavoro || q.personalita.length || Object.keys(q.so).length || q.delicato !== null;
+    if (!haQualcosa) return note;
+    const g = generePrompt(c.sesso);
+    const righe = [];
+    if (q.relazione) righe.push('Relazione: ' + nomeDi(RELAZIONI, q.relazione));
+    if (q.lavoro) righe.push('Parlare di lavoro: ' + { si: 'sì', se_chiede: `solo se è ${g.lui_lei} a chiederlo`, no: 'no, mai' }[q.lavoro]);
+    if (q.personalita.length) righe.push('Personalità (i 4 temperamenti): ' + q.personalita.map((k, i) => nomeDi(PERSONALITA, k) + (q.personalita.length > 1 ? (i ? ' (secondo)' : ' (principale)') : '')).join(', '));
+    for (const [k, nome] of COSA_SO) if (so(k)) righe.push(`${nome}: ${so(k)}`);
+    if (note) righe.push(note);
+    if (q.delicato) righe.push(`Momento delicato${q.delicato_nota ? ' (' + q.delicato_nota + ')' : ''}: niente lavoro e tono delicato, anche se il lavoro è permesso`);
+    const mancano = COSA_SO.filter(([k]) => !so(k)).map(x => x[2]);
+    if (mancano.length) righe.push('Da scoprire, con domande naturali (suggeriscimene alcune): ' + mancano.join('; '));
+    return righe.map(r => '\n- ' + r).join('');
+  }
   function datiRelazione({ contatto, azioni, oggi, adesso }) {
     const c = contatto || {}, g = generePrompt(c.sesso);
     const passate = (azioni || []).filter(a => a.inizio && a.inizio <= adesso).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
@@ -1018,7 +1102,7 @@
       ultimo_contatto: ultima ? `${ggmmaaaa(giornoRoma(ultima.inizio))}, ${fa} · ${nomeAzione(ultima)} · ${ultima.esito ? 'esito ' + ultima.esito : ultima.completata ? 'fatto' : 'senza esito'}`
         : 'nessun contatto registrato',
       contatti_recenti: passate.slice(0, 5).map(a => [ggmmaaaa(giornoRoma(a.inizio)), nomeAzione(a), a.esito || (a.completata ? 'fatto' : 'senza esito')].join(' · ')).join('; '),
-      note_persona: [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — '),
+      note_persona: testoQuelloCheSo(c, [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — ')),   // nota 253
     };
   }
   // I dati di una scheda Prospect per i segnaposto. `contatto`: la riga della Lista più `lavoro` · `azioni`: le sue azioni (note, punti, riflessione)
@@ -1119,7 +1203,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

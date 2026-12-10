@@ -73,7 +73,7 @@ prova('La migrazione: solo 4 update sui prompt Prospect; ripresa_no compilato (d
 
 prova('Nella scheda: il sesso letto con il lavoro, «non noto» al Copia, la riga d\'aiuto', () => {
   const pag = leggi('pagina-lista.js');
-  assert.match(pag, /supa\.from\('contatti'\)\.select\('lavoro, sesso'\)/);
+  assert.match(pag, /supa\.from\('contatti'\)\.select\('lavoro, sesso, compleanno, quello_che_so'\)/);   // nota 253
   assert.match(pag, /sesso: sch\.data \? sch\.data\.sesso : null/);
   assert.match(pag, /const scritto = MB21Lista\.nonNoto\(t\.value\);/);
   assert.match(pag, /se \$\{vuoti === 1 \? 'la lasci' : 'le lasci'\}, a Claude arriva «non noto»\./);

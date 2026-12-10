@@ -648,7 +648,7 @@ function apriScheda(id, { daLista = false, giro = false } = {}) {
   if (!LS.contatto) return;
   LS.sezione = MB21Lista.sezioneIniziale(LS.contatto);
   if (LS.apriSezione) { if (sezioniPer(LS.contatto).some(([k]) => k === LS.apriSezione)) LS.sezione = LS.apriSezione; LS.apriSezione = null; }   // chiesta da un avviso o dalla Dashboard
-  LS.dopoCategoria = null; LS.azioni = null; LS.azAperta = null; LS.note = null; LS.sv = null; LS.vendite = null; LS.avvio = null; LS.account = null; LS.accountLettura = null; LS.stessoOrdine = null; LS.promptDati = null; LS.risposte = null;
+  LS.dopoCategoria = null; LS.azioni = null; LS.azAperta = null; LS.note = null; LS.sv = null; LS.vendite = null; LS.avvio = null; LS.account = null; LS.accountLettura = null; LS.stessoOrdine = null; LS.promptDati = null; LS.risposte = null; LS.soAperta = null;
   if (!giro) {
     LS.scrollLista = ST.tab === 'lista' && !LS.ritorno ? window.scrollY : 0;   // per tornare al punto della Lista da cui si è aperta
     LS.giro = daLista ? nomiDellElenco().map(r => r.id) : null;   // nota 158: l'elenco di quel momento, nello stesso ordine
@@ -841,17 +841,17 @@ async function datiPromptDi(c) {
   const oggi = MB21Coda.oggiRoma(), adesso = new Date().toISOString();
   if (c.categoria !== 'Partner') {   // nota 229: la scheda, il tipo di lavoro (non è nella Lista) e le sue azioni; dalla nota 249 anche Clienti, Ex e le altre
     const [sch, az] = await Promise.all([
-      dbq('lavoro del contatto', supa.from('contatti').select('lavoro, sesso').eq('id', c.id).maybeSingle()),   // nota 236: anche il sesso (non è nella Lista)
+      dbq('lavoro del contatto', supa.from('contatti').select('lavoro, sesso, compleanno, quello_che_so').eq('id', c.id).maybeSingle()),   // nota 236: anche il sesso (non è nella Lista); nota 253: compleanno e «Quello che so»
       dbq('azioni del contatto', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, senza_ora, note, punti, riflessione').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
     ]);
-    const contatto = { ...c, lavoro: sch.data ? sch.data.lavoro : null, sesso: sch.data ? sch.data.sesso : null }, azioni = az.error ? [] : az.data;
+    const contatto = { ...c, ...(sch.data || {}), lavoro: sch.data ? sch.data.lavoro : null, sesso: sch.data ? sch.data.sesso : null }, azioni = az.error ? [] : az.data;
     // nota 249: con i pezzi di «Riprendere la relazione» (categoria, ultimo contatto, contatti recenti, note)
     const dati = { ...MB21Lista.datiPromptProspect({ contatto, azioni, oggi, adesso }), ...MB21Lista.datiRelazione({ contatto, azioni, oggi, adesso }) };
     if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati };
     return dati;
   }
   const [sch, sq, az] = await Promise.all([
-    dbq('codice del partner', supa.from('contatti').select('codice_amway, sesso, note').eq('id', c.id).maybeSingle()),   // nota 237: anche sesso e nota della scheda
+    dbq('codice del partner', supa.from('contatti').select('codice_amway, sesso, note, lavoro, compleanno, quello_che_so').eq('id', c.id).maybeSingle()),   // nota 237: anche sesso e nota della scheda; nota 253: «Quello che so»
     dbq('squadra', supa.from('squadra').select('partner_id, sponsor_id, nome, data_ingresso')),
     dbq('azioni del partner', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, punti, riflessione, note').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
   ]);
@@ -869,7 +869,8 @@ async function datiPromptDi(c) {
   }
   const sponsor = p && p.sponsor_id ? squadra.find(x => x.partner_id === p.sponsor_id) : null;
   const mio = (visto() || {}).partner_id || (ST.utente && ST.utente.partner_id);
-  const contatto = { ...c, sesso: sch.data ? sch.data.sesso : null, note: sch.data && sch.data.note != null ? sch.data.note : c.note };
+  const contatto = { ...c, sesso: sch.data ? sch.data.sesso : null, note: sch.data && sch.data.note != null ? sch.data.note : c.note,
+    lavoro: sch.data ? sch.data.lavoro : null, compleanno: sch.data ? sch.data.compleanno : null, quello_che_so: sch.data ? sch.data.quello_che_so : null };   // nota 253
   const dati = { ...MB21Lista.datiPrompt({ nome: c.nome, partner: p, sponsor: sponsor ? MB21Mappa.nomeLeggibile(sponsor.nome) : '', volumi,
     azioni: az.error ? [] : az.data, traguardo, generazione: p ? MB21Lista.generazioneDi(squadra, p.partner_id, mio) : null,
     oggi, adesso, contatto }), ...MB21Lista.datiRelazione({ contatto, azioni: az.error ? [] : az.data, oggi, adesso }) };   // nota 249
@@ -1432,6 +1433,42 @@ function sezioneDati() {
   datiPersonaExtra(c);
 }
 
+// ── «Quello che so di lui/lei» (nota Pagine 253, Ignazio 10/12/2026): cinque righe a scendere, una o due parole per voce ──
+// Relazione · Parlare di lavoro · Personalità (al massimo 2) · Cosa so (le voci spuntate, ognuna con la sua riga breve) · Momento delicato (+ nota neutra).
+// Un campo solo nel database (`contatti.quello_che_so`, letto con i dati personali in `datiPersonaExtra`); va nel blocco {{note_persona}} dei prompt
+// (MB21Lista.testoQuelloCheSo). Niente contatore. «Cosa so» si apre come le altre scelte: toccando una voce compare la sua riga da scrivere;
+// svuotare la riga toglie la spunta. Tutte e 8 le voci nell'ordine deciso; Lavoro, Compleanno e Città (MB21Lista.COSA_SO_DALLA_SCHEDA) sono i campi che i Dati
+// hanno già (Ignazio 10/12: «non duplicando quelle che esistono»): spuntati col loro valore, e toccandoli si apre quel campo (Professione, Compleanno, Località).
+const DOVE_NEI_DATI = { lavoro: 'professione', compleanno: 'comp', citta: 'citta' };
+const vociCosaSo = () => MB21Lista.COSA_SO;
+// il valore di ogni voce: quelle della scheda dai suoi campi, le altre dalla loro riga
+function valoriCosaSo(c, extra) {
+  const L = MB21Lista, q = L.quelloCheSo(extra && extra.quello_che_so), scheda = L.cosaSoDallaScheda({ ...c, ...(extra || {}) });
+  return Object.fromEntries(L.COSA_SO.map(([k]) => [k, (L.COSA_SO_DALLA_SCHEDA.includes(k) ? scheda[k] : q.so[k]) || '']));
+}
+function quelloCheSoHtml(c, extra, { valore, scrivi, pastiglie, testo }) {
+  const L = MB21Lista, carico = !extra, q = L.quelloCheSo(extra && extra.quello_che_so), val = valoriCosaSo(c, extra);
+  const scelta = (k, etichetta, t) => `<div class="dt-campo" id="dt-${k}"><small>${etichetta}</small>${carico ? '<span class="dt-carico">Carico…</span>' : `${valore(k, t)}${scrivi(k)}`}</div>`;
+  const spuntate = vociCosaSo().filter(([k]) => val[k]).map(x => x[1]).join(' · ');
+  const righe = carico ? '' : vociCosaSo().filter(([k]) => !L.COSA_SO_DALLA_SCHEDA.includes(k) && (q.so[k] || LS.soAperta === k))
+    .map(([k, nome]) => testo('so_' + k, nome, q.so[k] || '', { max: L.MAX_COSA_SO, pieno: true })).join('');   // sotto «Cosa so», una riga per voce
+  return `${pastiglie('relazione', 'Relazione', L.RELAZIONI, q.relazione, carico)}
+      ${pastiglie('parla', 'Parlare di lavoro', L.PARLARE_LAVORO, q.lavoro, carico)}
+      ${scelta('pers', 'Personalità', L.nomiPersonalita(q.personalita))}
+      <div class="dt-campo dt-pieno" id="dt-so"><small>Cosa so</small>${carico ? '<span class="dt-carico">Carico…</span>' : `${valore('so', spuntate)}${scrivi('so')}`}</div>
+      ${righe}
+      ${pastiglie('delicato', 'Momento delicato', [['si', 'Sì'], ['no', 'No']], q.delicato === true ? 'si' : q.delicato === false ? 'no' : null, carico)}
+      ${q.delicato ? testo('delicato_nota', 'Nota breve', q.delicato_nota, { max: L.MAX_DELICATO }) : ''}
+      <div class="dt-sep"></div>`;
+}
+// Un cambio di «Quello che so» si salva come gli altri dati (salvaDato: «Salvato · Annulla»); il prompt della scheda si rilegge
+function salvaQuelloCheSo(c, cambio) {
+  const ex = LS.datiExtra && LS.datiExtra.id === c.id ? LS.datiExtra : null;
+  if (!ex) return;
+  LS.promptDati = null;
+  return salvaDato(c, { quello_che_so: MB21Lista.cambiaQuelloCheSo(ex.quello_che_so, cambio) });
+}
+
 // ── La sezione Dati (nota Pagine 160, Ignazio 31/10: «nel momento in cui la scheda è creata, la modifica va fatta direttamente nella sezione Dati,
 // in cui ci sono tutte le voci… la voce "Modifica" sopra non serve») ──
 // Seguito (Ignazio 31/10, vista online: «troppo dispersiva… un misto tra quello che c'era prima e questo»; «così va decisamente meglio» sulla foto
@@ -1494,6 +1531,7 @@ function disegnaDati(c, extra) {
       ${pastiglie('citta', 'Località', c.citta ? [[c.citta, c.citta]] : [], c.citta)}
       ${fatti ? `<div class="dt-campo"><small>Contatti fatti</small><span class="dt-fisso">${fatti}</span></div>` : ''}
       <div class="dt-sep"></div>
+      ${typeof quelloCheSoHtml === 'function' ? quelloCheSoHtml(c, extra, { valore, scrivi, pastiglie, testo }) : ''}
       <div id="coppia" class="dt-pieno"></div></div>
     ${guardo ? '' : `<button type="button" class="link elimina-qui" id="dt-elimina">${ic('elimina')} Elimina dalla lista</button>`}</div>`;
   // la coppia (riquadroCoppia) ha il suo posto e si disegna da sé: ridisegnando i Dati resta com'era; e il campo in cui si sta scrivendo resta
@@ -1527,13 +1565,15 @@ function collegaDati(c, extra) {
       const k = el.dataset.dt, v = el.value.trim();
       if (k === 'nome') { if (!v) { el.value = c.nome; return mostraToast('Il nome non può restare vuoto'); } return salvaDato(c, { nome: v }); }
       if (k === 'telefono') return salvaDato(c, { telefono: MB21Lista.componiTelefono('+39', el.value) });   // «+41…» o «0041…» scritti: quel prefisso
+      if (k.startsWith('so_')) { if (LS.soAperta === k.slice(3)) LS.soAperta = null; return salvaQuelloCheSo(c, { so: { [k.slice(3)]: v } }); }   // nota 253: vuota = tolta
+      if (k === 'delicato_nota') return salvaQuelloCheSo(c, { delicato_nota: v });
       return salvaDato(c, { [k]: v || null });
     };
   });
   // Nota Pagine 174: le scelte si scrivono. Ogni campo ha le sue voci ([[valore, nome, nota]], filtrate da ciò che si scrive) e cosa fa quando se ne sceglie una;
   // con un valore e niente scritto, in fondo «Togli». Frecce su e giù tra le voci, Invio sceglie quella accesa, Esc chiude; lasciando il campo si chiude.
   // La Località accetta anche una città fuori elenco («Scrivi … così com'è», con la provincia se è un comune italiano).
-  const L = MB21Lista, x = L.interesseDa(c.area), comp = extra && extra.compleanno;
+  const L = MB21Lista, x = L.interesseDa(c.area), comp = extra && extra.compleanno, qcs = L.quelloCheSo(extra && extra.quello_che_so);
   const tutte = (lista, v) => (v && !lista.some(y => y[0] === v) ? [...lista, [v, v]] : lista);   // valori storici fuori elenco restano scegliibili
   const CAMPI = {
     cat: { voci: () => tutte(L.CATEGORIE.map(k => [k, L.nomeCategoria(k)]), c.categoria), v: c.categoria, togli: false,
@@ -1545,6 +1585,20 @@ function collegaDati(c, extra) {
     lavoro: { voci: () => L.LAVORI, v: extra && extra.lavoro, sceglie: v => salvaDato(c, { lavoro: v || null }) },
     comp: { v: comp, voci: t => { const k = MB21Rubrica.compleannoDaTesto(t); if (!k || k === 'errore') return []; const d = MB21Rubrica.dataCompleanno(k); return [[d, MB21Rubrica.compleannoScritto(d)]]; },
       vuote: 'Scrivi la data: «12/3» o «12/3/2000»', sceglie: v => salvaDato(c, { compleanno: v || null }) },
+    // nota 253: «Quello che so di lui/lei»
+    relazione: { voci: () => L.RELAZIONI, v: qcs.relazione, sceglie: v => salvaQuelloCheSo(c, { relazione: v }) },
+    parla: { voci: () => L.PARLARE_LAVORO, v: qcs.lavoro, sceglie: v => salvaQuelloCheSo(c, { lavoro: v }) },
+    pers: { voci: () => L.PERSONALITA.map(([k, nome]) => [k, nome, qcs.personalita.includes(k) ? (qcs.personalita[0] === k ? 'scelta · principale' : 'scelta') : '']),
+      v: null, togli: false, sceglie: v => v && salvaQuelloCheSo(c, { personalita: L.sceltaPersonalita(qcs.personalita, v) }) },
+    delicato: { voci: () => [['si', 'Sì'], ['no', 'No']], v: qcs.delicato === true ? 'si' : qcs.delicato === false ? 'no' : null,
+      sceglie: v => salvaQuelloCheSo(c, { delicato: v === 'si' ? true : v === 'no' ? false : null }) },
+    so: { voci: () => { const val = valoriCosaSo(c, extra); return vociCosaSo().map(([k, nome]) => [k, nome, val[k] ? '✓ ' + val[k] : L.COSA_SO_DALLA_SCHEDA.includes(k) ? 'nei Dati, qui sopra' : '']); }, v: null, togli: false,
+      sceglie: k => {
+        if (!k) return;
+        const dove = DOVE_NEI_DATI[k];   // Lavoro, Compleanno, Città: si apre il campo che c'è già (un dato solo)
+        if (dove) { const apri = document.querySelector(`#dati-riquadro [data-dt-apri="${dove}"]`), campo = document.querySelector(`#dati-riquadro [data-dt="${dove}"]`);
+          if (apri && apri.onclick) return apri.onclick(); if (campo && campo.focus) campo.focus(); return; }
+        LS.soAperta = k; disegnaDati(c, extra); const r = document.querySelector(`#dati-riquadro [data-dt="so_${k}"]`); if (r && r.focus) r.focus(); } },
     citta: { v: c.citta, libera: true, voci: t => L.cittaSuggerite(t, L.cittaFrequenti(LS.righe, c.user_id), comuniPronti),
       sceglie: async v => salvaDato(c, { citta: v ? L.cittaConProvincia(v, await leggiComuni()) : null }) },
   };
@@ -1629,9 +1683,9 @@ async function salvaDato(c, cambi) {
   if (soloGuardo()) return;
   c = LS.righe.find(x => x.id === c.id) || c;   // la riga com'è adesso (dopo un salvataggio la copia del tocco è vecchia)
   const ex = LS.datiExtra && LS.datiExtra.id === c.id ? LS.datiExtra : {};
-  const vecchio = k => (k === 'account_cliente_dal' ? (LS.account && LS.account.id === c.id ? LS.account.dal : null) : ['compleanno', 'sesso', 'lavoro'].includes(k) ? ex[k] || null : c[k] ?? null);
+  const vecchio = k => (k === 'account_cliente_dal' ? (LS.account && LS.account.id === c.id ? LS.account.dal : null) : ['compleanno', 'sesso', 'lavoro', 'quello_che_so'].includes(k) ? ex[k] || null : c[k] ?? null);
   const prima = Object.fromEntries(Object.keys(cambi).map(k => [k, vecchio(k)]));
-  if (Object.keys(cambi).every(k => (cambi[k] ?? null) === prima[k])) return;
+  if (Object.keys(cambi).every(k => JSON.stringify(cambi[k] ?? null) === JSON.stringify(prima[k]))) return;   // nota 253: anche «Quello che so» (un oggetto)
   const r = await salvaContatto(c, cambi);
   if (r.annullato || r.errore) {   // «Salvo lo stesso?» → no, o niente rete: la scheda torna com'è salvata
     if (r.errore) mostraToast(r.errore === 'categoria' ? 'Dati salvati, la categoria no: riprova.' : 'Non salvato: controlla la connessione e riprova.');
@@ -1660,7 +1714,8 @@ async function salvaDato(c, cambi) {
 // dopo un salvataggio (o un «Annulla»): la copia in memoria e la sezione com'è adesso
 async function dopoDato(c, cambi, rileggi = false) {
   if (rileggi) await aggiornaRiga(c.id);
-  if (LS.datiExtra && LS.datiExtra.id === c.id) for (const k of ['compleanno', 'sesso', 'lavoro']) if (k in cambi) LS.datiExtra[k] = cambi[k];
+  if (LS.datiExtra && LS.datiExtra.id === c.id) for (const k of ['compleanno', 'sesso', 'lavoro', 'quello_che_so']) if (k in cambi) LS.datiExtra[k] = cambi[k];
+  if ('quello_che_so' in cambi) LS.promptDati = null;   // nota 253: anche dopo «Annulla» il prompt si rilegge
   if ('account_cliente_dal' in cambi) LS.account = { id: c.id, dal: cambi.account_cliente_dal ?? null };
   if (!LS.contatto || LS.contatto.id !== c.id) return;
   LS.contatto = LS.righe.find(x => x.id === c.id) || LS.contatto;
@@ -1690,7 +1745,7 @@ const contaContattiFatti = id => dbq('contatti fatti', supa.from('azioni').selec
   .not('esito', 'is', null).not('esito', 'in', '("No Risposta","Telefono spento")').or('esito.neq.Riordino,completata.is.true'));
 async function datiPersonaExtra(c) {
   const [{ data, error }, fatti] = await Promise.all([
-    dbq('dati personali', supa.from('contatti').select('compleanno, sesso, lavoro, codice_amway').eq('id', c.id).maybeSingle()),   // + il codice Amway (nota 031)
+    dbq('dati personali', supa.from('contatti').select('compleanno, sesso, lavoro, codice_amway, quello_che_so').eq('id', c.id).maybeSingle()),   // + il codice Amway (nota 031), «Quello che so» (nota 253)
     contaContattiFatti(c.id),
   ]);
   if (error || !data || LS.contatto !== c || LS.sezione !== 'dati') return;

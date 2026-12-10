@@ -97,7 +97,7 @@ prova('I testi nuovi: ogni segnaposto lo riempie datiPrompt; al Copia resta «no
 
 const pag = leggi('pagina-lista.js');
 prova('La scheda Partner legge anche sesso e nota e li passa a datiPrompt', () => {
-  assert.match(pag, /select\('codice_amway, sesso, note'\)/);
+  assert.match(pag, /select\('codice_amway, sesso, note, lavoro, compleanno, quello_che_so'\)/);   // nota 253: anche «Quello che so»
   assert.match(pag, /const contatto = \{ \.\.\.c, sesso: sch\.data \? sch\.data\.sesso : null, note: /);   // nota 249: con la riga della Lista, per datiRelazione
   assert.match(pag, /oggi, adesso, contatto \}\), \.\.\.MB21Lista\.datiRelazione\(/);
 });
