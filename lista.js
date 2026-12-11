@@ -1008,10 +1008,12 @@
   // Un campo solo nel database, `contatti.quello_che_so` (jsonb, facoltativo): { relazione, lavoro, personalita: [max 2], so: { famiglia: 'riga breve', … },
   // delicato: true/false, delicato_nota }. Scopo (Ignazio): «deve servire soprattutto per un corretto invio a Claude per una risposta precisa del prompt»:
   // tutto entra in {{note_persona}} (datiRelazione); niente contatore; le voci di «Cosa so» vuote diventano domande suggerite.
-  const RELAZIONI = [['famiglia', 'Famiglia'], ['amico', 'Amico stretto'], ['conoscente', 'Conoscente'], ['nuovo', 'Nuovo contatto'], ['ex_collega', 'Ex collega'], ['ex_squadra', 'Ex squadra'], ['lontano', 'Contatto lontano'], ['referral', 'Referral']];
-  // Nota Pagine 255 (Ignazio 11/12/2026: «brevissima connessione… forse neanche si ricordano»): con queste due la persona forse non si ricorda;
-  // nel prompt una riga in più dice a Claude di partire presentandosi e da dove ci si conosce, senza dare per scontato un rapporto
-  const RELAZIONI_DA_RIPRESENTARSI = { ex_squadra: 'ci siamo incrociati nell\'attività, attraverso altre persone della squadra', lontano: 'il rapporto c\'è stato, ma è lontano nel tempo' };
+  const RELAZIONI = [['famiglia', 'Famiglia'], ['amico', 'Amico stretto'], ['conoscente', 'Conoscente'], ['nuovo', 'Nuovo contatto'], ['ex_collega', 'Ex collega'], ['lontano', 'Contatto lontano'], ['referral', 'Referral']];
+  // Nota Pagine 255 (Ignazio 11/12/2026: «brevissima connessione… forse neanche si ricordano»): con «Contatto lontano» la persona forse non si ricorda;
+  // nel prompt una riga in più dice a Claude di partire presentandosi e da dove ci si conosce, senza dare per scontato un rapporto.
+  // «Ex squadra» tolta con la nota 256 (Ignazio 11/12: «lo posso confondere con le attività sportive»): chi l'aveva è passato a «Contatto lontano»
+  // (migrazione 20261211181617); un valore che non è più in elenco si ignora (quelloCheSo)
+  const RELAZIONI_DA_RIPRESENTARSI = { lontano: 'il rapporto c\'è stato, ma è lontano nel tempo' };
   const PARLARE_LAVORO = [['si', 'Sì'], ['se_chiede', 'Se chiede'], ['no', 'No']];
   const PERSONALITA = [['sanguigno', 'Sanguigno'], ['collerico', 'Collerico'], ['melanconico', 'Melanconico'], ['flemmatico', 'Flemmatico']];   // i 4 temperamenti, al massimo 2
   const MAX_PERSONALITA = 2;
