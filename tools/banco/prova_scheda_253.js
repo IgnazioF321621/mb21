@@ -66,7 +66,7 @@ prova('254: «Contatti fatti» sta con i dati dell\'attività, prima del flusso'
 });
 
 prova('Le voci delle scelte, una o due parole', () => {
-  uguale(L.RELAZIONI.map(x => x[1]), ['Famiglia', 'Amico stretto', 'Conoscente', 'Nuovo contatto', 'Ex collega', 'Referral']);
+  uguale(L.RELAZIONI.map(x => x[1]), ['Famiglia', 'Amico stretto', 'Conoscente', 'Nuovo contatto', 'Ex collega', 'Ex squadra', 'Contatto lontano', 'Referral']);   // le due nuove dalla nota 255
   uguale(L.PARLARE_LAVORO.map(x => x[1]), ['Sì', 'Se chiede', 'No']);
   uguale(L.PERSONALITA.map(x => x[1]), ['Sanguigno', 'Collerico', 'Melanconico', 'Flemmatico']);
   uguale(L.COSA_SO.map(x => x[1]), ['Famiglia', 'Lavoro', 'Interessi', 'Sogno / Motivazione', 'Compleanno', 'Città', 'Orari', 'Dubbi']);
@@ -141,6 +141,18 @@ prova('{{note_persona}}: senza niente della 253 resta identico a prima; con i da
   // Lavoro, Compleanno, Città: un dato solo, quello della scheda; una copia in «so» non conta
   const t = L.testoQuelloCheSo({ professione: 'cuoco', quello_che_so: { relazione: 'amico', so: { lavoro: 'altro', citta: 'altrove' } } }, '');
   assert.match(t, /- Lavoro: cuoco\n/); assert.doesNotMatch(t, /altro|altrove/); assert.match(t, /Da scoprire.*dove vive/);
+});
+
+prova('255: «Ex squadra» e «Contatto lontano» nella Relazione; nel prompt la riga «forse non si ricorda», solo con queste due', () => {
+  for (const [k, nome, da] of [['ex_squadra', 'Ex squadra', /incrociati nell'attività/], ['lontano', 'Contatto lontano', /lontano nel tempo/]]) {
+    assert.equal(L.quelloCheSo({ relazione: k }).relazione, k);                                     // si salva come le altre, scelta sola
+    const t = L.testoQuelloCheSo({ quello_che_so: { relazione: k } }, '');
+    assert.match(t, new RegExp('\\n- Relazione: ' + nome + '\\n- Forse non si ricorda di me \\('));
+    assert.match(t, da); assert.match(t, /presentandomi e dicendo da dove ci conosciamo, senza dare per scontato un rapporto/);
+    assert.match(L.quelloCheSoScritto({ relazione: k }), new RegExp('^Relazione: ' + nome + '$'));
+  }
+  for (const k of ['famiglia', 'amico', 'conoscente', 'nuovo', 'ex_collega', 'referral'])
+    assert.doesNotMatch(L.testoQuelloCheSo({ quello_che_so: { relazione: k } }, ''), /non si ricorda/, k);
 });
 
 prova('Il valore del database si pulisce: voci sconosciute fuori, al massimo due personalità, nota del momento delicato solo con Sì', () => {
