@@ -2480,6 +2480,10 @@
 
   .fa-persona { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--superficie-2); border: 1px solid var(--linea); border-radius: var(--raggio-bottone); padding: 4px 6px 4px 12px; margin-top: 6px; font-size: 16px; min-height: 46px; }
   .fa-persona .link { padding: 6px 8px; flex: none; }
+  /* nota Pagine 257: nel foglio Modifica il Contatto ha anche «Scheda» e «Prompt»; il nome si accorcia, i tocchi restano interi (iPhone stretto) */
+  .fa-persona.fa-tocchi > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fa-persona.fa-tocchi .fa-cmd { display: flex; flex: none; }
+  .fa-persona.fa-tocchi .fa-cmd .link { padding: 6px 6px; }
   .fa-ospite { margin: 6px 0 0; width: 100%; background: var(--proposta-tinta); color: var(--proposta); }
 
   /* Mappa (Fase 8) */
@@ -5361,7 +5365,7 @@ async function foglioAzione(id, opz = {}) {
     <div class="campo"><label>${dallaCoda ? 'Telefonata fatta il' : senzaOra ? 'Giorno' : 'Giorno e ora'}</label><div class="ag-due-campi"><input type="date" id="fa-giorno" value="${giorno}"><input type="time" id="fa-ora" value="${ora}"${senzaOra ? ' hidden' : ''}></div>
       ${senzaOra ? `<div class="sotto" style="margin:4px 0 0">Senza orario: sta nei Contatti del giorno. <button type="button" class="link" id="fa-metti-ora">Metti un orario</button></div>` : ''}</div>
     ${dallaCoda ? `<div class="campo"><label id="fa-scelta-titolo"></label><div class="ag-due-campi"><input type="date" id="fa-scelta-giorno" value="${scelta.giorno}"><input type="time" id="fa-scelta-ora" value="${scelta.ora}"></div><div class="sotto" style="margin:4px 0 0">È il giorno in cui lo vedi in Agenda.</div></div>` : ''}
-    ${duraOra ? `<div class="campo"><label>Finisce alle</label><input type="time" id="fa-fine" value="${A.daMinuti(Math.min(1440, A.inMinuti(ora) + duraOra))}"></div>` : ''}
+    ${duraOra ? `<div class="campo" id="fa-fine-campo"${senzaOra ? ' style="display:none"' : ''}><label>Finisce alle</label><input type="time" id="fa-fine" value="${A.daMinuti(Math.min(1440, A.inMinuti(ora) + duraOra))}"></div>` : ''}
     <div id="fa-avviso"></div>
     <div class="campo"><label>Note</label><textarea id="fa-note" rows="2" maxlength="${Math.max(A.MAX_NOTA, (a.note || '').length)}">${esc(a.note || '')}</textarea></div>
     </div>
@@ -5373,6 +5377,7 @@ async function foglioAzione(id, opz = {}) {
   document.body.appendChild(velo);
   const $ = x => velo.querySelector('#' + x);
   const chiudi = () => velo.remove();
+  let cambiato = () => false;   // nota 257: lo definisce più sotto, quando i campi ci sono
   velo.onclick = e => { if (e.target === velo) chiudi(); };
   $('fa-x').onclick = chiudi;
   if ($('fa-no')) $('fa-no').onclick = chiudi;
@@ -5381,9 +5386,13 @@ async function foglioAzione(id, opz = {}) {
   // gli appuntamenti (eliminaAppuntamento: conferma, copia per «Annulla», freccia ↶ e ↷)
   if ($('fa-elimina')) $('fa-elimina').onclick = () => { chiudi(); eliminaAppuntamento({ ...a }, opz.dopo || (() => (typeof apriAgenda === 'function' ? apriAgenda() : null))); };
   const disegnaPersone = () => {
-    const riga = (etichetta, persona, cmd, extra = '') => `<div class="campo"><label>${etichetta}</label>
-      <div class="fa-persona"><span>${persona}</span>${cmd}</div>${extra}</div>`;
-    let h = riga('Contatto <small>l\'esito è suo</small>', esc(st.contatto.nome), '<button class="link" data-cmd="contatto">Cambia</button>');
+    const riga = (etichetta, persona, cmd, extra = '', classe = '') => `<div class="campo"><label>${etichetta}</label>
+      <div class="fa-persona${classe}"><span>${persona}</span>${cmd}</div>${extra}</div>`;
+    // Nota Pagine 257 (Ignazio 11/12/2026, «A»): accanto a «Cambia» due tocchi, «Scheda» (la scheda della persona) e «Prompt» (i prompt pronti per lei,
+    // da copiare: lo stesso foglio della riga Prompt della scheda). Il Prompt si apre sopra questo foglio; per gli Archiviati non c'è (come nella scheda)
+    const conPrompt = typeof foglioPromptDi === 'function' && st.contatto.categoria !== 'Archiviato';
+    let h = riga('Contatto <small>l\'esito è suo</small>', esc(st.contatto.nome), `<span class="fa-cmd"><button class="link" data-cmd="scheda">Scheda</button>${
+      conPrompt ? '<button class="link" data-cmd="prompt">Prompt</button>' : ''}<button class="link" data-cmd="contatto">Cambia</button></span>`, '', ' fa-tocchi');
     if (s.ospite) {
       // con l'ospite scritto a mano e l'azione ancora sul contatto sbagliato, «Portato da» non serve: prima si sposta
       if (st.ospite && !st.portato) h += riga('Ospite <small>scritto a mano</small>', esc(st.ospite), '',
@@ -5395,6 +5404,13 @@ async function foglioAzione(id, opz = {}) {
     $('fa-persone').querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => {
       const cmd = b.dataset.cmd;
       if (cmd === 'togli') { st.portato = null; return disegnaPersone(); }
+      if (cmd === 'prompt') return foglioPromptDi(st.contatto.id);   // nota 257: sopra il foglio, che resta com'è
+      if (cmd === 'scheda') {   // nota 257: la scheda chiude il foglio; se qualcosa è cambiato e non salvato, prima si chiede
+        if (cambiato() && !await chiediConferma('Apro la scheda senza salvare?', 'Le modifiche di questo foglio non sono ancora salvate.', 'Apri senza salvare', false, '', 'Resta qui')) return;
+        chiudi();
+        if (ST.tab === 'lista' && LS.contatto && LS.contatto.id === st.contatto.id) return;   // aperto dalla sua scheda: è già lì sotto
+        return apriContattoDa(st.contatto.id, opz.ritorno || (['agenda', 'oggi'].includes(ST.tab) ? ST.tab : null));
+      }
       const scelto = await sceltaContatto(cmd === 'ospite' ? 'Chi è l\'ospite?' : cmd === 'portato' ? 'Portato da' : 'Contatto',
         cmd === 'ospite' ? st.ospite : '', [st.contatto.id]);
       if (!scelto) return;
@@ -5449,13 +5465,26 @@ async function foglioAzione(id, opz = {}) {
   if (!contatto) velo.querySelectorAll('#fa-sottotipi button').forEach(b => b.onclick = () => { st.sottotipo = b.dataset.v; disegnaScelte(); });   // nota 192: per un Contatto li collega disegnaScelte
   disegnaPersone();
   disegnaScelte();
+  // nota 257: qualcosa toccato e non salvato? (per «Scheda», che chiude il foglio)
+  const iniziali0 = { contatto: st.contatto.id, portato: st.portato ? st.portato.id : null, ospite: st.ospite, sottotipo: st.sottotipo, esito: st.esito,
+    giorno: $('fa-giorno').value, ora: $('fa-ora').value, fine: $('fa-fine') ? $('fa-fine').value : null, note: $('fa-note').value,
+    sceltaGiorno: $('fa-scelta-giorno') ? $('fa-scelta-giorno').value : null, sceltaOra: $('fa-scelta-ora') ? $('fa-scelta-ora').value : null };
+  cambiato = () => {
+    const ora = { contatto: st.contatto.id, portato: st.portato ? st.portato.id : null, ospite: st.ospite, sottotipo: st.sottotipo, esito: st.esito,
+      giorno: $('fa-giorno').value, ora: $('fa-ora').value, fine: $('fa-fine') ? $('fa-fine').value : null, note: $('fa-note').value,
+      sceltaGiorno: $('fa-scelta-giorno') ? $('fa-scelta-giorno').value : null, sceltaOra: $('fa-scelta-ora') ? $('fa-scelta-ora').value : null };
+    return JSON.stringify(ora) !== JSON.stringify(iniziali0) || !!st.conOra || !!(st.elenco && st.elenco.cambiato());
+  };
   const duraScelta = () => {
     if (!duraOra || !$('fa-fine')) return duraOra;
     const d = A.inMinuti($('fa-fine').value) - A.inMinuti($('fa-ora').value);
     return d > 0 ? d : 0;
   };
   if ($('fa-metti-ora')) $('fa-metti-ora').onclick = () => {   // da «senza orario» a un'ora: la telefonata entra anche in Agenda
-    st.conOra = true; $('fa-ora').hidden = false; $('fa-ora').value = '18:30'; $('fa-metti-ora').remove(); avvisaFa();
+    st.conOra = true; $('fa-ora').hidden = false; $('fa-ora').value = '18:30'; $('fa-metti-ora').remove();
+    // nota 257: senza orario «Finisce alle» non si vede (mostrava 00:15); con l'ora messa ricompare, con la stessa durata
+    if ($('fa-fine')) { $('fa-fine').value = A.daMinuti(Math.min(1440, A.inMinuti('18:30') + duraOra)); $('fa-fine-campo').style.display = ''; }
+    avvisaFa();
   };
   const avvisaFa = () => {
     if (senzaOra && !st.conOra) { $('fa-avviso').innerHTML = ''; return; }   // senza orario niente «a quest'ora hai già…»

@@ -818,16 +818,29 @@ function rigaPromptIn(posto, c, scheda) {
 // perché il foglio dell'impegno si ridisegna). `categoria` se si sa già: per gli Archiviati niente riga e niente lettura (dalla nota 249 le altre categorie
 // hanno «Riprendere la relazione»).
 let RIGA_PROMPT = null;
-async function mettiRigaPrompt(posto, contattoId, categoria) {
-  if (!posto || !contattoId || categoria === 'Archiviato') return;
+async function rigaPerPrompt(contattoId) {   // la riga della Lista, già in memoria o letta (null se non c'è)
   let c = LS.righe.find(x => x.id === contattoId);
   if (!c && RIGA_PROMPT && RIGA_PROMPT.c.id === contattoId && Date.now() - RIGA_PROMPT.il < 60000) c = RIGA_PROMPT.c;
   if (!c) {
     const { data, error } = await dbq('riga della lista', supa.from('contatti_lista').select(COLONNE_LISTA).eq('id', contattoId).maybeSingle());
-    if (error || !data) return;
+    if (error || !data) return null;
     c = data; RIGA_PROMPT = { c, il: Date.now() };
   }
-  rigaPromptIn(posto, c, false);
+  return c;
+}
+async function mettiRigaPrompt(posto, contattoId, categoria) {
+  if (!posto || !contattoId || categoria === 'Archiviato') return;
+  const c = await rigaPerPrompt(contattoId);
+  if (c) rigaPromptIn(posto, c, false);
+}
+// Nota Pagine 257 (Ignazio 11/12/2026, «A»): «Prompt» nel foglio della telefonata (foglioAzione, index.html) apre subito i prompt pronti per quella persona,
+// gli stessi della riga Prompt della scheda (foglioPrompt). Senza prompt per il suo momento lo dice.
+async function foglioPromptDi(contattoId) {
+  const c = contattoId ? await rigaPerPrompt(contattoId) : null;
+  if (!c) return mostraToast('Prompt non caricati: riprova.');
+  const stato = statoPromptDi(c), voci = stato ? MB21Lista.vociPrompt(await leggiPrompt(), stato) : [];
+  if (!voci.length) return mostraToast(c.categoria === 'Archiviato' ? 'Per un nome archiviato non ci sono prompt' : 'Per questa persona adesso non ci sono prompt');
+  return foglioPrompt(c);
 }
 // dopo «Copia» e dopo «Salva nella scheda»: la riga si aggiorna dove si vede (compare o sparisce «Incolla la risposta di Claude»)
 function aggiornaRighePrompt(c) {

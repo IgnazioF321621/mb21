@@ -18,7 +18,7 @@ prova('Una funzione sola: la scheda usa rigaPromptIn con gli id di sempre (#prom
 });
 
 prova('mettiRigaPrompt: niente riga né lettura per gli Archiviati (dalla nota 249 le altre categorie hanno «Riprendere la relazione»); la riga della Lista dalla memoria, se no una riga letta', () => {
-  const f = pag.slice(pag.indexOf('async function mettiRigaPrompt('), pag.indexOf('function aggiornaRighePrompt('));
+  const f = pag.slice(pag.indexOf('async function rigaPerPrompt('), pag.indexOf('function aggiornaRighePrompt('));   // nota 257: la lettura della riga in rigaPerPrompt, condivisa con foglioPromptDi
   assert.match(f, /if \(!posto \|\| !contattoId \|\| categoria === 'Archiviato'\) return;/);
   assert.match(f, /LS\.righe\.find\(x => x\.id === contattoId\)/);
   assert.match(f, /from\('contatti_lista'\)\.select\(COLONNE_LISTA\)\.eq\('id', contattoId\)\.maybeSingle\(\)/);
