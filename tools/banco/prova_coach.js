@@ -208,6 +208,10 @@ prova('Coach corto: Relazione un fumetto solo, niente chat; No Interesse chiede 
   assert.deepEqual(r.salvati, [{ chiave: 'obiezioni', risposta: ['Non ho tempo'] }]);                        // l'obiezione si segna
   assert.equal(C.corta(B, 'Sconosciuto', nomi, 0, {}), null);
   assert.equal(C.corta(null, 'PM Fissato', nomi, 0, {}), null);
+  // nota Azioni 085 (Ignazio 11/12, scelta B): «Relazione» con Partner e Clienti senza frasi nella loro batteria → niente chat (nessun fumetto vuoto)
+  assert.equal(C.situazione('Contatto', 'Telefonata', 'Partner', 'Relazione'), 'telefonata_partner');
+  assert.equal(C.corta({ ...B, reazione: { Richiamare: B.reazione.Richiamare || [[{ c: 'x' }]] } }, 'Relazione', nomi, 0, { sit: 'telefonata_partner' }), null);
+  assert.equal(C.monta('telefonata_cliente', { ...B, reazione: {} }, 'Relazione', nomi, 0, {}), null);
 });
 
 prova('Coach corto, incontro fissato: un tocco sull\'obiezione e solo dove ripassarla (tolti «l\'hai superata» e la risposta del manuale, 01/10; «Ripassa» anche qui, 02/10)', async () => {
