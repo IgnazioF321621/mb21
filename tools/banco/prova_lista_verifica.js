@@ -495,7 +495,7 @@ prova('L7: nome nuovo dal «+»: si rilegge solo la riga di quella persona (il n
     aggiornaRiga: async id => { letture.push(id); }, ricaricaERidisegna: () => Promise.resolve(), mostraToast() {}, chiediConferma: async () => true, domandaInvito() {}, azionePiu() {},
     document: { createElement: () => { const n = new Nodo(); fogli.push(n); return n; }, body: { appendChild() {} } } };
   vm.createContext(ctx);
-  vm.runInContext([CONTA[0], PL.match(/^const testoDoppioni = .*$/m)[0], pezzo(PL, 'async function doppioniDi'), pezzo(PL, 'async function salvaNomeNuovo'), pezzo(PL, 'function campoInteresse') + '\n' + pezzo(PL, 'function collegaInteresse') + '\n' + pezzo(PL, 'function apriModulo') + '\n' + pezzo(PL, 'function tendinaCategoriaHtml'), pezzo(IDX, 'function tendina5Html'), pezzo(IDX, 'function collegaTendine5'), 'this.apri = apriModulo;'].join('\n'), ctx);   // L9: il nome nuovo passa da salvaNomeNuovo
+  vm.runInContext([CONTA[0], PL.match(/^const testoDoppioni = .*$/m)[0], pezzo(PL, 'function chiediDoppioni'), pezzo(PL, 'async function doppioniDi'), pezzo(PL, 'async function salvaNomeNuovo'), pezzo(PL, 'function campoInteresse') + '\n' + pezzo(PL, 'function collegaInteresse') + '\n' + pezzo(PL, 'function apriModulo') + '\n' + pezzo(PL, 'function tendinaCategoriaHtml'), pezzo(IDX, 'function tendina5Html'), pezzo(IDX, 'function collegaTendine5'), 'this.apri = apriModulo;'].join('\n'), ctx);   // L9: il nome nuovo passa da salvaNomeNuovo
   // nuovo
   ctx.apri(null, {}); let f = fogli.pop(), $ = id => f.querySelector('#' + id);
   $('f-nome').value = 'Persona Nuova'; $('f-cat').value = 'Prospect'; $('f-cat').onchange();
@@ -621,15 +621,15 @@ prova('L9: un nome nuovo da ogni strada passa da salvaNomeNuovo: «Salvo lo stes
   const ctx = { MB21Lista: L, ST: { utente: { id: 'io' } }, risposta: true, LS: { righe: [{ id: 'x', user_id: 'io', nome: 'Persona Doppia', telefono: '+393330000009', categoria: 'Archiviato' }] },
     chiediConferma: async (t, testo, si) => { domande.push([t, testo, si]); return ctx.risposta; }, supa: { from: () => q }, dbq: (_, p) => p, aggiornaRiga: async id => { letture.push(id); } };
   vm.createContext(ctx);
-  vm.runInContext([PL.match(/^const testoDoppioni = .*$/m)[0], pezzo(PL, 'async function doppioniDi'), pezzo(PL, 'async function salvaNomeNuovo'), 'this.salva = salvaNomeNuovo;'].join('\n'), ctx);
+  vm.runInContext([PL.match(/^const testoDoppioni = .*$/m)[0], pezzo(PL, 'function chiediDoppioni'), pezzo(PL, 'async function doppioniDi'), pezzo(PL, 'async function salvaNomeNuovo'), 'this.salva = salvaNomeNuovo;'].join('\n'), ctx);
   let e = await ctx.salva({ user_id: 'io', nome: 'Persona Nuova', telefono: '+393330000001', categoria: 'Prospect' });
   assert.equal(e.riga.id, 'n1'); assert.equal(domande.length, 0); uguale(letture, ['n1']);
   ctx.risposta = false;
   e = await ctx.salva({ user_id: 'io', nome: 'persona doppia', telefono: null, categoria: 'Prospect' });   // archiviata, stesso nome: si chiede
-  assert.equal(e.annullato, true); uguale(domande[0], ['Salvo lo stesso?', 'Attenzione: tra i tuoi nomi c\'è già Persona Doppia · +393330000009.', 'Salva lo stesso']);
+  assert.equal(e.annullato, true); uguale(domande[0], ['Salvo lo stesso?', 'Attenzione: tra i tuoi nomi c\'è già Persona Doppia · +393330000009 (stesso nome).', 'Salva lo stesso']);
   assert.equal(inseriti.length, 1);
   // le strade: il «+» della Lista, «Scegli dalla tua lista», la Cerchia del Benvenuto
-  assert.match(PL, /esito = await salvaNomeNuovo\(riga\);/);
+  assert.match(PL, /esito = await salvaNomeNuovo\(riga, \{ apri: poi\.salvato \? 'Scegli questa' : 'Apri la scheda' \}\);/);   // nota 259
   // nota 094 M7: dall'Agenda lo stesso modulo «Nuovo contatto» (che salva con salvaNomeNuovo), con il nome e Prospect già scelti
   assert.match(IDX, /apriModulo\(null, \{ nome: t, categoria: 'Prospect', salvato: riga => chiudi\(riga\), chiuso: \(\) => \{ n\.disabled = false; \} \}\);/);
   assert.match(leggi('pagina-benvenuto.js'), /const esito = await salvaNomeNuovo\(\{ user_id: ST\.utente\.id, nome, telefono, categoria: 'Prospect' \}\);/);

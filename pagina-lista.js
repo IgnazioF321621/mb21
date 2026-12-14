@@ -152,7 +152,30 @@ async function nomiDellaLista() {
 // Il «+» della Lista, «Scegli dalla tua lista» (Agenda) e la Cerchia del Benvenuto salvano con la stessa funzione: l'avviso dei doppioni
 // «Salvo lo stesso?» (stesso nome o stesso numero, archiviati compresi), il salvataggio, la riga nuova nella copia della Lista (compare subito).
 // La rubrica salva a blocchi e tiene il suo controllo sui numeri (preparaImport), sulla stessa Lista.
-const testoDoppioni = (doppi, utenteId) => `Attenzione: ${utenteId === ST.utente.id ? 'tra i tuoi nomi' : 'tra i nomi di questo partner'} c'è già ${doppi.slice(0, 3).map(d => `${d.nome}${d.telefono ? ' · ' + d.telefono : ''}`).join(', ')}.`;
+// Nota Pagine 259: accanto a ogni doppione il perché («stesso numero, nome diverso»…), così si sa cosa cercare nella Lista
+const testoDoppioni = (doppi, utenteId, cerco = {}) => `Attenzione: ${utenteId === ST.utente.id ? 'tra i tuoi nomi' : 'tra i nomi di questo partner'} c'è già ${doppi.slice(0, 3).map(d => `${d.nome}${d.telefono ? ' · ' + d.telefono : ''} (${MB21Lista.motivoDoppione(d, cerco)})`).join(', ')}.`;
+// «Salvo lo stesso?» del nome nuovo con, sotto ogni doppione, un tasto che porta alla scheda che c'è già (nota 259): `apri` = il nome del tasto
+// («Apri la scheda», o «Scegli questa» per l'appuntamento); senza, la domanda di sempre. → true (salva) · false (annulla) · { esistente: riga }
+function chiediDoppioni(doppi, utenteId, cerco, apri) {
+  if (!apri) return chiediConferma('Salvo lo stesso?', testoDoppioni(doppi, utenteId, cerco), 'Salva lo stesso');
+  return new Promise(risolvi => {
+    const velo = document.createElement('div');
+    velo.className = 'velo';
+    velo.style.zIndex = 30;   // sopra il modulo del nome nuovo
+    const chi = utenteId === ST.utente.id ? 'Tra i tuoi nomi' : 'Tra i nomi di questo partner';
+    velo.innerHTML = `<div class="foglio"><h3>Salvo lo stesso?</h3><p>${chi} c'è già:</p>
+      ${doppi.slice(0, 3).map((d, i) => `<div class="riquadro" style="margin:8px 0;padding:10px 12px"><b>${esc(d.nome)}</b>${d.telefono ? ' · ' + esc(d.telefono) : ''}
+        <div class="sotto" style="margin:2px 0 6px">${esc(MB21Lista.motivoDoppione(d, cerco))}</div><button type="button" class="link" data-doppione="${i}">${esc(apri)}</button></div>`).join('')}
+      <button class="primario" id="cf-si">Salva lo stesso</button>
+      <button class="link" id="cf-no">Annulla</button></div>`;
+    document.body.appendChild(velo);
+    const fine = v => { velo.remove(); risolvi(v); };
+    velo.onclick = e => { if (e.target === velo) fine(false); };
+    velo.querySelector('#cf-no').onclick = () => fine(false);
+    velo.querySelector('#cf-si').onclick = () => fine(true);
+    velo.querySelectorAll('[data-doppione]').forEach(b => b.onclick = () => fine({ esistente: doppi[+b.dataset.doppione] }));
+  });
+}
 // i nomi uguali: dalla Lista già letta; se non c'è (la Cerchia, all'inizio), due letture piccole con la stessa regola
 async function doppioniDi({ nome, telefono, utenteId }) {
   if (LS.righe.length) return MB21Lista.trovaDoppioni(LS.righe, { nome, telefono, utenteId });
@@ -162,10 +185,14 @@ async function doppioniDi({ nome, telefono, utenteId }) {
   const trovati = (await Promise.all(cerche.map(q => dbq('doppioni', q)))).flatMap(r => (r.error ? [] : r.data || []));
   return MB21Lista.trovaDoppioni(trovati, { nome, telefono, utenteId });
 }
-// → { riga } (salvato: id, user_id, nome, telefono, categoria) · { annullato: true } · { errore }
-async function salvaNomeNuovo(riga) {
+// → { riga } (salvato: id, user_id, nome, telefono, categoria) · { annullato: true } · { annullato: true, esistente } (nota 259: scelto il doppione) · { errore }
+async function salvaNomeNuovo(riga, { apri } = {}) {
   const doppi = await doppioniDi({ nome: riga.nome, telefono: riga.telefono, utenteId: riga.user_id });
-  if (doppi.length && !await chiediConferma('Salvo lo stesso?', testoDoppioni(doppi, riga.user_id), 'Salva lo stesso')) return { annullato: true };
+  if (doppi.length) {
+    const r = await chiediDoppioni(doppi, riga.user_id, { nome: riga.nome, telefono: riga.telefono }, apri);
+    if (r && r.esistente) return { annullato: true, esistente: r.esistente };
+    if (!r) return { annullato: true };
+  }
   const { data, error } = await dbq('nuovo contatto', supa.from('contatti').insert(riga).select('id, user_id, nome, telefono, categoria').single());
   if (error || !data) return { errore: error || true };
   await aggiornaRiga(data.id);
@@ -1648,8 +1675,8 @@ function collegaDati(c, extra) {
     const posto = document.getElementById('dt-account');
     if (dal === undefined || !posto || LS.contatto !== c) return;
     posto.innerHTML = `<small>Cliente con account</small><div class="dt-pil"><button type="button" data-acc="si" class="${dal ? 'si' : ''}">Sì</button><button type="button" data-acc="no" class="${dal ? '' : 'si'}">No</button></div>
-      ${dal ? `<div style="margin-top:8px"><small>Dal</small><input type="date" data-acc-dal value="${esc(dal)}" max="${MB21Coda.oggiRoma()}"></div>` : ''}
-      <div class="vn-aiuto">Ordina dal suo account quando vuole: nessuna telefonata di riordino.</div>`;
+      ${dal ? `<div style="margin-top:8px"><small>Dal</small><input type="date" data-acc-dal value="${esc(dal)}" max="${MB21Coda.oggiRoma()}"></div>
+      <div class="vn-aiuto">Ordina dal suo account quando vuole: nessuna telefonata di riordino.</div>` : ''}`;   // nota 258: la frase solo con «Sì»
     posto.querySelectorAll('[data-acc]').forEach(x => { x.onclick = () => {
       const si = x.dataset.acc === 'si';
       if (si === !!dal) return;
@@ -2626,8 +2653,8 @@ function apriModulo(c, poi = {}) {
   // Nota Pagine 080 (Ignazio 24/10: «non è un cliente da oggi, è un cliente da anni»): con «Sì» la data «dal» si vede e si cambia (mai nel futuro)
   const campoAccount = `<div class="campo" id="f-account-campo"><label>Cliente con account</label>
       <div class="vn-quando"><button type="button" data-account="si">Sì</button><button type="button" data-account="no">No</button></div>
-      <div id="f-account-dal-posto" style="margin-top:8px"><label>Dal</label><input id="f-account-dal" type="date" max="${MB21Coda.oggiRoma()}"></div>
-      <div class="vn-aiuto">Ordina dal suo account quando vuole: nessuna telefonata di riordino.</div></div>`;
+      <div id="f-account-dal-posto" style="margin-top:8px"><label>Dal</label><input id="f-account-dal" type="date" max="${MB21Coda.oggiRoma()}">
+      <div class="vn-aiuto">Ordina dal suo account quando vuole: nessuna telefonata di riordino.</div></div></div>`;   // nota 258: la frase sta col «Dal», quindi si vede solo con «Sì»
   const datiPersona = `<h4 class="mc-t">Dati personali</h4><div class="riquadro mc-g">
     ${MB21Lista.DATI_PERSONA.map(([k]) => campiPersona[k]).join('\n')}
     </div>`;
@@ -2739,7 +2766,13 @@ function apriModulo(c, poi = {}) {
     if (compleannoLetto) { riga.compleanno = MB21Rubrica.dataCompleanno(compleanno); riga.sesso = $('f-sesso').value || null; riga.lavoro = $('f-lavoro').value || null; }
     riga.user_id = proprietario;
     $('invia').disabled = true;
-    const esito = await salvaNomeNuovo(riga);   // L9: doppioni, salvataggio, riga nuova nella Lista
+    const esito = await salvaNomeNuovo(riga, { apri: poi.salvato ? 'Scegli questa' : 'Apri la scheda' });   // L9: doppioni, salvataggio, riga nuova nella Lista
+    if (esito.esistente) {   // nota 259: invece del doppione, la scheda che c'è già (per l'appuntamento: quella persona)
+      chiudi();
+      const gia = LS.righe.find(x => x.id === esito.esistente.id) || esito.esistente;
+      if (poi.salvato) return poi.salvato(gia);
+      return apriContattoDa(gia.id, ['agenda', 'oggi'].includes(ST.tab) ? ST.tab : null);
+    }
     if (esito.annullato) { $('invia').disabled = false; return; }
     if (esito.errore) { $('invia').disabled = false; return mostraToast('Non salvato: controlla la connessione e riprova.'); }
     chiudi();
@@ -2783,7 +2816,7 @@ async function salvaContatto(c, cambi, { senzaDoppioni = false } = {}) {
   if (riga.citta && !/[()]/.test(riga.citta)) riga.citta = MB21Lista.cittaConProvincia(riga.citta, await leggiComuni());
   if (!senzaDoppioni && (riga.nome || riga.telefono)) {
     const doppi = MB21Lista.trovaDoppioni(LS.righe, { nome: riga.nome || '', telefono: riga.telefono || '', utenteId: c.user_id, escludiId: c.id });
-    if (doppi.length && !await chiediConferma('Salvo lo stesso?', testoDoppioni(doppi, c.user_id), 'Salva lo stesso')) return { annullato: true };
+    if (doppi.length && !await chiediConferma('Salvo lo stesso?', testoDoppioni(doppi, c.user_id, { nome: riga.nome || c.nome, telefono: riga.telefono || c.telefono }), 'Salva lo stesso')) return { annullato: true };
   }
   const cat = 'categoria' in riga ? riga.categoria : c.categoria;
   const archiviare = 'categoria' in riga && cat === 'Archiviato' && c.categoria !== 'Archiviato';
