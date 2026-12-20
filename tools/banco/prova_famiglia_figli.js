@@ -46,9 +46,9 @@ const nomiVoci = (D, k) => vociDi(D, k).map(v => v.innerHTML.match(/<span>(.*?)<
 const P = { id: 'c1', user_id: 'io', nome: 'Persona Finta', categoria: 'Prospect', telefono: '+393330000001' };
 
 prova('Le voci: Sposato/a e Fidanzato/a seguono il Sesso; Convivente e Single restano uguali', () => {
-  uguale(L.vociStatoFamiglia('F').map(x => x[1]), ['Sposata', 'Convivente', 'Fidanzata', 'Single']);
-  uguale(L.vociStatoFamiglia('M').map(x => x[1]), ['Sposato', 'Convivente', 'Fidanzato', 'Single']);
-  uguale(L.vociStatoFamiglia(null).map(x => x[1]), ['Sposato/a', 'Convivente', 'Fidanzato/a', 'Single']);
+  uguale(L.vociStatoFamiglia('F').map(x => x[1]), ['Sposata', 'Convivente', 'Fidanzata', 'Single', 'Separata', 'Divorziata', 'Vedova']);
+  uguale(L.vociStatoFamiglia('M').map(x => x[1]), ['Sposato', 'Convivente', 'Fidanzato', 'Single', 'Separato', 'Divorziato', 'Vedovo']);
+  uguale(L.vociStatoFamiglia(null).map(x => x[1]), ['Sposato/a', 'Convivente', 'Fidanzato/a', 'Single', 'Separato/a', 'Divorziato/a', 'Vedovo/a']);
   uguale(L.FIGLI.map(x => x[1]), ['Sì', 'No']);
   uguale(L.QUANTI_FIGLI.map(x => x[1]), ['1', '2', '3', '4', '5 o più']);
 });
@@ -61,9 +61,9 @@ prova('Nella scheda: Famiglia e Figli sono elenchi a scendere (▾), niente past
   assert.match(h, /<small>Famiglia<\/small><button type="button" class="dt-val dt-vuota" data-dt-apri="fam_stato" tabindex="0">aggiungi <em>▾<\/em>/);
   assert.match(h, /<small>Figli<\/small>/); assert.match(h, /<small>Note sulla famiglia<\/small>/);
   assert.doesNotMatch(h, /data-dt-apri="figli_quanti"|dt-pil/);
-  uguale(nomiVoci(D, 'fam_stato'), ['Sposata', 'Convivente', 'Fidanzata', 'Single']);
-  uguale(nomiVoci(datiVeri(P, null, 'M'), 'fam_stato'), ['Sposato', 'Convivente', 'Fidanzato', 'Single']);
-  uguale(nomiVoci(datiVeri(P, null, null), 'fam_stato'), ['Sposato/a', 'Convivente', 'Fidanzato/a', 'Single']);
+  uguale(nomiVoci(D, 'fam_stato'), ['Sposata', 'Convivente', 'Fidanzata', 'Single', 'Separata', 'Divorziata', 'Vedova']);
+  uguale(nomiVoci(datiVeri(P, null, 'M'), 'fam_stato'), ['Sposato', 'Convivente', 'Fidanzato', 'Single', 'Separato', 'Divorziato', 'Vedovo']);
+  uguale(nomiVoci(datiVeri(P, null, null), 'fam_stato'), ['Sposato/a', 'Convivente', 'Fidanzato/a', 'Single', 'Separato/a', 'Divorziato/a', 'Vedovo/a']);
 });
 
 prova('Un tocco e si salva in `quello_che_so`: Famiglia, Figli, Quanti; con «No» Quanti sparisce e si toglie; «Togli» svuota', async () => {
@@ -104,6 +104,8 @@ prova('{{note_persona}} e «Scarica la mia lista»: la famiglia a parole in una 
   assert.match(t, /\n- Famiglia: sposata, 2 figli, il più grande va al liceo\n/);
   assert.doesNotMatch(t, /persone care della sua famiglia/);   // la famiglia non è più tra le cose da scoprire
   assert.equal(L.famigliaScritta(L.quelloCheSo({ famiglia_stato: 'single', figli: 'no' }), 'M'), 'single, senza figli');
+  assert.equal(L.famigliaScritta(L.quelloCheSo({ famiglia_stato: 'vedovo', figli: 'si', figli_quanti: '3' }), 'F'), 'vedova, 3 figli');
+  assert.equal(L.famigliaScritta(L.quelloCheSo({ famiglia_stato: 'divorziato' }), null), 'divorziato/a');
   assert.equal(L.famigliaScritta(L.quelloCheSo({ figli: 'si', figli_quanti: '1' }), null), '1 figlio');
   assert.equal(L.famigliaScritta(L.quelloCheSo({ figli: 'si', figli_quanti: '5+' }), null), '5 o più figli');
   assert.equal(L.famigliaScritta(L.quelloCheSo({ famiglia_stato: 'convivente', figli: 'si' }), 'F'), 'convivente, con figli');
