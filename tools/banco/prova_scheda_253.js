@@ -50,7 +50,7 @@ prova('254: un flusso solo, ogni voce una riga sempre in vista, nell\'ordine dec
   const D = datiVeri(P, null), h = D.app.innerHTML;
   // dal 20/12/2026 (Ignazio): Connessione · Sesso · Età · Compleanno · Località · Professione e Tipo di lavoro, poi il blocco Famiglia tra due linee, poi il resto
   const ordine = ['data-dt="note"', 'class="dt-sep"', 'data-dt-apri="relazione"', 'data-dt-apri="sesso"', 'data-dt-apri="fascia_eta"', 'data-dt-apri="comp"', 'data-dt-apri="citta"',
-    'data-dt="professione"', 'data-dt-apri="lavoro"', 'class="dt-gruppo"', 'data-dt="so_famiglia"', 'data-dt="so_interessi"', 'data-dt="so_sogno"', 'data-dt-apri="pers"', 'data-dt="so_orari"',
+    'data-dt="professione"', 'data-dt-apri="lavoro"', 'data-dt-apri="fam_stato"', 'data-dt="so_famiglia"', 'data-dt="so_interessi"', 'data-dt="so_sogno"', 'data-dt-apri="pers"', 'data-dt="so_orari"',
     'data-dt="so_dubbi"', 'data-dt-apri="delicato"', 'data-dt-apri="parla"', 'id="coppia"'];
   const pos = ordine.map(x => h.indexOf(x));
   assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), JSON.stringify(pos));

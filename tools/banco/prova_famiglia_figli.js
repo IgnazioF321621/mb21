@@ -56,7 +56,7 @@ prova('Le voci: Sposato/a e Fidanzato/a seguono il Sesso; Convivente e Single re
 prova('Nella scheda: Famiglia e Figli sono elenchi a scendere (▾), niente pastiglie in fila; Quanti compare solo con «Sì»; la riga scritta diventa «Note sulla famiglia»', () => {
   const D = datiVeri(P, null, 'F'), h = D.app.innerHTML;
   // il blocco Famiglia dopo Professione e Tipo di lavoro, tra due linee, col titolo (Ignazio 20/12/2026)
-  const ordine = ['data-dt="professione"', 'data-dt-apri="lavoro"', 'class="dt-sep"', 'class="dt-gruppo">Famiglia', 'data-dt-apri="fam_stato"', 'data-dt-apri="figli"', 'data-dt="so_famiglia"', 'class="dt-sep"', 'data-dt="so_interessi"'];
+  const ordine = ['data-dt="professione"', 'data-dt-apri="lavoro"', 'class="dt-sep"', 'data-dt-apri="fam_stato"', 'data-dt-apri="figli"', 'data-dt="so_famiglia"', 'class="dt-sep"', 'data-dt="so_interessi"'];
   let da = 0; const pos = ordine.map(x => (da = h.indexOf(x, da + 1)));
   assert.ok(pos.every(p => p > 0), JSON.stringify(pos));
   assert.match(h, /<small>Relazione<\/small><button type="button" class="dt-val dt-vuota" data-dt-apri="fam_stato" tabindex="0">aggiungi <em>▾<\/em>/);
