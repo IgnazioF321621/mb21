@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
 const A = require('../../agenda.js'), R = require('../../report.js');
-const MIGR = leggi('supabase/migrations/20261220152342_esito_relazione_a_riconnessione.sql');
+const MIGR = leggi('supabase/migrations/20261220153044_esito_relazione_a_riconnessione.sql');
 let ok = 0;
 const prova = (nome, fn) => { fn(); ok++; console.log('OK  ' + nome); };
 
