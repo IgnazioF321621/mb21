@@ -47,8 +47,9 @@
   // Filtri: All (solo Admin) · Tutti · Prospect · Partner · Clienti · Altri ▾ (Ex Partner/Cliente · Non collegato · Archiviati · Senza categoria).
   // Lista Nomi L1 (Ignazio 23/10): la prima pillola si chiama «Tutti» (la chiave resta 'lista') e «Ex» ha le stesse parole del modulo.
   const FILTRI = {
-    all:      { etichetta: 'All', soloAdmin: true, tutti: true, prova: r => r.categoria !== 'Archiviato' },
-    lista:    { etichetta: 'Tutti', prova: r => r.categoria !== 'Archiviato' },
+    // Nota Pagine 261 (Ignazio 20/12: «il contatore tutti deve riguardare proprio tutti»): anche gli archiviati, in fondo all'elenco
+    all:      { etichetta: 'All', soloAdmin: true, tutti: true, prova: () => true },
+    lista:    { etichetta: 'Tutti', prova: () => true },
     prospect: { etichetta: 'Prospect', prova: r => r.categoria === 'Prospect' },
     // Nota Pagine 197 (Ignazio 24/11: «se io lo cerco tra i partner, non c'è»): il partner segnato inattivo (eInattivo, nota 196) sta tra i Partner e non tra gli Ex.
     // `codici`: il Set degli id delle schede con il codice Amway (le righe della Lista non lo portano con sé)
@@ -93,16 +94,16 @@
   const diChi = (r, utenteId) => (Array.isArray(utenteId) ? utenteId.includes(r.user_id) : r.user_id === utenteId);
 
   // righe: tutte quelle visibili all'utente (per l'Admin: di tutti i partner)
-  // Con un testo in «Cerca», «Lista» e «All» trovano anche gli archiviati, in fondo (nota Pagine 012, Ignazio 05/10/2026: chi non trovava
-  // un nome messo da parte lo inseriva di nuovo). Senza testo gli archiviati restano fuori, come prima.
+  // «Tutti» e «All» comprendono anche gli archiviati, in fondo: con un testo in «Cerca» dalla nota Pagine 012 (Ignazio 05/10/2026: chi non trovava un nome
+  // messo da parte lo inseriva di nuovo), sempre dalla nota 261. `senzaArchiviati` (solo «Scarica nomi e numeri»): senza testo li lascia fuori, come prima.
   const eArchiviato = r => r.categoria === 'Archiviato';
-  function filtraContatti(righe, { filtro = 'lista', testo = '', utenteId, admin = false, oggi, ordine = 'az', codici } = {}) {
+  function filtraContatti(righe, { filtro = 'lista', testo = '', utenteId, admin = false, oggi, ordine = 'az', codici, senzaArchiviati = false } = {}) {
     const f = FILTRI[filtro] || FILTRI.lista;
     const tutti = f.tutti && admin;
-    const ancheArchiviati = !!piega(testo) && (f === FILTRI.lista || f === FILTRI.all);
+    const viaArchiviati = senzaArchiviati && !piega(testo) && (f === FILTRI.lista || f === FILTRI.all);
     const dopo = confrontoPer(ordine, oggi);
     return righe
-      .filter(r => (tutti || diChi(r, utenteId)) && (f.prova(r, codici) || (ancheArchiviati && eArchiviato(r))) && corrisponde(r, testo))
+      .filter(r => (tutti || diChi(r, utenteId)) && f.prova(r, codici) && !(viaArchiviati && eArchiviato(r)) && corrisponde(r, testo))
       .sort((a, b) => ((eArchiviato(a) ? 1 : 0) - (eArchiviato(b) ? 1 : 0)) || dopo(a, b));
   }
 
@@ -198,7 +199,7 @@
   }
 
   // Numeri dentro le pillole dei filtri (cantiere 30): quanti nomi ha ogni filtro, senza il testo di Cerca.
-  // Stessa regola di `filtraContatti` (un numero, una fonte sola): «Lista» conta senza gli Archiviati.
+  // Stessa regola di `filtraContatti` (un numero, una fonte sola): «Tutti» conta anche gli Archiviati (nota 261).
   function contaFiltri(righe, { utenteId, admin = false, codici } = {}) {
     const conti = {};
     Object.keys(FILTRI).forEach(k => { conti[k] = filtraContatti(righe, { filtro: k, utenteId, admin, codici }).length; });
