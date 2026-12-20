@@ -515,7 +515,7 @@ function cardNome(r) {
   // La prima riga è tutta del nome (Ignazio 19/09: con «nuovo» e le targhette accanto «si vede solo il nome e non si capisce»):
   // «nuovo» e le targhette hanno una riga loro, sotto la professione (scelta «B» tra due prove, tools/design/confronto_card.html):
   // nome, frase e professione si leggono per intero; la card di chi ha le targhette è un po' più alta.
-  // «archiviato» (nota 012): la card si riconosce anche quando esce in fondo a una ricerca dalla Lista; dal menu «…» c'è «Ripristina»
+  // «archiviato» (nota 012): la card si riconosce anche quando esce in una ricerca dalla Lista; dal menu «…» c'è «Ripristina»
   // nota 197: il partner inattivo (nota 196) ha il colore del Partner e la pillola «⏸ Inattivo», come nella sua scheda
   const inattivo = typeof inattivoQui === 'function' && inattivoQui(r);
   const segni = (r.categoria === 'Archiviato' ? '<span class="badge arch">archiviato</span>' : '') + (inattivo ? '<span class="pill-inattivo">⏸ Inattivo</span>' : '') + nuovoBadge(r) + targheCard(r);

@@ -94,8 +94,10 @@
   const diChi = (r, utenteId) => (Array.isArray(utenteId) ? utenteId.includes(r.user_id) : r.user_id === utenteId);
 
   // righe: tutte quelle visibili all'utente (per l'Admin: di tutti i partner)
-  // «Tutti» e «All» comprendono anche gli archiviati, in fondo: con un testo in «Cerca» dalla nota Pagine 012 (Ignazio 05/10/2026: chi non trovava un nome
+  // «Tutti» e «All» comprendono anche gli archiviati (in fondo fino al 20/12 sera, ora al loro posto): con un testo in «Cerca» dalla nota Pagine 012 (Ignazio 05/10/2026: chi non trovava un nome
   // messo da parte lo inseriva di nuovo), sempre dalla nota 261. `senzaArchiviati` (solo «Scarica nomi e numeri»): senza testo li lascia fuori, come prima.
+  // Ignazio 20/12/2026 sera («non devo vederli alla fine, devo vederli nel posto che gli appartiene»): gli archiviati non vanno più in fondo,
+  // stanno al loro posto nell'ordine scelto (A-Z, nuovi…); così anche «‹ Precedente · Successivo ›» della scheda li incontra lì.
   const eArchiviato = r => r.categoria === 'Archiviato';
   function filtraContatti(righe, { filtro = 'lista', testo = '', utenteId, admin = false, oggi, ordine = 'az', codici, senzaArchiviati = false } = {}) {
     const f = FILTRI[filtro] || FILTRI.lista;
@@ -104,7 +106,7 @@
     const dopo = confrontoPer(ordine, oggi);
     return righe
       .filter(r => (tutti || diChi(r, utenteId)) && f.prova(r, codici) && !(viaArchiviati && eArchiviato(r)) && corrisponde(r, testo))
-      .sort((a, b) => ((eArchiviato(a) ? 1 : 0) - (eArchiviato(b) ? 1 : 0)) || dopo(a, b));
+      .sort(dopo);
   }
 
   // Lista Nomi L2 (Ignazio 23/10): via le lettere A-Z da «Ordina» (le aveva volute il 18/09): per un nome solo c'è Cerca.

@@ -20,13 +20,13 @@ const righe = [
 ];
 const ids = arr => arr.map(r => r.id);
 
-prova('Lista («Tutti», nota 261): solo i miei, archiviati compresi e in fondo, in ordine alfabetico (maiuscole e accenti ignorati)', () => {
-  assert.deepEqual(ids(L.filtraContatti(righe, { filtro: 'lista', utenteId: IO })), ['2', '4', '6', '7', '3', '1', '5']);
+prova('Lista («Tutti», nota 261): solo i miei, archiviati compresi al loro posto (Ignazio 20/12 sera), in ordine alfabetico (maiuscole e accenti ignorati)', () => {
+  assert.deepEqual(ids(L.filtraContatti(righe, { filtro: 'lista', utenteId: IO })), ['2', '4', '5', '6', '7', '3', '1']);
 });
 
 prova('All: solo Admin, tutti i partner; per un partner normale vale come Lista', () => {
-  assert.deepEqual(ids(L.filtraContatti(righe, { filtro: 'all', utenteId: IO, admin: true })), ['8', '2', '4', '6', '7', '3', '1', '5']);
-  assert.deepEqual(ids(L.filtraContatti(righe, { filtro: 'all', utenteId: IO, admin: false })), ['2', '4', '6', '7', '3', '1', '5']);
+  assert.deepEqual(ids(L.filtraContatti(righe, { filtro: 'all', utenteId: IO, admin: true })), ['8', '2', '4', '5', '6', '7', '3', '1']);
+  assert.deepEqual(ids(L.filtraContatti(righe, { filtro: 'all', utenteId: IO, admin: false })), ['2', '4', '5', '6', '7', '3', '1']);
 });
 
 prova('filtri per categoria e Altri (Ex · Unlinked · Archiviati · Senza categoria)', () => {
@@ -47,29 +47,31 @@ prova('ricerca: nome, professione, telefono, in qualunque punto, mentre si scriv
   assert.deepEqual(cerca('3381'), ['1']);           // cifre del telefono
   assert.deepEqual(cerca('338 12'), ['1']);         // con lo spazio
   assert.deepEqual(cerca('ros'), ['1']);            // pezzo del nome
-  assert.deepEqual(cerca('  '), ['2', '4', '6', '7', '3', '1', '5']);
+  assert.deepEqual(cerca('  '), ['2', '4', '5', '6', '7', '3', '1']);
   assert.deepEqual(ids(L.filtraContatti(righe, { filtro: 'prospect', testo: 'bianchi', utenteId: IO })), []);   // si combina col filtro
 });
 
-prova('ricerca con gli archiviati (nota 012): con un testo, «Lista» e «All» trovano anche gli archiviati, in fondo, e dalla nota 261 anche senza testo; con gli altri filtri no', () => {
+prova('ricerca con gli archiviati (nota 012): con un testo, «Lista» e «All» trovano anche gli archiviati, al loro posto, e dalla nota 261 anche senza testo; con gli altri filtri no', () => {
   const cerca = (testo, filtro = 'lista', admin = false) => ids(L.filtraContatti(righe, { filtro, testo, utenteId: IO, admin }));
   assert.deepEqual(cerca('verdi'), ['5']);                                // Carla Verdi, archiviata: trovata
   assert.deepEqual(cerca('carla'), ['5']);
   assert.deepEqual(cerca('+39333'), ['5']);                               // anche dal telefono
-  assert.deepEqual(cerca('a'), ['2', '6', '7', '3', '1', '5']);           // tutti quelli con una «a» (Bruno Neri no), l'archiviata in fondo
+  assert.deepEqual(cerca('a'), ['2', '5', '6', '7', '3', '1']);           // tutti quelli con una «a» (Bruno Neri no), l'archiviata al suo posto
   assert.deepEqual(cerca('verdi', 'all', true), ['5']);
-  assert.deepEqual(cerca(''), ['2', '4', '6', '7', '3', '1', '5']);            // nota 261: anche senza testo
-  assert.deepEqual(cerca('  '), ['2', '4', '6', '7', '3', '1', '5']);
+  assert.deepEqual(cerca(''), ['2', '4', '5', '6', '7', '3', '1']);            // nota 261: anche senza testo
+  assert.deepEqual(cerca('  '), ['2', '4', '5', '6', '7', '3', '1']);
   assert.deepEqual(cerca('verdi', 'prospect'), []);                       // gli altri filtri non cambiano
   assert.deepEqual(cerca('verdi', 'archiviati'), ['5']);
 });
 
-prova('261: «Scarica nomi e numeri» (senzaArchiviati) parte come prima, senza gli archiviati; con Cerca o con la pillola «Archiviati» ci sono; in fondo con ogni ordine', () => {
+prova('261: «Scarica nomi e numeri» (senzaArchiviati) parte come prima, senza gli archiviati; con Cerca o con la pillola «Archiviati» ci sono; al loro posto con ogni ordine', () => {
   const f = o => ids(L.filtraContatti(righe, { utenteId: IO, ...o }));
   assert.deepEqual(f({ senzaArchiviati: true }), ['2', '4', '6', '7', '3', '1']);
   assert.deepEqual(f({ senzaArchiviati: true, testo: 'verdi' }), ['5']);
   assert.deepEqual(f({ senzaArchiviati: true, filtro: 'archiviati' }), ['5']);
-  for (const ordine of Object.keys(L.ORDINI)) assert.equal(f({ ordine, oggi: '2026-12-20' }).at(-1), '5', ordine);
+  // Ignazio 20/12 sera: con ogni ordine l'archiviata sta dove la mette l'ordine, come se non fosse archiviata
+  const senzaArchivio = righe.map(r => (r.categoria === 'Archiviato' ? { ...r, categoria: 'Prospect' } : r));
+  for (const ordine of Object.keys(L.ORDINI)) assert.deepEqual(f({ ordine, oggi: '2026-12-20' }), ids(L.filtraContatti(senzaArchivio, { utenteId: IO, ordine, oggi: '2026-12-20' })), ordine);
 });
 
 prova('nuovo nome già tra gli archiviati (nota 012): stesso nome intero (o telefono), solo tra i miei, solo archiviati', () => {
