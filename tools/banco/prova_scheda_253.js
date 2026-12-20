@@ -167,8 +167,8 @@ prova('256: «Ex squadra» tolta; un valore rimasto nel database (o sconosciuto)
 
 prova('Il valore del database si pulisce: voci sconosciute fuori, al massimo due personalità, nota del momento delicato solo con Sì', () => {
   uguale(L.quelloCheSo({ relazione: 'boh', personalita: ['collerico', 'collerico', 'x', 'sanguigno', 'flemmatico'], so: { famiglia: ' a ', altro: 'b' }, delicato: false, delicato_nota: 'x' }),
-    { relazione: null, lavoro: null, personalita: ['collerico', 'sanguigno'], so: { famiglia: 'a' }, delicato: false, delicato_nota: '' });
-  uguale(L.quelloCheSo('testo'), { relazione: null, lavoro: null, personalita: [], so: {}, delicato: null, delicato_nota: '' });
+    { relazione: null, lavoro: null, personalita: ['collerico', 'sanguigno'], famiglia_stato: null, figli: null, figli_quanti: null, so: { famiglia: 'a' }, delicato: false, delicato_nota: '' });   // Famiglia a scelte (20/12/2026)
+  uguale(L.quelloCheSo('testo'), { relazione: null, lavoro: null, personalita: [], famiglia_stato: null, figli: null, figli_quanti: null, so: {}, delicato: null, delicato_nota: '' });
 });
 
 prova('Migrazione: solo un campo nuovo facoltativo (jsonb, oggetto), nessuna vista o regola toccata; letto dove serve', () => {
