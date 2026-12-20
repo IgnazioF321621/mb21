@@ -156,6 +156,8 @@ async function moduloVendita(v, proposta) {
       <div id="v-soldi"${sulSito ? ' hidden' : ''}>
       <div class="vn-due meta"><div class="campo"><label>Prezzo al pubblico (€)</label><input id="v-prezzo" inputmode="decimal" placeholder="0,00"></div>
         <div class="campo"><label>Incassato (€)</label><input id="v-incassato" inputmode="decimal" placeholder="0,00"></div></div>
+      <!-- Nota Pagine 260 (Ignazio 20/12/2026): i tasti dei calcoli, sotto la casella degli importi che si sta scrivendo (si spostano con lei) -->
+      <div class="vn-calc" id="v-calc" hidden><button type="button" data-segno="+" aria-label="più">+</button><button type="button" data-segno="−" aria-label="meno">−</button><button type="button" data-segno="×" aria-label="per">×</button><button type="button" data-segno="÷" aria-label="diviso">÷</button><output id="v-calc-esito" aria-live="polite"></output></div>
       <div id="v-prezzo-aiuto"></div>
       <div class="campo"><label>Sconto applicato (€)</label><input id="v-sconto" inputmode="decimal" placeholder="0,00" value="${v && Number(v.sconto) ? MB21Lista.numero(v.sconto).replace(/\./g, '') : ''}"></div>
       <div class="vn-aiuto" id="v-sconto-come"></div>
@@ -318,6 +320,66 @@ async function moduloVendita(v, proposta) {
     scontoAManoSi = MB21Lista.scontoAMano(v.sconto, incasso.prezzo_pubblico, incasso.incassato);
     calcolaSconto();
   }
+  // Nota Pagine 260 (Ignazio 20/12/2026): nelle quattro caselle degli importi si può scrivere un calcolo. Toccando una casella, sotto compaiono i tasti
+  // + − × ÷ (la tastiera dei numeri dell'iPhone non li ha) e accanto il risultato (MB21Lista.rigaCalcolo); uscendo, al posto del calcolo resta il numero.
+  // I tasti non prendono il tocco alla casella (touchstart e mousedown fermati): la tastiera dell'iPhone resta aperta e il segno entra dove sta il cursore.
+  // I conti (sconto, guadagno, provvigione) leggono già il risultato: MB21Lista.importo capisce i calcoli.
+  const CAMPI_CALCOLO = { 'v-prezzo': 'Prezzo al pubblico', 'v-incassato': 'Incassato', 'v-sconto': 'Sconto applicato', 'v-vp': 'VP di vendita' };
+  let inCalcolo = null;
+  const segnaCalcolo = () => {
+    const r = MB21Lista.rigaCalcolo(inCalcolo ? inCalcolo.value : '');
+    $('v-calc-esito').textContent = r.testo; $('v-calc-esito').className = r.errore ? 'no' : '';
+  };
+  const avvisaInput = i => { if (i.dispatchEvent) i.dispatchEvent(new Event('input', { bubbles: true })); };
+  const chiudiCalcolo = i => {   // il calcolo giusto diventa il numero; quello sbagliato resta com'è (lo dice Salva)
+    if (!MB21Lista.eCalcolo(i.value)) return true;
+    const x = MB21Lista.importo(i.value);
+    if (!isFinite(x)) return false;
+    i.value = euro(x); avvisaInput(i);
+    return true;
+  };
+  const mettiSegno = segno => {
+    const i = inCalcolo; if (!i) return;
+    const a = i.selectionStart != null ? i.selectionStart : i.value.length, z = i.selectionEnd != null ? i.selectionEnd : a;
+    i.value = i.value.slice(0, a) + segno + i.value.slice(z);
+    if (i.setSelectionRange) i.setSelectionRange(a + segno.length, a + segno.length);
+    avvisaInput(i);
+  };
+  velo.querySelectorAll('[data-segno]').forEach(b => {
+    b.addEventListener('touchstart', e => { e.preventDefault(); mettiSegno(b.dataset.segno); }, { passive: false });   // dito: niente click dopo
+    b.addEventListener('mousedown', e => e.preventDefault());   // mouse: la casella resta quella attiva
+    b.onclick = () => mettiSegno(b.dataset.segno);
+  });
+  // (Regia 20/12) il modulo non si sposta durante un clic: la casella perde il fuoco quando si preme, e se la riga dei tasti sparisse subito il bottone
+  // premuto (Contanti, Bonifico…) scivolerebbe via prima del rilascio e il clic andrebbe perso. Finché il dito o il mouse sono giù, togliere o spostare
+  // la riga aspetta il rilascio (e il click che lo segue).
+  let premuto = false, dopoRilascio = [];
+  const quandoLibero = fn => { if (premuto) dopoRilascio.push(fn); else fn(); };
+  const rilascia = () => {
+    if (!premuto) return;
+    premuto = false;
+    setTimeout(() => { const f = dopoRilascio; dopoRilascio = []; f.forEach(x => x()); }, 0);   // dopo il click, che arriva subito dopo il rilascio
+  };
+  velo.addEventListener('pointerdown', () => { premuto = true; }, true);
+  velo.addEventListener('pointerup', rilascia, true);
+  velo.addEventListener('pointercancel', rilascia, true);
+  Object.keys(CAMPI_CALCOLO).forEach(id => {
+    const i = $(id);
+    i.addEventListener('focus', () => {
+      inCalcolo = i;
+      quandoLibero(() => {
+        if (inCalcolo !== i) return;
+        const riga = i.closest('.vn-due') || i.closest('.campo');
+        if (riga) riga.after($('v-calc'));
+        $('v-calc').hidden = false; segnaCalcolo();
+      });
+    });
+    i.addEventListener('input', () => { if (inCalcolo === i) segnaCalcolo(); });
+    i.addEventListener('blur', () => {
+      if (inCalcolo === i) inCalcolo = null;
+      quandoLibero(() => { if (!inCalcolo) $('v-calc').hidden = true; chiudiCalcolo(i); });
+    });
+  });
   // la provvigione stimata cambia con il VP e con il giorno in cui la vendita conta (data, consegna, ordine fatto)
   $('v-vp').oninput = segnaProvv;
   ['v-data', 'v-consegna', 'v-ordinata'].forEach(id => { if ($(id)) $(id).addEventListener('change', segnaProvv); });
@@ -334,6 +396,11 @@ async function moduloVendita(v, proposta) {
     chiudi(); LS.vendite = null; LS.azioni = null; CK.giorni = null; mostraToast(messaggio); disegnaScheda(); if (!v && proposta && proposta.salvata) proposta.salvata();
   };   // anche le azioni: la vendita scrive in Agenda
   $('invia').onclick = async () => {
+    // nota 260: i calcoli diventano numeri prima di salvare; uno scritto male ferma Salva (le caselle nascoste del «pagato sul sito» non contano)
+    for (const id of Object.keys(CAMPI_CALCOLO)) {
+      if (sulSito && id !== 'v-vp') continue;
+      if (!chiudiCalcolo($(id))) { $(id).focus(); return mostraToast(`Il calcolo in «${CAMPI_CALCOLO[id]}» non torna`); }
+    }
     if (dopo && !$('v-consegna').value) { $('v-consegna').focus(); return mostraToast('Scrivi quando consegni'); }
     if (modoR === 'fra' && !mesiR) { apriGruppo('riordino'); return mostraToast('Scegli fra quanti mesi lo risenti'); }
     const riordino = modoR === 'fra' ? MB21Lista.riordinoFra(baseR(), mesiR) : modoR === 'data' ? $('v-riordino').value : '';

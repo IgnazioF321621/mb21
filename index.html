@@ -600,6 +600,16 @@
   .vn-due { display: grid; grid-template-columns: 1fr minmax(144px, 42%); gap: 10px; }   /* la data intera anche su un telefono stretto */
   .vn-due.meta { grid-template-columns: 1fr 1fr; }
   .vn-due > .campo { min-width: 0; }
+  /* Nota Pagine 260 (Ignazio 20/12/2026): le due caselle affiancate alla stessa altezza anche quando un titolo va a capo (il titolo corto scende in basso) */
+  .vn-due.meta > .campo { display: flex; flex-direction: column; }
+  .vn-due.meta > .campo > label { flex: 1; align-items: flex-end; }
+  /* i tasti dei calcoli sotto la casella che si scrive, con il risultato a destra; spazio sotto, così si vede che sono della casella sopra */
+  /* (Regia 20/12) il risultato sta sempre nella riga, anche «= 1.234,50» su un iPhone da 375 px: i tasti si stringono (da 52 a 36 px, alti 44) e il risultato no */
+  .vn-calc { display: flex; gap: 6px; align-items: center; margin: 6px 0 18px; }
+  .vn-calc[hidden] { display: none; }
+  .vn-calc button { flex: 1 1 0; min-width: 36px; max-width: 52px; height: 44px; padding: 0; font-size: 22px; font-weight: 700; border-radius: var(--raggio-bottone); border: 1.5px solid var(--linea); background: var(--superficie); color: var(--testo); touch-action: manipulation; }
+  .vn-calc output { flex: none; margin-left: auto; padding-left: 4px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+  .vn-calc output.no { color: var(--rosso); font-size: 14px; font-weight: 600; white-space: normal; text-align: right; }
   .vn-provv { margin-top: 4px; font-weight: 600; }
   /* nota 099: i due momenti di una vendita nella scheda (💶 pagamento, 📦 ordine) */
   .vn-momento { font-size: 13px; color: var(--testo-soft); margin-top: 3px; line-height: 1.35; }
