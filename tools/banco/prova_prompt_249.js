@@ -19,7 +19,7 @@ prova('Ogni scheda ha «Riprendere la relazione», in coda ai prompt del suo mom
   const v = c => L.vociPrompt(voci, L.statoPrompt(c, oggi)).map(x => x.codice);
   assert.deepEqual(v({ categoria: 'Partner' }), ['agenda_1a1', 'verso_livello', 'riconnessione']);
   assert.deepEqual(v({ categoria: 'Prospect' }), ['primo_contatto', 'riconnessione']);
-  assert.deepEqual(v({ categoria: 'Prospect', ultimo_tipo: 'Contatto', ultima_il: '2026-11-01T10:00:00Z', ultima_fase: 'Relazione' }), ['prepara_telefonata', 'primo_contatto', 'riconnessione']);
+  assert.deepEqual(v({ categoria: 'Prospect', ultimo_tipo: 'Contatto', ultima_il: '2026-11-01T10:00:00Z', ultima_fase: 'Riconnessione' }), ['prepara_telefonata', 'primo_contatto', 'riconnessione']);
   assert.deepEqual(v({ categoria: 'Prospect', ultimo_tipo: 'Contatto', ultima_il: '2026-11-01T10:00:00Z', ultima_fase: 'No Interesse' }), ['ripresa_no', 'perche_no', 'riconnessione']);
   for (const cat of ['Cliente', 'Ex Partner/Cliente', 'Referral', 'Unlinked', null]) assert.deepEqual(v({ categoria: cat }), ['riconnessione'], String(cat));
   assert.deepEqual(v({ categoria: 'Archiviato' }), []);
@@ -33,14 +33,14 @@ prova('Ogni scheda ha «Riprendere la relazione», in coda ai prompt del suo mom
 prova('datiRelazione: categoria, ultimo contatto con quanto tempo fa ed esito, ultimi contatti, quello che so; niente se non c\'è', () => {
   const azioni = [
     { tipo_azione: 'Contatto', modalita: 'Telefonata', esito: null, completata: false, inizio: '2026-12-20T09:00:00Z' },   // futura: non conta
-    { tipo_azione: 'Contatto', modalita: 'Telefonata', esito: 'Relazione', completata: true, inizio: '2026-11-17T18:00:00Z', note: 'il figlio inizia l\'università' },
+    { tipo_azione: 'Contatto', modalita: 'Telefonata', esito: 'Riconnessione', completata: true, inizio: '2026-11-17T18:00:00Z', note: 'il figlio inizia l\'università' },
     { tipo_azione: 'Contatto', modalita: 'Messaggio', esito: 'Richiamare', completata: true, inizio: '2026-10-01T10:00:00Z' },
   ];
   const d = L.datiRelazione({ contatto: { nome: 'Persona Finta', categoria: 'Unlinked', sesso: 'F', note: ' ama la montagna ' }, azioni, oggi, adesso });
   assert.equal(d.nome, 'Persona Finta'); assert.equal(d.oggi, '07/12/2026'); assert.equal(d.lui_lei, 'lei'); assert.equal(d.o_a, 'a');
   assert.equal(d.categoria, L.nomeCategoria('Unlinked'));   // il nome che si legge («Non collegato»), non quello del database
-  assert.equal(d.ultimo_contatto, '17/11/2026, 20 giorni fa · Contatto (Telefonata) · esito Relazione');
-  assert.equal(d.contatti_recenti, '17/11/2026 · Contatto (Telefonata) · Relazione; 01/10/2026 · Contatto (Messaggio) · Richiamare');
+  assert.equal(d.ultimo_contatto, '17/11/2026, 20 giorni fa · Contatto (Telefonata) · esito Riconnessione');
+  assert.equal(d.contatti_recenti, '17/11/2026 · Contatto (Telefonata) · Riconnessione; 01/10/2026 · Contatto (Messaggio) · Richiamare');
   assert.equal(d.note_persona, 'ama la montagna — ultima azione: il figlio inizia l\'università');
   const vecchio = L.datiRelazione({ contatto: { categoria: 'Cliente' }, azioni: [{ tipo_azione: 'Contatto', completata: true, inizio: '2026-03-01T10:00:00Z' }], oggi, adesso });
   assert.equal(vecchio.ultimo_contatto, '01/03/2026, 9 mesi fa · Contatto · fatto');

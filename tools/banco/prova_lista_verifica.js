@@ -434,7 +434,7 @@ prova('L5: dopo una scelta in «Da catalogare» (e dopo Annulla) la Lista rilegg
 
 prova('L6: una frase sola per l\'ultimo contatto, in Lista e in coda: «Sentito» solo se ci si è parlati, altrimenti «Ultima azione»; in fondo l\'esito', () => {
   const f = r => L.fraseCard(r, '2026-10-23').testo, il = g => g + 'T15:00:00+02:00';
-  assert.equal(f({ ultima_modalita: 'Telefonata', ultima_il: il('2026-10-20'), ultima_fase: 'Relazione' }), 'Sentito 3 giorni fa · telefonata · Relazione');
+  assert.equal(f({ ultima_modalita: 'Telefonata', ultima_il: il('2026-10-20'), ultima_fase: 'Riconnessione' }), 'Sentito 3 giorni fa · telefonata · Riconnessione');
   assert.equal(f({ ultima_modalita: 'Telefonata', ultima_il: il('2026-10-20'), ultima_fase: 'No Risposta' }), 'Ultima azione 3 giorni fa · telefonata · No Risposta');
   assert.equal(f({ ultima_modalita: 'Telefonata', ultima_il: il('2026-10-22'), ultima_fase: 'Telefono spento' }), 'Ultima azione ieri · telefonata · Telefono spento');
   assert.equal(f({ ultimo_tipo: 'Piano Marketing', ultima_il: il('2026-10-23'), ultima_fase: 'Rimandato' }), 'Ultima azione oggi · piano marketing · Rimandato');
@@ -793,12 +793,12 @@ async function scrivoEScelgo(D, k, testo, nome) {
 prova('160 (seguito, «misto»): un riquadro solo come prima con tutte le voci, anche vuote («aggiungi»), niente titoli di gruppo, righe sottili; in fondo «Elimina dalla lista»', () => {
   const D = datiVeri(P1), h = D.app.innerHTML;
   const ordine = ['data-dt="nome"', 'data-dt="telefono"', 'id="dt-cat"', 'data-dt="referral_di"', 'data-dt-scrivi="interesse"', 'data-dt="note"', 'class="dt-sep"',
-    'data-dt-scrivi="fascia_eta"', 'data-dt-scrivi="sesso"', 'data-dt-scrivi="comp"', 'data-dt-scrivi="citta"', 'data-dt="professione"', 'data-dt-scrivi="lavoro"', 'id="coppia"', 'id="dt-elimina"'];   // nota 254: l'ordine del flusso
+    'data-dt-scrivi="sesso"', 'data-dt-scrivi="fascia_eta"', 'data-dt-scrivi="comp"', 'data-dt-scrivi="citta"', 'data-dt="professione"', 'data-dt-scrivi="lavoro"', 'id="coppia"', 'id="dt-elimina"'];   // nota 254: l'ordine del flusso; dal 20/12/2026 Sesso prima di Età (Ignazio)
   const pos = ordine.map(x => h.indexOf(x));
   assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), JSON.stringify(pos));
   assert.equal(h.split('class="riquadro dt ').length - 1, 1);   // un riquadro solo
   assert.doesNotMatch(h, /<h4/);   // niente titoli «Chi è · Per l'attività · Dati personali»
-  assert.equal(h.split('class="dt-sep"').length - 1, 2);
+  assert.equal(h.split('class="dt-sep"').length - 1, 4);   // dal 20/12/2026 anche prima e dopo il blocco Famiglia (con il suo titolo piccolo)
   assert.match(h, /data-dt-apri="citta" tabindex="0">aggiungi <em>▾<\/em>/);   // nota 174: anche la Località si scrive e si sceglie
   assert.match(h, /data-dt-mostra="telefono" aria-hidden="true">\+39 3330000001<\/span><input class="dt-in" data-dt="telefono" type="tel" value="\+39 3330000001"/);   // il numero com'è, col prefisso
   D.app.clic('#dt-elimina'); uguale(D.fatti, ['elimina c1']);   // la stessa funzione dei tre puntini

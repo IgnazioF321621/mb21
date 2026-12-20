@@ -112,7 +112,7 @@ function carica(m, opz = {}) {
   const cand = (id, nome, extra) => Object.assign({ id, nome, categoria: 'Prospect', contattato: false, telefono: '333 1234567', coach: '', ultima_fase: null }, extra || {});
   m.ST.risultato = opz.vuoto ? { coda: [], dareSeguito: [] } : {
     coda: [cand('c1', 'Laura Ferri'), cand('c2', 'Marco Neri', { contattato: true, ultima_fase: 'Richiamare', categoria: 'Cliente', ultimo_tipo: 'Contatto', ultima_modalita: 'Telefonata', ultima_il: iso('2026-10-01', '17:00'), rientro_il: OGGI }),
-      cand('c3', 'Anna Villa', { contattato: true, ultima_fase: 'Relazione', ultimo_tipo: 'Appuntamento', ultima_il: iso('2026-10-03', '10:00'), rientro_il: OGGI })],
+      cand('c3', 'Anna Villa', { contattato: true, ultima_fase: 'Riconnessione', ultimo_tipo: 'Appuntamento', ultima_il: iso('2026-10-03', '10:00'), rientro_il: OGGI })],
     dareSeguito: [cand('d1', 'Gino Pace', { contattato: true, ultima_fase: 'Dare Seguito', scadutoDa: 3 })] };
   m.ST.stato = { contatti_al_giorno: 5, fatti_oggi: opz.fatti != null ? opz.fatti : opz.nuovo ? 0 : 2 };
   // le telefonate scelte a mano (nota 012): una senza orario per oggi, una con l'ora rimasta da ieri (solo se la prova le chiede)

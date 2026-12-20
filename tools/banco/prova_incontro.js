@@ -313,7 +313,7 @@ prova('Azione di più di 7 giorni fa (chi importa lo storico): nessuna domanda d
   // PM Fissato nel 2020: il giorno del PM sì, poi niente
   assert.deepEqual(await giro('PM Fissato', '2020-05-05T10:00:00Z'), ['appuntamentoDaCoda']);                // il giorno del PM sì; la coda del contatto non si tocca (nota 015)
   assert.ok(!log.some(x => x[0] === 'scrive'));
-  assert.deepEqual(await giro('Relazione', '2020-05-05T10:00:00Z'), []);                       // niente «Quando risentirlo?» né coach
+  assert.deepEqual(await giro('Riconnessione', '2020-05-05T10:00:00Z'), []);                       // niente «Quando risentirlo?» né coach
   assert.deepEqual(await giro('No Risposta', '2020-05-05T10:00:00Z'), []);
   ctx.chiediData = async () => { log.push(['giorno']); return '2020-06-01T10:00:00Z'; };
   assert.deepEqual(await giro('Richiamare', '2020-05-05T10:00:00Z'), []);                                  // storico: nemmeno il giorno del richiamo, niente scritture
@@ -322,7 +322,7 @@ prova('Azione di più di 7 giorni fa (chi importa lo storico): nessuna domanda d
   // oggi: tutto com'era
   assert.deepEqual(await giro('PM Fissato', '2026-10-02T08:00:00Z'), ['appuntamentoDaCoda', 'traccia', 'coach']);
   assert.ok(log.some(x => x[0] === 'scrive' && x[1] === 'contatti' && x[2] === 'rientro_il,in_coda_dal'));   // oggi: il contatto esce dalla coda, come sempre
-  assert.deepEqual(await giro('Relazione', '2026-10-02T08:00:00Z'), ['rientro', 'coach']);
+  assert.deepEqual(await giro('Riconnessione', '2026-10-02T08:00:00Z'), ['rientro', 'coach']);
   // un appuntamento (non una telefonata) chiuso nel passato: niente «prossimo appuntamento», niente coach
   const pm = { id: 'a2', contatto_id: 'c1', user_id: 'u1', tipo_azione: 'Follow Up', modalita: 'FU 1a1', categoria: 'Prospect', area: 'Attività', inizio: '2020-05-05T10:00:00Z', contatti: { nome: 'Mario', categoria: 'Prospect' } };
   log.length = 0; await ctx.chiudiAppuntamento(pm, 'Ulteriore Follow Up', { dopo: async () => {} });

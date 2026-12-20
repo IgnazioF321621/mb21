@@ -215,7 +215,7 @@ function mondoContatti({ fatte = [], admin = false, persona = null } = {}) {
     collegaPartnerSelect() {}, iniziali: n => n.split(' ').map(x => x[0]).join(''), nomeDi: u => u.nome, contattaHtml: t => `<div class="contatta">${t}</div>`,
     ricordoHtml: () => '', preparaChiamataHtml: () => '', classeCat: c => 'cat-' + c, CONF: { righe: [gruppi[0].righe[0].dato] }, SCE: { righe: [] }, RIO: { righe: [] },
     confermeHtml: id => `<div class="card conferma" id="conf-${id}">card della conferma di adesso</div>`, riordiniHtml: () => '', sceltaHtml: () => '', disegnaPersonaLV: () => chiamate.push(['personaLV']),
-    bottoniPer: () => ['PM Fissato', 'Relazione', 'Richiamare', 'No Risposta', 'Telefono spento', 'No Interesse'].map(etichetta => ({ etichetta })),
+    bottoniPer: () => ['PM Fissato', 'Riconnessione', 'Richiamare', 'No Risposta', 'Telefono spento', 'No Interesse'].map(etichetta => ({ etichetta })),
     // note 187-188: le vere in prova_modo_contatto_187.js (finte qui: 📞 / 💬 e la tendina con un esito, «Richiamare» in posizione 2)
     esitiTendinaHtml: (r, spento, et) => `<div class="modo-contatto" data-di="${r.id}"></div><div class="tnd5"><button type="button" class="sel5" data-tnd5>${et}<em>▾</em></button><div class="ag-scelte tendina5"><button type="button" data-contatto="${r.id}" data-bottone="2"${spento ? ' disabled' : ''}><span>Richiamare</span></button></div></div>`,
     collegaModoContatto: () => chiamate.push(['modo']), collegaTendine5: () => chiamate.push(['tendine']),
@@ -459,7 +459,7 @@ prova('095 tessere di Esplora: Report grigio scuro («‹ Esplora»), Profilo sc
 prova('098 (Ignazio 26/10, «sì»): nella scheda Segni Vitali solo per un Partner, «Prossimo» e «Le ultime volte» (una lettura di 5 azioni); senza toccare tasti e fogli', async () => {
   const azioni = [{ tipo_azione: 'Appuntamento', modalita: 'Piano Marketing', inizio: '2099-10-29T17:00:00Z', completata: false },
     { tipo_azione: 'Contatto', modalita: 'Telefonata', esito: 'Richiamare', inizio: '2026-10-12T09:00:00Z', completata: true },
-    { tipo_azione: 'Contatto', modalita: 'Messaggio', esito: 'Relazione', inizio: '2026-09-28T09:00:00Z', completata: true }];
+    { tipo_azione: 'Contatto', modalita: 'Messaggio', esito: 'Riconnessione', inizio: '2026-09-28T09:00:00Z', completata: true }];
   // un Prospect: niente Segni Vitali, niente loro lettura
   const W = mondoContatti({ persona: 'coda|c1' }); W.ctx.LV.vista = 'persona'; W.ctx.dati.azioni = azioni;
   W.ctx.persona();
@@ -470,7 +470,7 @@ prova('098 (Ignazio 26/10, «sì»): nella scheda Segni Vitali solo per un Partn
   await new Promise(r => setImmediate(r));
   W.ctx.persona();   // arrivata la lettura (ridisegno), una sola richiesta
   assert.equal(W.ctx.letture.filter(x => x.t === 'azioni').length, 1);
-  assert.match(testo(W.app.innerHTML), /PROSSIMO Piano Marketing · gio 29\/10 alle 18:00 Le ultime volte Telefonata · Richiamare 12\/10\/2026 Messaggio · Relazione 28\/09\/2026/);   // Ignazio 26/10: sempre con l'anno
+  assert.match(testo(W.app.innerHTML), /PROSSIMO Piano Marketing · gio 29\/10 alle 18:00 Le ultime volte Telefonata · Richiamare 12\/10\/2026 Messaggio · Riconnessione 28\/09\/2026/);   // Ignazio 26/10: sempre con l'anno
   // nota 098 (Ignazio 26/10): il «Da fare» della persona dentro «Prossimo», con la funzione della scheda della Lista (cosePersonaHtml), dentro, con user_id del proprietario
   const cose = W.ctx.cose5.at(-1);
   assert.equal(JSON.stringify(cose.c), JSON.stringify({ id: 'c1' })); assert.equal(cose.opz.dentro, true); assert.equal(cose.opz.posto, W.app.getElementById('p5-cose'));

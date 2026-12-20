@@ -55,11 +55,13 @@ prova('Le voci: Sposato/a e Fidanzato/a seguono il Sesso; Convivente e Single re
 
 prova('Nella scheda: Famiglia e Figli sono elenchi a scendere (▾), niente pastiglie in fila; Quanti compare solo con «Sì»; la riga scritta diventa «Note sulla famiglia»', () => {
   const D = datiVeri(P, null, 'F'), h = D.app.innerHTML;
-  const ordine = ['data-dt-apri="citta"', 'data-dt-apri="fam_stato"', 'data-dt-apri="figli"', 'data-dt="so_famiglia"', 'data-dt="professione"'];
-  const pos = ordine.map(x => h.indexOf(x));
-  assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), JSON.stringify(pos));
-  assert.match(h, /<small>Famiglia<\/small><button type="button" class="dt-val dt-vuota" data-dt-apri="fam_stato" tabindex="0">aggiungi <em>▾<\/em>/);
-  assert.match(h, /<small>Figli<\/small>/); assert.match(h, /<small>Note sulla famiglia<\/small>/);
+  // il blocco Famiglia dopo Professione e Tipo di lavoro, tra due linee, col titolo (Ignazio 20/12/2026)
+  const ordine = ['data-dt="professione"', 'data-dt-apri="lavoro"', 'class="dt-sep"', 'class="dt-gruppo">Famiglia', 'data-dt-apri="fam_stato"', 'data-dt-apri="figli"', 'data-dt="so_famiglia"', 'class="dt-sep"', 'data-dt="so_interessi"'];
+  let da = 0; const pos = ordine.map(x => (da = h.indexOf(x, da + 1)));
+  assert.ok(pos.every(p => p > 0), JSON.stringify(pos));
+  assert.match(h, /<small>Relazione<\/small><button type="button" class="dt-val dt-vuota" data-dt-apri="fam_stato" tabindex="0">aggiungi <em>▾<\/em>/);
+  assert.match(h, /<small>Connessione<\/small>/);   // la Relazione di prima (il legame con me) si chiama Connessione
+  assert.match(h, /data-dt-cella><div class="dt-campo" id="dt-figli"><small>Figli<\/small>/); assert.match(h, /<small>Note sulla famiglia<\/small>/);
   assert.doesNotMatch(h, /data-dt-apri="figli_quanti"|dt-pil/);
   uguale(nomiVoci(D, 'fam_stato'), ['Sposata', 'Convivente', 'Fidanzata', 'Single', 'Separata', 'Divorziata', 'Vedova']);
   uguale(nomiVoci(datiVeri(P, null, 'M'), 'fam_stato'), ['Sposato', 'Convivente', 'Fidanzato', 'Single', 'Separato', 'Divorziato', 'Vedovo']);
@@ -74,6 +76,7 @@ prova('Un tocco e si salva in `quello_che_so`: Famiglia, Figli, Quanti; con «No
   assert.equal(D.avvisi.at(-1).t, 'Salvato');
   await scelgo(D, 'figli', 'Sì');
   assert.ok(D.$('[data-dt-apri="figli_quanti"]'), 'con «Sì» compare Quanti');
+  assert.match(D.app.innerHTML, /data-dt-cella><div class="dt-campo" id="dt-figli">[\s\S]*?<div class="dt-campo" id="dt-figli_quanti">/);   // nella stessa cella di Figli
   await scelgo(D, 'figli_quanti', '2');
   uguale(D.scritto().at(-1), { famiglia_stato: 'sposato', figli: 'si', figli_quanti: '2', so: { famiglia: 'nota di prima' } });
   assert.match(D.app.innerHTML, /data-dt="so_famiglia" value="nota di prima"/);   // la nota di prima resta lì
@@ -112,7 +115,7 @@ prova('{{note_persona}} e «Scarica la mia lista»: la famiglia a parole in una 
   assert.equal(L.quelloCheSoScritto(c.quello_che_so, 'F'), 'Famiglia: sposata, 2 figli, il più grande va al liceo');
   // le schede di prima, con solo la riga scritta: identiche a prima
   assert.match(L.testoQuelloCheSo({ quello_che_so: { so: { famiglia: 'due figli' } } }, ''), /\n- Famiglia: due figli\n/);
-  assert.equal(L.quelloCheSoScritto({ relazione: 'amico', so: { famiglia: 'due figli', orari: 'sera' } }), 'Relazione: Amico stretto · Famiglia: due figli · Orari: sera');
+  assert.equal(L.quelloCheSoScritto({ relazione: 'amico', so: { famiglia: 'due figli', orari: 'sera' } }), 'Connessione: Amico stretto · Famiglia: due figli · Orari: sera');
   const f = E.fogliMiaLista({ contatti: [{ id: 'c1', nome: 'Persona Finta', sesso: 'M', quello_che_so: { famiglia_stato: 'fidanzato' } }], azioni: [], note: [] });
   assert.match(JSON.stringify(f), /Famiglia: fidanzato/);
 });

@@ -72,7 +72,7 @@ prova('«Scheda» con qualcosa non salvato: prima chiede; «Resta qui» lascia t
   assert.deepEqual(fatti, ['chiede: Apro la scheda senza salvare?']);
   assert.equal(v.querySelector('#fa-note').value, 'nota a metà');
   ({ v, fatti } = await apri(tel(), {}, { conferma: true }));
-  v.querySelector('#fa-esiti [data-v="Relazione"]').onclick();   // anche un esito scelto e non salvato
+  v.querySelector('#fa-esiti [data-v="Riconnessione"]').onclick();   // anche un esito scelto e non salvato
   await tocca(v, 'scheda');
   assert.deepEqual(fatti, ['chiede: Apro la scheda senza salvare?', 'foglio chiuso', 'scheda c1 ritorno agenda']);
 });

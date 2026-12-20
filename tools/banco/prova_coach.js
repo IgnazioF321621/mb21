@@ -13,14 +13,14 @@ const coachAcceso = () => { assert.equal(PAGINA_COACH.split('\nconst COACH_ACCES
 
 const B = {
   situazione: 'telefonata',
-  esiti: ['PM Fissato', 'Relazione', 'No Interesse'],
+  esiti: ['PM Fissato', 'Riconnessione', 'No Interesse'],
   reazione: {
     'PM Fissato': [[{ c: 'Ottimo, {io}! Piano con {chi}.' }], [{ c: '{io}, missione compiuta con {chi}.' }]],
-    'Relazione': [[{ c: 'Bella telefonata con {chi}.' }]],
+    'Riconnessione': [[{ c: 'Bella telefonata con {chi}.' }]],
     'No Interesse': [[{ c: 'Un no pesa, {io}.' }]],
   },
   domanda_obiezione: { c: '{chi} ti ha fatto domande?', nessuna: 'Nessuna', altro: 'Altro', avanti: 'Avanti' },
-  senza_obiezione: ['Relazione'],
+  senza_obiezione: ['Riconnessione'],
   obiezioni: {
     'Non ho tempo': { passi: [{ c: 'Tu cosa hai detto?' }, { salva: 'risposta', chiedi: [['Ho insistito', [{ c: 'Meglio un caffè.' }]], ['Caffè', []]] }],
       frase: 'Proporre un caffè', manuale: 'pagina 13' },
@@ -29,8 +29,8 @@ const B = {
   altro: { passi: [{ c: 'Cosa ti ha chiesto?' }, { scrivi: 'Per esempio…', salta: 'Lascio stare', salva: 'altro' }], frase: 'Fissare e basta', manuale: 'pagina 13 (tutte)' },
   nessuna: { 'PM Fissato': [{ c: 'Invito chiaro.' }] },
   extra: { 'No Interesse': [{ c: 'Chiedi il permesso di risentirvi.' }] },
-  prossima: { c: 'Cosa farai la prossima volta?', frasi: { 'PM Fissato': ['Confermare il giorno prima'], 'Relazione': ['Risentire {chi}'] },
-    poi: { 'PM Fissato': 'Ottima scelta: segnata.', 'Relazione': 'Bene: segnata.' } },
+  prossima: { c: 'Cosa farai la prossima volta?', frasi: { 'PM Fissato': ['Confermare il giorno prima'], 'Riconnessione': ['Risentire {chi}'] },
+    poi: { 'PM Fissato': 'Ottima scelta: segnata.', 'Riconnessione': 'Bene: segnata.' } },
   bussola: { 'PM Fissato': { c: 'Massimo Bini dice spesso: telefonate.', fonte: ['un CEP', false] } },
   manuale: { 'PM Fissato': 'pagina 15' },
 };
@@ -85,7 +85,7 @@ prova('L\'imbuto: si parte dall\'esito (niente «com\'è andata?»), i nomi al l
   const Bprima = { ...B, prima: [{ c: 'Cosa ha colpito {chi}?' }, { salva: 'colpito', chiedi: [['Il reddito', []]] }] };
   assert.deepEqual(C.telefonata(Bprima, 'PM Fissato', nomi, 0).slice(1, 5).map(p => p.c || p.salva),
     ['Ottimo, Fiammetta! Piano con Anna.', 'Cosa ha colpito Anna?', 'colpito', 'Anna ti ha fatto domande?']);
-  assert.equal(C.telefonata(Bprima, 'Relazione', nomi, 0)[1].c, 'Cosa ha colpito Anna?');
+  assert.equal(C.telefonata(Bprima, 'Riconnessione', nomi, 0)[1].c, 'Cosa ha colpito Anna?');
 });
 
 prova('Domande, dubbi, obiezioni: più scelte + «Altro» + «Nessuna»; ogni blocco porta la sua frase e il suo manuale', () => {
@@ -100,8 +100,8 @@ prova('Domande, dubbi, obiezioni: più scelte + «Altro» + «Nessuna»; ogni bl
   const altro = piu.piu[2][1];
   assert.equal(altro[0].proponi, 'Fissare e basta');
   assert.ok(altro.some(p => p.scrivi && p.salva === 'altro'));
-  // Relazione: niente domanda sulle obiezioni; No Interesse senza «nessuna» sua: nessun fumetto, si va avanti
-  assert.ok(!C.telefonata(B, 'Relazione', nomi, 0).some(p => p.piu));
+  // Riconnessione: niente domanda sulle obiezioni; No Interesse senza «nessuna» sua: nessun fumetto, si va avanti
+  assert.ok(!C.telefonata(B, 'Riconnessione', nomi, 0).some(p => p.piu));
   assert.deepEqual(C.telefonata(B, 'No Interesse', nomi, 0).find(p => p.piu).nessuna[1], []);
 });
 
@@ -109,7 +109,7 @@ prova('La fine: l\'aiuto dell\'esito, la frase per la prossima volta da salvare,
   const t = C.telefonata(B, 'No Interesse', nomi, 0);
   const i = t.findIndex(p => p.c === 'Chiedi il permesso di risentirvi.');
   assert.ok(i > t.findIndex(p => p.piu));                                    // l'aiuto viene dopo le domande
-  const frase = C.telefonata(B, 'Relazione', nomi, 0).find(p => p.frase);
+  const frase = C.telefonata(B, 'Riconnessione', nomi, 0).find(p => p.frase);
   assert.deepEqual(frase, { frase: ['Risentire Anna'], poi: 'Bene: segnata.', salva: 'prossima' });
   assert.equal(C.telefonata(B, 'PM Fissato', nomi, 0).at(-1).c, 'Massimo Bini dice spesso: telefonate.');
 });
@@ -198,8 +198,8 @@ prova('La carta del Training per un\'obiezione: la scena giusta per quella chat,
   assert.equal(C.cartaDi(null, 'Non ho tempo', ['telefonata']), null);
 });
 
-prova('Coach corto: Relazione un fumetto solo, niente chat; No Interesse chiede l\'obiezione come gli altri esiti (01/10: «così ce lo ritroviamo segnato»)', async () => {
-  const rel = C.corta(B, 'Relazione', nomi, 0, {});
+prova('Coach corto: Riconnessione un fumetto solo, niente chat; No Interesse chiede l\'obiezione come gli altri esiti (01/10: «così ce lo ritroviamo segnato»)', async () => {
+  const rel = C.corta(B, 'Riconnessione', nomi, 0, {});
   assert.deepEqual(rel.map(p => p.c), ['Bella telefonata con Anna.']);
   const B2 = { ...B, reazione: { ...B.reazione, 'No Interesse': [[{ c: 'Un no pesa, {io}, ma non è un no a te.' }, { c: 'Seconda riga.' }]] }, nessuna: { 'No Interesse': [{ c: 'Solo un no.' }] } };
   const ni = C.corta(B2, 'No Interesse', nomi, 0, {});
@@ -208,10 +208,10 @@ prova('Coach corto: Relazione un fumetto solo, niente chat; No Interesse chiede 
   assert.deepEqual(r.salvati, [{ chiave: 'obiezioni', risposta: ['Non ho tempo'] }]);                        // l'obiezione si segna
   assert.equal(C.corta(B, 'Sconosciuto', nomi, 0, {}), null);
   assert.equal(C.corta(null, 'PM Fissato', nomi, 0, {}), null);
-  // nota Azioni 085 (Ignazio 11/12, scelta B): «Relazione» con Partner e Clienti senza frasi nella loro batteria → niente chat (nessun fumetto vuoto)
-  assert.equal(C.situazione('Contatto', 'Telefonata', 'Partner', 'Relazione'), 'telefonata_partner');
-  assert.equal(C.corta({ ...B, reazione: { Richiamare: B.reazione.Richiamare || [[{ c: 'x' }]] } }, 'Relazione', nomi, 0, { sit: 'telefonata_partner' }), null);
-  assert.equal(C.monta('telefonata_cliente', { ...B, reazione: {} }, 'Relazione', nomi, 0, {}), null);
+  // nota Azioni 085 (Ignazio 11/12, scelta B): «Riconnessione» con Partner e Clienti senza frasi nella loro batteria → niente chat (nessun fumetto vuoto)
+  assert.equal(C.situazione('Contatto', 'Telefonata', 'Partner', 'Riconnessione'), 'telefonata_partner');
+  assert.equal(C.corta({ ...B, reazione: { Richiamare: B.reazione.Richiamare || [[{ c: 'x' }]] } }, 'Riconnessione', nomi, 0, { sit: 'telefonata_partner' }), null);
+  assert.equal(C.monta('telefonata_cliente', { ...B, reazione: {} }, 'Riconnessione', nomi, 0, {}), null);
 });
 
 prova('Coach corto, incontro fissato: un tocco sull\'obiezione e solo dove ripassarla (tolti «l\'hai superata» e la risposta del manuale, 01/10; «Ripassa» anche qui, 02/10)', async () => {
@@ -345,7 +345,7 @@ prova('Un passo che non riesce non lascia la chat appesa: finisce e restano le r
 
 prova('Tentativi a vuoto di fila: al 2° «Telefono spento» o al 3° «No Risposta» il coach propone un altro canale, con le parole di Ignazio', () => {
   assert.deepEqual(C.SOGLIA_VUOTI, { 'Telefono spento': 2, 'No Risposta': 3 });
-  assert.equal(C.vuotiDiFila(['Telefono spento', 'Telefono spento', 'Relazione', 'Telefono spento'], 'Telefono spento'), 2);   // di fila: si ferma al primo diverso
+  assert.equal(C.vuotiDiFila(['Telefono spento', 'Telefono spento', 'Riconnessione', 'Telefono spento'], 'Telefono spento'), 2);   // di fila: si ferma al primo diverso
   assert.equal(C.vuotiDiFila(['No Risposta', 'Telefono spento'], 'No Risposta'), 1);
   assert.equal(C.vuotiDiFila([], 'No Risposta'), 0);
   assert.equal(C.altroCanale('Telefono spento', 1, 'Mario'), null);
@@ -377,7 +377,7 @@ prova('Tentativi a vuoto, nell\'app: i quattro tocchi fanno quello che dicono (M
   let scelta, testo;
   ctx.recitaCoach = async (_e, _es, passi) => { testo = passi[0].c; return [{ chiave: 'canale', risposta: scelta }]; };
   // un solo «Telefono spento»: niente
-  esiti = ['Telefono spento', 'Relazione'];
+  esiti = ['Telefono spento', 'Riconnessione'];
   assert.equal(await ctx.chiediRiflessione(e, 'Telefono spento'), null);
   assert.equal(testo, undefined);
   // due di fila: il coach parla

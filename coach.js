@@ -101,7 +101,7 @@
   //        passoDopo? { nome, descr } (dopo l'incontro con un Partner: il primo passo dell'Avvio non ancora spuntato, nota 040) }
   // Con un Partner niente domanda sui freni (Ignazio 29/09: «è raro che un partner dica non ho tempo»): dopo «Appuntamento» una riga con il giorno e i
   // passi scelti e, per ognuno, come prepararlo dal Manuale di Avvio.
-  const RIGA_SOLA = ['Relazione'];   // No Interesse chiede l'obiezione anche lei (Ignazio 01/10: «così ce lo ritroviamo segnato»)
+  const RIGA_SOLA = ['Riconnessione'];   // No Interesse chiede l'obiezione anche lei (Ignazio 01/10: «così ce lo ritroviamo segnato»)
   const FISSATI = ['PM Fissato', 'Appuntamento', 'Consulenza Prodotti'];
   // Un Prospect chiamato per una consulenza prodotti: le obiezioni sono quelle «a vedersi» sui prodotti, non quelle dell'attività (Ignazio 29/09)
   const OBIEZIONI_PRODOTTI = ['Di cosa si tratta?', 'Non ho tempo', 'Non ne ho bisogno', 'Compro già altro'];

@@ -308,7 +308,7 @@ function inattivoRigaV5(r) {
   if (!sc || !MP.catSchede || (typeof soloGuardo === 'function' && soloGuardo())) return '';
   const cat = MP.catSchede.get(sc.id);
   if (cat === 'Partner') return `<button type="button" class="mp-inattivo" data-mpinattivo="${esc(sc.id)}" data-cat="Ex Partner/Cliente">⏸ Segna inattivo</button>
-    <div class="mp-inattivo-aiuto">I contatti con lui contano, con gli esiti di un contatto (Relazione, PM fissato…)</div>`;
+    <div class="mp-inattivo-aiuto">I contatti con lui contano, con gli esiti di un contatto (Riconnessione, PM fissato…)</div>`;
   if (cat === 'Ex Partner/Cliente') return `<button type="button" class="mp-inattivo fatto" data-mpinattivo="${esc(sc.id)}" data-cat="Partner">⏸ Inattivo ✓</button>
     <div class="mp-inattivo-aiuto">Tocca di nuovo per rimetterlo Partner</div>`;
   return '';

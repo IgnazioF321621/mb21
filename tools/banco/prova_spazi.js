@@ -111,7 +111,7 @@ prova('Il nome della serata (nota 022, Ignazio 04/10): facoltativo, solo per Tea
 prova('Nota 004: nella card solo quello che deve venire; i passati senza esito «da chiudere»; i fatti a parte, per cambiare l\'esito', () => {
   const adesso = A.isoDaRoma('2026-10-01', '12:00');   // giovedì a mezzogiorno
   const az = [
-    { id: 'p1', tipo_azione: 'Piano Marketing', inizio: A.isoDaRoma('2026-09-29', '19:00'), esito: 'Relazione', completata: true },   // fatto
+    { id: 'p1', tipo_azione: 'Piano Marketing', inizio: A.isoDaRoma('2026-09-29', '19:00'), esito: 'Riconnessione', completata: true },   // fatto
     { id: 'p2', tipo_azione: 'Piano Marketing', inizio: A.isoDaRoma('2026-09-30', '18:30'), esito: null, completata: false },        // passato senza esito
     { id: 'p3', tipo_azione: 'Piano Marketing', inizio: A.isoDaRoma('2026-10-02', '19:00'), esito: null, completata: false },        // da fare
     { id: 'c1', tipo_azione: 'Consulenza PRD', inizio: A.isoDaRoma('2026-10-01', '10:00'), esito: 'Ordine', completata: true },     // fatta stamattina
@@ -124,7 +124,7 @@ prova('Nota 004: nella card solo quello che deve venire; i passati senza esito �
   assert.deepEqual(p.fatti.map(a => a.id), ['p1', 'c1']);
   assert.equal(p.preparata, true);
   // fatto in anticipo (esito su un appuntamento futuro): esce dai «da fare» ed entra nei fatti
-  const q = S.programma(SETT, [{ ...az[2], esito: 'Relazione' }], [], adesso);
+  const q = S.programma(SETT, [{ ...az[2], esito: 'Riconnessione' }], [], adesso);
   assert.deepEqual([q.righe.length, q.fatti.length], [0, 1]);
   // a settimana finita: niente da fare, tutto nei fatti o da chiudere
   const fine = S.programma(SETT, az, spazi, A.isoDaRoma('2026-10-05', '09:00'));

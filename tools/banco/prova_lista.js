@@ -189,7 +189,7 @@ prova('pausa lunga: più di un anno in pausa → si propone di rifare l\'avvio d
 prova('card che parla: da quanto è fermo, mai contattato, azione in programma', () => {
   const f = (r) => L.fraseCard(r, '2026-09-18');
   assert.deepEqual(f({}), { testo: 'Mai contattato', futuro: false });
-  assert.equal(f({ ultima_modalita: 'Telefonata', ultima_il: '2026-09-18T08:00:00Z', ultima_fase: 'Relazione' }).testo, 'Sentito oggi · telefonata · Relazione');
+  assert.equal(f({ ultima_modalita: 'Telefonata', ultima_il: '2026-09-18T08:00:00Z', ultima_fase: 'Riconnessione' }).testo, 'Sentito oggi · telefonata · Riconnessione');
   assert.equal(f({ ultima_modalita: 'Telefonata', ultima_il: '2026-09-17T08:00:00Z', ultima_fase: 'Richiamare' }).testo, 'Sentito ieri · telefonata · Richiamare');
   assert.equal(f({ ultimo_tipo: 'Contatto', ultima_il: '2026-09-06T08:00:00Z' }).testo, 'Ultima azione 12 giorni fa · contatto');   // L6: senza esito non si sa se ci si è parlati
   assert.equal(f({ ultima_modalita: 'Contattare', ultima_il: '2025-11-18T10:00:00Z' }).testo, 'Fermo da 10 mesi · contattare');
@@ -672,7 +672,7 @@ prova('Scheda contatto S3+S6 (Ignazio 22/10): azioni chiuse in una riga; aperta,
   const c = { id: 'c1', user_id: 'io', nome: 'Contatto A', categoria: 'Prospect' };
   const azioni = [
     { id: 'a1', contatto_id: 'c1', tipo_azione: 'Contatto', modalita: 'Telefonata', inizio: '2026-10-23T16:00:00Z', esito: null },
-    { id: 'a2', contatto_id: 'c1', tipo_azione: 'Piano Marketing', modalita: '1a1', inizio: '2026-10-10T16:00:00Z', esito: 'Relazione', note: 'nota finta' },
+    { id: 'a2', contatto_id: 'c1', tipo_azione: 'Piano Marketing', modalita: '1a1', inizio: '2026-10-10T16:00:00Z', esito: 'Riconnessione', note: 'nota finta' },
     { id: 'a3', contatto_id: 'c1', tipo_azione: 'Contatto', modalita: 'Telefonata', inizio: '2026-09-02T16:00:00Z', esito: 'PM Fissato' },
   ];
   const note = [{ id: 'n1', tipo_azione: 'Contatto', testo: 'testo finto', scritta_il: '2026-09-24T16:52:00Z' }];
@@ -696,7 +696,7 @@ prova('Scheda contatto S3+S6 (Ignazio 22/10): azioni chiuse in una riga; aperta,
   assert.equal(letture, 1);
   // l'ordine per data: da fare (23/10) · PM chiuso (10/10) · nota del coach (24/09) · telefonata chiusa (02/09)
   assert.equal([...h.matchAll(/data-(?:az-apri|nota)="([^"]+)"|<div class="azione">/g)].map(m => m[1] || 'card').join(), 'card,a2,n1,a3');
-  assert.match(h, /<button class="azione az-riga" data-az-apri="a2"><small>10\/10<\/small><span>Piano Marketing · 1a1 · Relazione<\/span><em>›<\/em><\/button>/);
+  assert.match(h, /<button class="azione az-riga" data-az-apri="a2"><small>10\/10<\/small><span>Piano Marketing · 1a1 · Riconnessione<\/span><em>›<\/em><\/button>/);
   assert.match(h, /<button class="azione az-riga az-coach" data-nota="n1"><small>24\/09<\/small><span>Coach Yes · Contatto<\/span><em>›<\/em><\/button>/);
   assert.doesNotMatch(h, /nota finta|scheda-coach|Coach\+/);   // chiusa: niente card; niente più riquadro in fondo
   presi.find(b => b.dataset.nota === 'n1').onclick(); assert.equal(letto.id, 'n1');   // la nota si apre come prima
@@ -720,7 +720,7 @@ prova('Nota 144: dalla scheda un PM del 2021 «Fatto» (esito Presentazione, ris
   const da = src.indexOf('async function sezioneAzioni'), a = src.indexOf('\n}\n', da) + 3;
   const c = { id: 'c1', user_id: 'io', nome: 'Contatto A', categoria: 'Prospect' };
   const azioni = [
-    { id: 'a1', contatto_id: 'c1', tipo_azione: 'Contatto', modalita: 'Telefonata', inizio: '2026-10-23T16:00:00Z', esito: 'Relazione', completata: true },
+    { id: 'a1', contatto_id: 'c1', tipo_azione: 'Contatto', modalita: 'Telefonata', inizio: '2026-10-23T16:00:00Z', esito: 'Riconnessione', completata: true },
     { id: 'pm', contatto_id: 'c1', tipo_azione: 'Piano Marketing', modalita: 'PM 1a1', inizio: '2021-03-10T18:00:00Z', esito: 'Presentazione', completata: true },
     { id: 'fu', contatto_id: 'c1', tipo_azione: 'Follow Up', modalita: null, inizio: '2021-03-12T18:00:00Z', esito: null, completata: false },
   ];
@@ -750,7 +750,7 @@ prova('Nota 144: dalla scheda un PM del 2021 «Fatto» (esito Presentazione, ris
   assert.equal(A.esitoDaDare({ tipo_azione: 'Piano Marketing', esito: 'Presentazione', completata: true }), true);
   assert.equal(A.esitoDaDare({ tipo_azione: 'Piano Marketing', esito: 'Iscrizione', completata: true }), false);
   assert.equal(A.esitoDaDare({ tipo_azione: 'Piano Marketing', esito: 'Rimandato', completata: true }), false);
-  assert.equal(A.esitoDaDare({ tipo_azione: 'Contatto', esito: 'Relazione', completata: true }), false);
+  assert.equal(A.esitoDaDare({ tipo_azione: 'Contatto', esito: 'Riconnessione', completata: true }), false);
   assert.equal(A.esitoDaDare({ tipo_azione: 'Follow Up', esito: null, completata: false }, true), true);
   // l'Agenda usa la stessa regola per riaprire il foglio
   assert.match(fs.readFileSync(path.join(__dirname, '../../pagina-agenda.js'), 'utf8'), /if \(agg && A\.esitoDaDare\(agg, FATTO_APERTO\.has\(e\.id\)\)\) foglioEvento/);
@@ -890,7 +890,7 @@ prova('V4 Vendite (punto b, Ignazio 22/10): il tasto «Ordina da solo» segna l\
   giaSegnato = true;   // il cliente aveva già l'account: l'esito non lo cambia, e l'Annulla non lo toglie
   await ctx.f('az2', null, 'Ordina da solo'); scritte.length = 0;
   assert.equal(await ctx.f('az2', 'Ordina da solo', 'Richiamare'), false); assert.equal(scritte.length, 0);
-  assert.equal(await ctx.f('az3', 'Richiamare', 'Relazione'), false);   // un altro esito: niente
+  assert.equal(await ctx.f('az3', 'Richiamare', 'Riconnessione'), false);   // un altro esito: niente
   assert.doesNotMatch(idx, /attesaDaEsito|rpc\('attesa_ordine'/);   // l'attesa non si apre più da nessuna strada
 });
 

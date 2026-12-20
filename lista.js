@@ -168,7 +168,7 @@
   // Frase della card al posto della riga blu: { testo, futuro }. Niente colori: il colore resta alla categoria (Ignazio 18/09).
   // Lista Nomi L6 (Ignazio 23/10): una frase sola per l'ultimo contatto, in Lista e nella coda della Dashboard (al posto di MB21Coda.ultimaVolta).
   // «Sentito» solo se l'ultimo esito dice che ci si è parlati; altrimenti «Ultima azione». In fondo l'esito, se c'è:
-  // «Sentito 3 giorni fa · telefonata · Relazione» · «Ultima azione ieri · telefonata · No Risposta» · «Fermo da 2 mesi · telefonata · No Risposta».
+  // «Sentito 3 giorni fa · telefonata · Riconnessione» · «Ultima azione ieri · telefonata · No Risposta» · «Fermo da 2 mesi · telefonata · No Risposta».
   // Esiti senza parlarsi: la telefonata senza risposta o col telefono spento, l'incontro rimandato o non avvenuto (agenda.js: ESITI_NON_ANDATI, AVVENUTO).
   const SENZA_PARLARE = ['No Risposta', 'Telefono spento', 'Rimandato', 'No Show'];
   function fraseCard(r, oggi) {
@@ -1131,7 +1131,7 @@
   // In una riga sola, così com'è scritto nella scheda (per il file di «Scarica la mia lista», esporta.js): '' se non c'è niente
   function quelloCheSoScritto(v, sesso) {
     const q = quelloCheSo(v), fam = famigliaScritta(q, sesso);
-    return [q.relazione ? 'Relazione: ' + nomeDi(RELAZIONI, q.relazione) : '', q.lavoro ? 'Parlare di lavoro: ' + nomeDi(PARLARE_LAVORO, q.lavoro) : '',
+    return [q.relazione ? 'Connessione: ' + nomeDi(RELAZIONI, q.relazione) : '', q.lavoro ? 'Parlare di lavoro: ' + nomeDi(PARLARE_LAVORO, q.lavoro) : '',
       q.personalita.length ? 'Personalità: ' + nomiPersonalita(q.personalita) : '', fam ? 'Famiglia: ' + fam : '',
       ...COSA_SO.filter(([k]) => k !== 'famiglia' && q.so[k]).map(([k, nome]) => `${nome}: ${q.so[k]}`),
       q.delicato === null ? '' : 'Momento delicato: ' + (q.delicato ? 'Sì' + (q.delicato_nota ? ' (' + q.delicato_nota + ')' : '') : 'No')].filter(Boolean).join(' · ');
@@ -1145,7 +1145,7 @@
     if (!haQualcosa) return note;
     const g = generePrompt(c.sesso);
     const righe = [];
-    if (q.relazione) righe.push('Relazione: ' + nomeDi(RELAZIONI, q.relazione));
+    if (q.relazione) righe.push('Connessione con me: ' + nomeDi(RELAZIONI, q.relazione));   // «Connessione» dal 20/12/2026 (prima «Relazione»)
     if (RELAZIONI_DA_RIPRESENTARSI[q.relazione]) righe.push(`Forse non si ricorda di me (${RELAZIONI_DA_RIPRESENTARSI[q.relazione]}): meglio partire presentandomi e dicendo da dove ci conosciamo, senza dare per scontato un rapporto`);
     if (q.lavoro) righe.push('Parlare di lavoro: ' + { si: 'sì', se_chiede: `solo se è ${g.lui_lei} a chiederlo`, no: 'no, mai' }[q.lavoro]);
     if (q.personalita.length) righe.push('Personalità (i 4 temperamenti): ' + q.personalita.map((k, i) => nomeDi(PERSONALITA, k) + (q.personalita.length > 1 ? (i ? ' (secondo)' : ' (principale)') : '')).join(', '));
