@@ -1480,7 +1480,7 @@ function sezioneDati() {
 // blocco {{note_persona}} dei prompt (MB21Lista.testoQuelloCheSo). Le sue voci stanno nella seconda parte dei Dati, ognuna una riga sempre in vista,
 // mescolate ai dati personali nell'ordine deciso con Ignazio (disegnaDati). Dal 20/12/2026 (Ignazio: «raggruppare tutto il comparto famiglia e separarlo
 // con una linea»; «al posto di "famiglia" metti "relazione"… al posto di "relazione" metti "connessione"»): Connessione · Sesso · Età · Compleanno ·
-// Località · Professione e Tipo di lavoro — linea, «FAMIGLIA»: Relazione (Sposato/a…) · Figli e Quanti nella stessa cella · Note sulla famiglia — linea —
+// Località · Professione e Tipo di lavoro — linea (senza titolo: Ignazio 20/12, «altrimenti dovremmo mettere la spiegazione in ogni blocco»): Relazione (Sposato/a…) · Figli e Quanti nella stessa cella · Note sulla famiglia — linea —
 // Interessi · Sogno / Motivazione · Personalità · Orari · Dubbi · Momento delicato · Parlare di lavoro. Niente contatore.
 // La riga di una voce scritta (Famiglia, Interessi…) vuota = voce non saputa: nel prompt diventa una domanda suggerita.
 // Un cambio di «Quello che so» si salva come gli altri dati (salvaDato: «Salvato · Annulla»); il prompt della scheda si rilegge
@@ -1558,7 +1558,6 @@ function disegnaDati(c, extra) {
       ${testo('professione', 'Professione', c.professione, { max: 40 })}
       ${pastiglie('lavoro', 'Tipo di lavoro', L.LAVORI, extra && extra.lavoro, !extra)}
       <div class="dt-sep"></div>
-      <div class="dt-gruppo">Famiglia</div>
       ${pastiglie('fam_stato', 'Relazione', L.vociStatoFamiglia(extra && extra.sesso), q.famiglia_stato, !extra)}
       <div class="dt-campo dt-due" data-dt-cella>${pastiglie('figli', 'Figli', L.FIGLI, q.figli, !extra)}${q.figli === 'si' ? pastiglie('figli_quanti', 'Quanti', L.QUANTI_FIGLI, q.figli_quanti) : ''}</div>
       ${!extra ? '<div class="dt-campo dt-pieno"><small>Note sulla famiglia</small><span class="dt-carico">Carico…</span></div>' : testo('so_famiglia', 'Note sulla famiglia', q.so.famiglia || '', { max: L.MAX_COSA_SO, pieno: true })}
@@ -1627,7 +1626,7 @@ function collegaDati(c, extra) {
       vuote: 'Scrivi la data: «12/3» o «12/3/2000»', sceglie: v => salvaDato(c, { compleanno: v || null }) },
     // nota 253: «Quello che so di lui/lei»
     relazione: { voci: () => L.RELAZIONI, v: qcs.relazione, sceglie: v => salvaQuelloCheSo(c, { relazione: v }) },
-    // Famiglia a scelte (Ignazio 20/12/2026): Sposato/a · Convivente · Fidanzato/a · Single · Separato/a · Divorziato/a · Vedovo/a secondo il Sesso; Figli Sì/No; Quanti solo con «Sì»
+    // Famiglia a scelte (Ignazio 20/12/2026): Sposato/a · Convivente · Fidanzato/a · Single · Separato/a · Vedovo/a secondo il Sesso; Figli Sì/No; Quanti solo con «Sì»
     fam_stato: { voci: () => L.vociStatoFamiglia(extra && extra.sesso), v: qcs.famiglia_stato, sceglie: v => salvaQuelloCheSo(c, { famiglia_stato: v }) },
     figli: { voci: () => L.FIGLI, v: qcs.figli, sceglie: v => salvaQuelloCheSo(c, { figli: v }) },
     figli_quanti: { voci: () => L.QUANTI_FIGLI, v: qcs.figli_quanti, sceglie: v => salvaQuelloCheSo(c, { figli_quanti: v }) },
