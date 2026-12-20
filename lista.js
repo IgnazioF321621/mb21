@@ -1078,7 +1078,9 @@
   // Famiglia a scelte (Ignazio 20/12/2026: «parole e nomi già predisposti… piuttosto che andare ad inserire le scritture ogni volta»; «sì» al disegno con
   // l'elenco a scendere come le altre voci). Tre scelte in `quello_che_so` (famiglia_stato, figli, figli_quanti); la riga scritta di prima (so.famiglia)
   // resta com'è e diventa «Note sulla famiglia»: nessun dato da spostare. «Sposato/a» e «Fidanzato/a» seguono il Sesso della scheda (Ignazio 20/12).
-  const STATI_FAMIGLIA = [['sposato', 'Sposato'], ['convivente', 'Convivente'], ['fidanzato', 'Fidanzato'], ['single', 'Single']];
+  // Separato/a, Divorziato/a, Vedovo/a aggiunte da Ignazio lo stesso giorno, dopo la pubblicazione
+  const STATI_FAMIGLIA = [['sposato', 'Sposato'], ['convivente', 'Convivente'], ['fidanzato', 'Fidanzato'], ['single', 'Single'], ['separato', 'Separato'], ['divorziato', 'Divorziato'], ['vedovo', 'Vedovo']];
+  const STATI_COL_GENERE = ['sposato', 'fidanzato', 'separato', 'divorziato', 'vedovo'];   // finiscono in -o/-a secondo il Sesso
   const FIGLI = [['si', 'Sì'], ['no', 'No']];
   const QUANTI_FIGLI = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5 o più']];   // «Quanti» solo con Figli «Sì»
   // il valore letto dal database → sempre un oggetto pulito (voci sconosciute fuori, al massimo 2 personalità, righe senza spazi in più)
@@ -1113,7 +1115,7 @@
   const nomeDi = (lista, k) => (lista.find(y => y[0] === k) || [])[1] || '';
   const nomiPersonalita = ks => (ks || []).map(k => nomeDi(PERSONALITA, k)).filter(Boolean).join(' · ');
   // Famiglia: il nome della scelta secondo il Sesso (F «Sposata», M «Sposato», senza sesso «Sposato/a»); le voci dell'elenco nello stesso modo
-  const nomeStatoFamiglia = (k, sesso) => { const n = nomeDi(STATI_FAMIGLIA, k); return ['sposato', 'fidanzato'].includes(k) ? n.slice(0, -1) + (sesso === 'F' ? 'a' : sesso === 'M' ? 'o' : 'o/a') : n; };
+  const nomeStatoFamiglia = (k, sesso) => { const n = nomeDi(STATI_FAMIGLIA, k); return STATI_COL_GENERE.includes(k) ? n.slice(0, -1) + (sesso === 'F' ? 'a' : sesso === 'M' ? 'o' : 'o/a') : n; };
   const vociStatoFamiglia = sesso => STATI_FAMIGLIA.map(([k]) => [k, nomeStatoFamiglia(k, sesso)]);
   // La famiglia a parole, in una riga: «sposata, 2 figli, <note>» · «single, senza figli» · '' se non si sa niente
   function famigliaScritta(q, sesso) {
