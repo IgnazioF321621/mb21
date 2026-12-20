@@ -94,7 +94,7 @@
   const diChi = (r, utenteId) => (Array.isArray(utenteId) ? utenteId.includes(r.user_id) : r.user_id === utenteId);
 
   // righe: tutte quelle visibili all'utente (per l'Admin: di tutti i partner)
-  // «Tutti» e «All» comprendono anche gli archiviati, in fondo: con un testo in «Cerca» dalla nota Pagine 012 (Ignazio 05/10/2026: chi non trovava un nome
+  // «Tutti» e «All» comprendono anche gli archiviati (in fondo fino al 20/12 sera, ora al loro posto): con un testo in «Cerca» dalla nota Pagine 012 (Ignazio 05/10/2026: chi non trovava un nome
   // messo da parte lo inseriva di nuovo), sempre dalla nota 261. `senzaArchiviati` (solo «Scarica nomi e numeri»): senza testo li lascia fuori, come prima.
   // Ignazio 20/12/2026 sera («non devo vederli alla fine, devo vederli nel posto che gli appartiene»): gli archiviati non vanno più in fondo,
   // stanno al loro posto nell'ordine scelto (A-Z, nuovi…); così anche «‹ Precedente · Successivo ›» della scheda li incontra lì.
