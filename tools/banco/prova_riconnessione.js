@@ -22,6 +22,8 @@ prova('Migrazione: copia prima (chiusa), nome nuovo in azioni e sequenze, esito_
   assert.ok(sql.indexOf('insert into public.copia_riconnessione') < sql.indexOf('update public.azioni'), 'la copia prima');
   assert.match(sql, /update public\.azioni {3}set esito = 'Riconnessione' where esito = 'Relazione';/);
   assert.match(sql, /update public\.sequenze set fase {2}= 'Riconnessione' where fase {2}= 'Relazione';/);
+  assert.match(sql, /update public\.coach_batterie set batteria = replace\(batteria::text, '"Relazione"', '"Riconnessione"'\)::jsonb/);   // il coach della telefonata
+  assert.match(sql, /insert into public\.copia_riconnessione \(tabella, id, dato\) select 'coach_batterie'/);
   assert.match(sql, /update public\.azioni a set esito_il = k\.esito_il from public\.copia_riconnessione k/);   // il trigger mb21_azione_esito_il metterebbe «oggi»
   const arr = sql.match(/a\.esito = ANY \(ARRAY\[([^\]]+)\]\)/)[1].split(',').map(x => x.trim().replace(/'/g, ''));
   assert.deepEqual(arr, R.CONTATTO_PARLATO);   // cosa conta come Contatto: la vista e il Report si cambiano insieme
