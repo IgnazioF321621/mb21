@@ -112,7 +112,7 @@
   const lista = () => (typeof module !== 'undefined' && module.exports ? require('./lista.js') : radice.MB21Lista);
   function fogliMiaLista({ contatti: schede, azioni, note }) {
     const contatti = (schede || []).map(c => (c.compleanno ? { ...c, compleanno: rubrica().compleannoScritto(c.compleanno) } : c))
-      .map(c => ('quello_che_so' in c ? { ...c, quello_che_so: lista().quelloCheSoScritto(c.quello_che_so) } : c));   // nota 253: a parole, non com'è nel database
+      .map(c => ('quello_che_so' in c ? { ...c, quello_che_so: lista().quelloCheSoScritto(c.quello_che_so, c.sesso) } : c));   // nota 253: a parole, non com'è nel database
     const nomi = new Map((contatti || []).map(c => [c.id, c.nome]));
     const colonneDi = (righe, prime = []) => [...new Set([...prime, ...(righe || []).flatMap(r => Object.keys(r))])].filter(c => !NASCOSTE.has(c));
     const conNome = righe => (righe || []).map(r => ({ persona: nomi.get(r.contatto_id) || '', ...r }));

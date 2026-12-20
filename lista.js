@@ -1075,6 +1075,12 @@
   // (Professione e Tipo di lavoro, Compleanno, Località): un dato solo, scritto una volta nei Dati; in «Cosa so» si leggono da lì
   const COSA_SO_DALLA_SCHEDA = ['lavoro', 'compleanno', 'citta'];
   const MAX_COSA_SO = 80, MAX_DELICATO = 60;   // una riga breve; la nota del momento delicato ancora più breve e neutra
+  // Famiglia a scelte (Ignazio 20/12/2026: «parole e nomi già predisposti… piuttosto che andare ad inserire le scritture ogni volta»; «sì» al disegno con
+  // l'elenco a scendere come le altre voci). Tre scelte in `quello_che_so` (famiglia_stato, figli, figli_quanti); la riga scritta di prima (so.famiglia)
+  // resta com'è e diventa «Note sulla famiglia»: nessun dato da spostare. «Sposato/a» e «Fidanzato/a» seguono il Sesso della scheda (Ignazio 20/12).
+  const STATI_FAMIGLIA = [['sposato', 'Sposato'], ['convivente', 'Convivente'], ['fidanzato', 'Fidanzato'], ['single', 'Single']];
+  const FIGLI = [['si', 'Sì'], ['no', 'No']];
+  const QUANTI_FIGLI = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5 o più']];   // «Quanti» solo con Figli «Sì»
   // il valore letto dal database → sempre un oggetto pulito (voci sconosciute fuori, al massimo 2 personalità, righe senza spazi in più)
   function quelloCheSo(v) {
     const x = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
@@ -1082,7 +1088,9 @@
     const so = {};
     for (const [k] of COSA_SO) { if (COSA_SO_DALLA_SCHEDA.includes(k)) continue; const t = x.so && typeof x.so[k] === 'string' ? x.so[k].trim() : ''; if (t) so[k] = t; }
     const pers = [...new Set(Array.isArray(x.personalita) ? x.personalita : [])].filter(k => da(PERSONALITA, k)).slice(0, MAX_PERSONALITA);
-    return { relazione: da(RELAZIONI, x.relazione), lavoro: da(PARLARE_LAVORO, x.lavoro), personalita: pers, so,
+    const figli = da(FIGLI, x.figli);
+    return { relazione: da(RELAZIONI, x.relazione), lavoro: da(PARLARE_LAVORO, x.lavoro), personalita: pers,
+      famiglia_stato: da(STATI_FAMIGLIA, x.famiglia_stato), figli, figli_quanti: figli === 'si' ? da(QUANTI_FIGLI, x.figli_quanti) : null, so,
       delicato: x.delicato === true ? true : x.delicato === false ? false : null, delicato_nota: x.delicato === true && typeof x.delicato_nota === 'string' ? x.delicato_nota.trim() : '' };
   }
   // un cambio → l'oggetto nuovo da salvare (null se resta vuoto: il campo torna com'era prima della 253)
@@ -1090,7 +1098,7 @@
     const q = quelloCheSo(v), n = { ...q, ...cambio, so: { ...q.so, ...(cambio.so || {}) } };
     if (n.delicato !== true) n.delicato_nota = '';
     const pulito = quelloCheSo(n);
-    const vuoto = !pulito.relazione && !pulito.lavoro && !pulito.personalita.length && !Object.keys(pulito.so).length && pulito.delicato === null;
+    const vuoto = !pulito.relazione && !pulito.lavoro && !pulito.personalita.length && !pulito.famiglia_stato && !pulito.figli && !Object.keys(pulito.so).length && pulito.delicato === null;
     if (vuoto) return null;
     const fuori = {};
     for (const [k, val] of Object.entries(pulito)) if (val !== null && val !== '' && !(Array.isArray(val) && !val.length) && !(k === 'so' && !Object.keys(val).length)) fuori[k] = val;
@@ -1104,6 +1112,14 @@
   }
   const nomeDi = (lista, k) => (lista.find(y => y[0] === k) || [])[1] || '';
   const nomiPersonalita = ks => (ks || []).map(k => nomeDi(PERSONALITA, k)).filter(Boolean).join(' · ');
+  // Famiglia: il nome della scelta secondo il Sesso (F «Sposata», M «Sposato», senza sesso «Sposato/a»); le voci dell'elenco nello stesso modo
+  const nomeStatoFamiglia = (k, sesso) => { const n = nomeDi(STATI_FAMIGLIA, k); return ['sposato', 'fidanzato'].includes(k) ? n.slice(0, -1) + (sesso === 'F' ? 'a' : sesso === 'M' ? 'o' : 'o/a') : n; };
+  const vociStatoFamiglia = sesso => STATI_FAMIGLIA.map(([k]) => [k, nomeStatoFamiglia(k, sesso)]);
+  // La famiglia a parole, in una riga: «sposata, 2 figli, <note>» · «single, senza figli» · '' se non si sa niente
+  function famigliaScritta(q, sesso) {
+    const figli = q.figli === 'no' ? 'senza figli' : q.figli !== 'si' ? '' : !q.figli_quanti ? 'con figli' : q.figli_quanti === '1' ? '1 figlio' : nomeDi(QUANTI_FIGLI, q.figli_quanti) + ' figli';
+    return [q.famiglia_stato ? nomeStatoFamiglia(q.famiglia_stato, sesso).toLowerCase() : '', figli, q.so.famiglia || ''].filter(Boolean).join(', ');
+  }
   // Le voci di «Cosa so» che sono campi della scheda (compleanno, località, professione e tipo di lavoro): il loro valore, scritto a parole
   function cosaSoDallaScheda(c) {
     const comp = c.compleanno ? (String(c.compleanno).startsWith('1604-') ? ggmm(c.compleanno) : ggmmaaaa(c.compleanno)) : '';   // l'anno 1604 = anno non noto (rubrica.js, ANNO_IGNOTO)
@@ -1111,18 +1127,19 @@
     return { compleanno: comp, citta: c.citta ? String(c.citta).trim() : '', lavoro: lav };
   }
   // In una riga sola, così com'è scritto nella scheda (per il file di «Scarica la mia lista», esporta.js): '' se non c'è niente
-  function quelloCheSoScritto(v) {
-    const q = quelloCheSo(v);
+  function quelloCheSoScritto(v, sesso) {
+    const q = quelloCheSo(v), fam = famigliaScritta(q, sesso);
     return [q.relazione ? 'Relazione: ' + nomeDi(RELAZIONI, q.relazione) : '', q.lavoro ? 'Parlare di lavoro: ' + nomeDi(PARLARE_LAVORO, q.lavoro) : '',
-      q.personalita.length ? 'Personalità: ' + nomiPersonalita(q.personalita) : '', ...COSA_SO.filter(([k]) => q.so[k]).map(([k, nome]) => `${nome}: ${q.so[k]}`),
+      q.personalita.length ? 'Personalità: ' + nomiPersonalita(q.personalita) : '', fam ? 'Famiglia: ' + fam : '',
+      ...COSA_SO.filter(([k]) => k !== 'famiglia' && q.so[k]).map(([k, nome]) => `${nome}: ${q.so[k]}`),
       q.delicato === null ? '' : 'Momento delicato: ' + (q.delicato ? 'Sì' + (q.delicato_nota ? ' (' + q.delicato_nota + ')' : '') : 'No')].filter(Boolean).join(' · ');
   }
   // Il testo per {{note_persona}}: le righe che si sanno, la nota della scheda e l'ultima nota di un'azione, il momento delicato, le domande suggerite.
   // `note`: la parte di prima (nota della scheda — ultima azione), che resta identica quando la scheda non ha niente della 253.
   function testoQuelloCheSo(c, note) {
     const q = quelloCheSo(c.quello_che_so), scheda = cosaSoDallaScheda(c);
-    const so = k => (COSA_SO_DALLA_SCHEDA.includes(k) ? scheda[k] : q.so[k]) || '';
-    const haQualcosa = q.relazione || q.lavoro || q.personalita.length || Object.keys(q.so).length || q.delicato !== null;
+    const so = k => (k === 'famiglia' ? famigliaScritta(q, c.sesso) : COSA_SO_DALLA_SCHEDA.includes(k) ? scheda[k] : q.so[k]) || '';
+    const haQualcosa = q.relazione || q.lavoro || q.personalita.length || q.famiglia_stato || q.figli || Object.keys(q.so).length || q.delicato !== null;
     if (!haQualcosa) return note;
     const g = generePrompt(c.sesso);
     const righe = [];
@@ -1252,7 +1269,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, motivoDoppione, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;
