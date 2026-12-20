@@ -1626,7 +1626,7 @@ function collegaDati(c, extra) {
       vuote: 'Scrivi la data: «12/3» o «12/3/2000»', sceglie: v => salvaDato(c, { compleanno: v || null }) },
     // nota 253: «Quello che so di lui/lei»
     relazione: { voci: () => L.RELAZIONI, v: qcs.relazione, sceglie: v => salvaQuelloCheSo(c, { relazione: v }) },
-    // Famiglia a scelte (Ignazio 20/12/2026): Sposato/a · Convivente · Fidanzato/a · Single · Separato/a · Divorziato/a · Vedovo/a secondo il Sesso; Figli Sì/No; Quanti solo con «Sì»
+    // Famiglia a scelte (Ignazio 20/12/2026): Sposato/a · Convivente · Fidanzato/a · Single · Separato/a · Vedovo/a secondo il Sesso; Figli Sì/No; Quanti solo con «Sì»
     fam_stato: { voci: () => L.vociStatoFamiglia(extra && extra.sesso), v: qcs.famiglia_stato, sceglie: v => salvaQuelloCheSo(c, { famiglia_stato: v }) },
     figli: { voci: () => L.FIGLI, v: qcs.figli, sceglie: v => salvaQuelloCheSo(c, { figli: v }) },
     figli_quanti: { voci: () => L.QUANTI_FIGLI, v: qcs.figli_quanti, sceglie: v => salvaQuelloCheSo(c, { figli_quanti: v }) },
