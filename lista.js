@@ -168,7 +168,7 @@
   // Frase della card al posto della riga blu: { testo, futuro }. Niente colori: il colore resta alla categoria (Ignazio 18/09).
   // Lista Nomi L6 (Ignazio 23/10): una frase sola per l'ultimo contatto, in Lista e nella coda della Dashboard (al posto di MB21Coda.ultimaVolta).
   // «Sentito» solo se l'ultimo esito dice che ci si è parlati; altrimenti «Ultima azione». In fondo l'esito, se c'è:
-  // «Sentito 3 giorni fa · telefonata · Relazione» · «Ultima azione ieri · telefonata · No Risposta» · «Fermo da 2 mesi · telefonata · No Risposta».
+  // «Sentito 3 giorni fa · telefonata · Riconnessione» · «Ultima azione ieri · telefonata · No Risposta» · «Fermo da 2 mesi · telefonata · No Risposta».
   // Esiti senza parlarsi: la telefonata senza risposta o col telefono spento, l'incontro rimandato o non avvenuto (agenda.js: ESITI_NON_ANDATI, AVVENUTO).
   const SENZA_PARLARE = ['No Risposta', 'Telefono spento', 'Rimandato', 'No Show'];
   function fraseCard(r, oggi) {

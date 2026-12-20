@@ -22,8 +22,8 @@
   const FASI_PM = ['Presentazione', 'Dare Seguito', 'Iscrizione', 'No BuonFine', 'Rimandato', 'No Show', 'Prodotti'];
   const FASI_FU = ['Ulteriore Follow Up', 'Iscrizione', 'No BuonFine', 'Rimandato', 'No Show', 'Prodotti'];
   const FASI_PRD = ['Vendita', 'No Vendita'];                                   // decisione 1
-  // «Relazione» anche per Partner e Clienti (nota Azioni 085, Ignazio 10/12: «deve essere per tutte le categorie possibili»): stesso comportamento del Prospect
-  const FASI_CONTATTO_PC = ['Appuntamento', 'Relazione', 'Richiamare'];          // decisione 2
+  // «Riconnessione» (fino al 20/12/2026 «Relazione»: Ignazio, «così si distingue da tutto») anche per Partner e Clienti (nota Azioni 085, Ignazio 10/12: «deve essere per tutte le categorie possibili»): stesso comportamento del Prospect
+  const FASI_CONTATTO_PC = ['Appuntamento', 'Riconnessione', 'Richiamare'];          // decisione 2
   // Appuntamento: fasi per sottotipo (decisione 3; tolti i nomi vecchi non in Sequenze)
   const FASI_APPUNTAMENTO = {
     'Avvio': ['Motivazione', 'ListaStart', 'OrdineStart', 'Lista nomi', 'RolePlay', 'Telefonate', 'Inaugurazione'],   // l'ordine dell'Avvio (Ignazio 30/09); i nomi non cambiano: danno le statistiche
@@ -40,7 +40,7 @@
       // cantiere 39 (Ignazio 21/09): prima gli esiti buoni, poi quelli non andati (ESITI_NON_ANDATI: vanno su una riga loro).
       // «Mai contattato o 2+ anni» non è un esito (è prima della telefonata): tolto. «Consult Prodotti» → «Consulenza Prodotti»,
       // «Telefono OFF» → «Telefono spento», rinominati anche nel database (migrazione esiti_nomi_nuovi).
-      'Contatto': ['PM Fissato', 'Relazione', 'Richiamare', 'Consulenza Prodotti', 'Telefono spento', 'No Interesse', 'No Risposta'],
+      'Contatto': ['PM Fissato', 'Riconnessione', 'Richiamare', 'Consulenza Prodotti', 'Telefono spento', 'No Interesse', 'No Risposta'],
       'Piano Marketing': FASI_PM, 'Follow Up': FASI_FU, 'Consulenza PRD': FASI_PRD,
     },
     // Ignazio 25/09: «No Risposta» e «Telefono spento» anche per Partner e Clienti (in Glide c'erano; prima il Cliente li aveva solo in coda)
@@ -724,13 +724,13 @@
   const chiudeRelazione = esito => ESITI_CHIUSURA.includes(esito);
   // Esito «Relazione» (Ignazio 25/09: «non presuppone altri esiti a parte richiamare più in là»): niente «prossimo appuntamento»
   // (proponeva un altro messaggio per domani: due azioni in un giorno), si chiede «Quando risentirlo?» con la data già a 20 giorni,
-  // gli stessi del rientro in coda (sequenze `Prospect-`, `Partner-` e `Cliente-Contatto-Relazione`: se cambia uno, cambia l'altro)
+  // gli stessi del rientro in coda (sequenze `Prospect-`, `Partner-` e `Cliente-Contatto-Riconnessione`: se cambia uno, cambia l'altro)
   const GIORNI_RELAZIONE = 20;
   // Esiti dopo i quali si chiede solo quando risentire la persona: i giorni proposti, altrimenti null
   // No Risposta e Telefono spento (Ignazio 01/10: «lo dobbiamo mettere in coda fra due giorni o a una data che possiamo comunque scegliere»): lo stesso
   // foglio, con i giorni del rientro automatico (sequenze `…-Contatto-No Risposta` 2, `…-Telefono spento` 7: se cambia uno, cambia l'altro)
   const GIORNI_NO_RISPOSTA = 2, GIORNI_TELEFONO_SPENTO = 7;
-  const giorniRisentire = esito => chiudeRelazione(esito) ? GIORNI_CHIUSURA : esito === 'Relazione' ? GIORNI_RELAZIONE
+  const giorniRisentire = esito => chiudeRelazione(esito) ? GIORNI_CHIUSURA : esito === 'Riconnessione' ? GIORNI_RELAZIONE
     : esito === 'No Risposta' ? GIORNI_NO_RISPOSTA : esito === 'Telefono spento' ? GIORNI_TELEFONO_SPENTO : null;
   // Azione già avvenuta da tempo (Ignazio 02/10, importa lo storico: «un modo semplice di registrare nel passato senza domande da coach»): se l'azione
   // è di più di 7 giorni fa, dando l'esito non si chiede più niente da coach: né «Hai condiviso la traccia di apertura?», né la chat, né «Quando risentirlo?».

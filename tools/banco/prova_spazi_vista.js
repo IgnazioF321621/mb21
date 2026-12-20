@@ -184,7 +184,7 @@ prova('Programma della settimana (nota 004): «Da chiudere» in alto, solo il fu
   const domani = P.A.spostaGiorno(P.OGGI, 1);   // la settimana del banco parte da OGGI (lunedì)
   const prima = P.AG.azioni;
   P.AG.azioni = [
-    P.az('f1', P.OGGI, '09:00', 60, 'Piano Marketing', 'PM 1a1', 'Marco Neri', 'Prospect', { esito: 'Relazione', completata: true }),
+    P.az('f1', P.OGGI, '09:00', 60, 'Piano Marketing', 'PM 1a1', 'Marco Neri', 'Prospect', { esito: 'Riconnessione', completata: true }),
     P.az('c1', P.OGGI, '10:00', 60, 'Piano Marketing', 'PM 1a1', 'Giulia Conti', 'Prospect', { esito: null, completata: false }),
     P.az('d1', domani, '19:00', 60, 'Piano Marketing', 'PM 1a1', 'Anna Villa', 'Prospect', { esito: null, completata: false })];
   P.AG.spazi = [{ id: 's1', user_id: 'io', tipo: 'Team', inizio: iso(P.OGGI, '11:00'), durata: 60 }, { id: 's2', user_id: 'io', tipo: 'Team', inizio: iso(domani, '21:00'), durata: 60 }];
@@ -197,7 +197,7 @@ prova('Programma della settimana (nota 004): «Da chiudere» in alto, solo il fu
     assert.match(h, /Incontro di Team: mar 22 alle 21:00/);
     assert.doesNotMatch(h, /lun 21 alle 11:00/);   // lo spazio di stamattina non si scrive più
     assert.match(h, /data-cmd="fatti" aria-expanded="false"><span>Fatti e passati<i>1<\/i>/);
-    assert.match(h, /<div class="mb-prog-elenco" hidden><button class="mb-prog-app" data-prog-evento="f1">[\s\S]*?Relazione/);
+    assert.match(h, /<div class="mb-prog-elenco" hidden><button class="mb-prog-app" data-prog-evento="f1">[\s\S]*?Riconnessione/);
     P.AG.fattiAperti = true;
     assert.match(P.programmaSettimanaHtml(), /<div class="mb-prog-elenco"><button/);
   } finally { P.AG.azioni = prima; P.AG.spazi = []; P.AG.fattiAperti = false; }

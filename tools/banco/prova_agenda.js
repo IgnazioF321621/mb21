@@ -18,7 +18,7 @@ prova('Tipi per categoria (Scelte.csv); Ex/Referral/Unlinked/Archiviato come Pro
 
 prova('Fasi: per tipo, per sottotipo dentro Appuntamento; PRD Vendita/No Vendita; Contatto di Partner/Cliente', () => {
   assert.deepEqual(A.fasiPer('Prospect', 'Consulenza PRD', 'Demo'), ['Vendita', 'No Vendita']);
-  assert.deepEqual(A.fasiPer('Cliente', 'Contatto', 'Telefonata'), ['Ordine', 'Ordina da solo', 'Appuntamento', 'Relazione', 'Richiamare', 'Telefono spento', 'No Interesse', 'No Risposta']);   // «Ordine» dal 18/09, i non andati dal 25/09
+  assert.deepEqual(A.fasiPer('Cliente', 'Contatto', 'Telefonata'), ['Ordine', 'Ordina da solo', 'Appuntamento', 'Riconnessione', 'Richiamare', 'Telefono spento', 'No Interesse', 'No Risposta']);   // «Ordine» dal 18/09, i non andati dal 25/09
   assert.deepEqual(A.fasiPer('Partner', 'Appuntamento', 'Counseling'), ['c/Downline', 'c/Upline', 'Motivazione']);
   assert.deepEqual(A.fasiPer('Partner', 'Appuntamento', 'Meeting/Evento'), ['Incontro N21']);
   // «Laboratorio» (nota Azioni 060, 06/10): per un Partner un tipo di appuntamento con i passi dell'Avvio; per un Prospect un tipo di follow up con gli esiti del Follow Up
@@ -192,8 +192,8 @@ prova('Esito «Vendita» di una Consulenza PRD: si propone di registrare la vend
   assert.equal(A.proponeVendita('Piano Marketing', 'Prodotti'), false);
   assert.equal(A.proponeVendita('Contatto', 'Vendita'), false);
   assert.equal(A.proponeVendita('Contatto', 'Ordine'), true);   // telefonata al Cliente finita con un ordine (riordino)
-  assert.deepEqual(A.fasiPer('Cliente', 'Contatto', 'Telefonata'), ['Ordine', 'Ordina da solo', 'Appuntamento', 'Relazione', 'Richiamare', 'Telefono spento', 'No Interesse', 'No Risposta']);
-  assert.deepEqual(A.fasiPer('Partner', 'Contatto', 'Telefonata'), ['Appuntamento', 'Relazione', 'Richiamare', 'Telefono spento', 'No Risposta']);   // «Relazione» dal 10/12 (nota Azioni 085)
+  assert.deepEqual(A.fasiPer('Cliente', 'Contatto', 'Telefonata'), ['Ordine', 'Ordina da solo', 'Appuntamento', 'Riconnessione', 'Richiamare', 'Telefono spento', 'No Interesse', 'No Risposta']);
+  assert.deepEqual(A.fasiPer('Partner', 'Contatto', 'Telefonata'), ['Appuntamento', 'Riconnessione', 'Richiamare', 'Telefono spento', 'No Risposta']);   // «Riconnessione» dal 10/12 (nota Azioni 085)
 });
 
 prova('Riordini da sentire: telefonate di riordino senza esito, da oggi indietro, le più vecchie prima', () => {
@@ -362,11 +362,11 @@ prova('Riassunto della settimana: quanti impegni per tipo di lavoro, nell\'ordin
 
 prova('Cantiere 39 · esiti del Contatto: i buoni prima, quelli non andati su una riga loro; «Mai contattato» non è un esito', () => {
   const f = A.fasiPer('Prospect', 'Contatto', 'Telefonata');
-  assert.deepEqual(f, ['PM Fissato', 'Relazione', 'Richiamare', 'Consulenza Prodotti', 'Telefono spento', 'No Interesse', 'No Risposta']);
-  assert.deepEqual(A.esitiInDueRighe(f), [['PM Fissato', 'Relazione', 'Richiamare', 'Consulenza Prodotti'], ['Telefono spento', 'No Interesse', 'No Risposta']]);
+  assert.deepEqual(f, ['PM Fissato', 'Riconnessione', 'Richiamare', 'Consulenza Prodotti', 'Telefono spento', 'No Interesse', 'No Risposta']);
+  assert.deepEqual(A.esitiInDueRighe(f), [['PM Fissato', 'Riconnessione', 'Richiamare', 'Consulenza Prodotti'], ['Telefono spento', 'No Interesse', 'No Risposta']]);
   assert.deepEqual(A.esitiInDueRighe(['Appuntamento', 'Richiamare']), [['Appuntamento', 'Richiamare']]);   // solo buoni: una riga sola
-  assert.deepEqual(A.esitiInDueRighe(A.fasiPer('Partner', 'Contatto', 'Telefonata')), [['Appuntamento', 'Relazione', 'Richiamare'], ['Telefono spento', 'No Risposta']]);
-  assert.deepEqual(A.esitiInDueRighe(A.fasiPer('Cliente', 'Contatto', 'Telefonata')), [['Ordine', 'Ordina da solo', 'Appuntamento', 'Relazione', 'Richiamare'], ['Telefono spento', 'No Interesse', 'No Risposta']]);
+  assert.deepEqual(A.esitiInDueRighe(A.fasiPer('Partner', 'Contatto', 'Telefonata')), [['Appuntamento', 'Riconnessione', 'Richiamare'], ['Telefono spento', 'No Risposta']]);
+  assert.deepEqual(A.esitiInDueRighe(A.fasiPer('Cliente', 'Contatto', 'Telefonata')), [['Ordine', 'Ordina da solo', 'Appuntamento', 'Riconnessione', 'Richiamare'], ['Telefono spento', 'No Interesse', 'No Risposta']]);
   // un'azione vecchia con un esito tolto dall'elenco lo tiene sceglibile nel foglio «Modifica»
   assert.ok(A.sceltePerModifica({ categoria: 'Prospect', tipo_azione: 'Contatto', modalita: 'Telefonata', esito: 'Mai contattato o 2+ anni' }).esiti.includes('Mai contattato o 2+ anni'));
   assert.deepEqual(A.ESITI_CON_GIORNO, ['Richiamare', 'PM Fissato', 'Appuntamento']);
@@ -498,9 +498,9 @@ prova('Agenda P9 (Ignazio 23/10): senzaPeriodo — una cosa del vecchio Periodo 
   assert.equal(A.giorniTra('2026-09-22', '2026-10-03'), 11);
 });
 
-prova('Dopo l\'esito si chiede solo quando risentire: un anno per No Interesse / No BuonFine, 20 giorni per Relazione, altrimenti niente', () => {
+prova('Dopo l\'esito si chiede solo quando risentire: un anno per No Interesse / No BuonFine, 20 giorni per Riconnessione, altrimenti niente', () => {
   assert.equal(A.giorniRisentire('No Interesse'), 365); assert.equal(A.giorniRisentire('No BuonFine'), 365);
-  assert.equal(A.giorniRisentire('Relazione'), 20); assert.equal(A.GIORNI_RELAZIONE, 20);
+  assert.equal(A.giorniRisentire('Riconnessione'), 20); assert.equal(A.GIORNI_RELAZIONE, 20);
   assert.equal(A.giorniRisentire('Richiamare'), null); assert.equal(A.giorniRisentire('PM Fissato'), null); assert.equal(A.giorniRisentire('Consulenza Prodotti'), null);
 });
 
@@ -530,11 +530,11 @@ prova('Cantiere 48 (29/09): la domanda dice di cosa parla; dopo una telefonata s
   assert.deepEqual(A.dopoTelefonata('Cliente', 'Appuntamento'), { cosa: 'appuntamento', proposta: { categoria: 'Cliente', tipo: 'Consulenza PRD', modalita: null } });
   assert.deepEqual(A.dopoTelefonata('Prospect', 'Consulenza Prodotti'), { cosa: 'appuntamento', proposta: { categoria: 'Prospect', tipo: 'Consulenza PRD', modalita: null } });
   assert.deepEqual(A.dopoTelefonata('Cliente', 'Richiamare'), { cosa: 'giorno' });
-  assert.deepEqual(A.dopoTelefonata('Prospect', 'Relazione'), { cosa: 'risentire', giorni: 20 });
-  // nota Azioni 085: «Relazione» per ogni categoria, stesso comportamento (niente prossimo appuntamento, «Quando risentirlo?» a 20 giorni)
+  assert.deepEqual(A.dopoTelefonata('Prospect', 'Riconnessione'), { cosa: 'risentire', giorni: 20 });
+  // nota Azioni 085: «Riconnessione» per ogni categoria, stesso comportamento (niente prossimo appuntamento, «Quando risentirlo?» a 20 giorni)
   for (const cat of ['Partner', 'Cliente', 'Referral', 'Ex Partner/Cliente', 'Unlinked']) {
-    assert.ok(A.fasiPer(cat, 'Contatto', 'Telefonata').includes('Relazione'), cat);
-    assert.deepEqual(A.dopoTelefonata(cat, 'Relazione'), { cosa: 'risentire', giorni: 20 });
+    assert.ok(A.fasiPer(cat, 'Contatto', 'Telefonata').includes('Riconnessione'), cat);
+    assert.deepEqual(A.dopoTelefonata(cat, 'Riconnessione'), { cosa: 'risentire', giorni: 20 });
   }
   assert.deepEqual(A.dopoTelefonata('Cliente', 'No Interesse'), { cosa: 'risentire', giorni: 365 });
   assert.deepEqual(A.dopoTelefonata('Cliente', 'Ordine'), { cosa: 'niente' });

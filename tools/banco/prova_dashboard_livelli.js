@@ -329,7 +329,7 @@ prova('Sotto il nome si legge cosa è successo l\'ultima volta e quando (nota 01
   const h = P.vista('oggi', { apri: ['coda', 'dareseguito'] }).html;
   assert.match(h, /<b>Laura Ferri<\/b><small>Telefonata · Mai contattato<\/small>/);
   assert.match(h, /<b>Marco Neri<\/b><small>Telefonata · Sentito 3 giorni fa · telefonata · Richiamare<\/small>/);
-  assert.match(h, /<b>Anna Villa<\/b><small>Telefonata · Sentito ieri · appuntamento · Relazione<\/small>/);
+  assert.match(h, /<b>Anna Villa<\/b><small>Telefonata · Sentito ieri · appuntamento · Riconnessione<\/small>/);
   assert.deepEqual([...h.matchAll(/data-non-ora="([^"]+)"/g)].map(m => m[1]), ['c1', 'c2', 'c3']);   // non sui Dare Seguito
   assert.match(h, /<div class="lv-riga"><button class="lv-persona" data-lv-persona="coda\|c1"[\s\S]*?<\/button><button class="lv-nonora" data-non-ora="c1" title="Non ora">Non ora<\/button><\/div>/);
   // nota 003: guardando un altro partner (Partner Select, solo l'Admin) «Non ora» c'è lo stesso

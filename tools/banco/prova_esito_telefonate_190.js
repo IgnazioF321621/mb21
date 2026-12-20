@@ -48,11 +48,11 @@ prova('telefonata fissata da chiudere (nota 192: il modo si legge già nella car
 });
 
 prova('già chiusa: resta «Cambia esito ›»; aperta, «Com\'è andata?» e la tendina con l\'esito di adesso ✓', () => {
-  const W = mondo(), a = tel({ completata: true, esito: 'Relazione' });
+  const W = mondo(), a = tel({ completata: true, esito: 'Riconnessione' });
   assert.equal(W.blocco(a, 'Prospect'), mondo(IDX_PRIMA, false).blocco(a, 'Prospect'));   // chiusa: identica a prima
   const h = W.blocco(a, 'Prospect', true);
   assert.match(h, /<div class="come-andata">Com(?:'|&#39;)è andata\?<\/div>\s*<div class="tnd5">/); assert.doesNotMatch(h, /modo-contatto/);
-  assert.match(h, /data-passo="cambia"/); assert.match(h, /<b>Relazione<\/b><em>▾<\/em>/); assert.match(h, /class="scelto" data-esito="Relazione"><span>Relazione<\/span><b>✓<\/b>/);
+  assert.match(h, /data-passo="cambia"/); assert.match(h, /<b>Riconnessione<\/b><em>▾<\/em>/); assert.match(h, /class="scelto" data-esito="Riconnessione"><span>Riconnessione<\/span><b>✓<\/b>/);
 });
 
 prova('PM, appuntamenti, Follow Up, consegne, consulenze e richiami dalla coda: stessi passi e stesse voci di prima; dalla nota 192 nella tendina con «È avvenuto?» / «Com\'è andata?»', () => {
@@ -93,9 +93,9 @@ prova('il tocco su un esito chiude con il modo della telefonata, senza scritture
   const W = mondo(), a = tel({ modalita: 'Messaggio' });
   const d = dom(W.blocco(a, 'Prospect'), a);
   W.collega(d, a, { nome: 'Persona Finta', categoria: 'Prospect' }, () => {});
-  await d.esiti.find(x => x.dataset.esito === 'Relazione').onclick();
+  await d.esiti.find(x => x.dataset.esito === 'Riconnessione').onclick();
   assert.deepEqual(JSON.parse(JSON.stringify(W.scritte)), []);
-  assert.deepEqual(JSON.parse(JSON.stringify(W.chiusure)), [['chiudi', 'Messaggio', 'Relazione']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(W.chiusure)), [['chiudi', 'Messaggio', 'Riconnessione']]);
 });
 
 

@@ -37,14 +37,14 @@ prova('niente da fare: tutte e due spente', () => {
 });
 prova('(a) dopo un\'azione: indietro accesa, avanti spenta, nessun messaggio', () => {
   const m = mondo(); m.pagina('catalogo');
-  m.F.segnaAzione('Persona Uno · Relazione', async () => {}, async () => {});
+  m.F.segnaAzione('Persona Uno · Riconnessione', async () => {}, async () => {});
   assert.equal(m.stato(), 'accesa · spenta');
   assert.equal(m.toast.length, 0);
 });
 prova('(b) indietro annulla e accende avanti; avanti rifà e torna indietro', async () => {
   const m = mondo(); m.pagina('catalogo');
   const fatti = [];
-  const segna = () => m.F.segnaAzione('Persona Uno · Relazione', async () => { fatti.push('annulla'); }, async () => { fatti.push('rifai'); segna(); });
+  const segna = () => m.F.segnaAzione('Persona Uno · Riconnessione', async () => { fatti.push('annulla'); }, async () => { fatti.push('rifai'); segna(); });
   segna();
   await m.tocca('indietro');
   assert.equal(m.stato(), 'spenta · accesa');
@@ -80,7 +80,7 @@ prova('cambiando pagina si riparte da zero; ridisegnando la stessa pagina restan
 });
 prova('dove la pagina non ha le frecce resta il messaggio con «Annulla» di prima; con le frecce mostraToast passa da loro, «Annullato» non si mostra', () => {
   const m = mondo(); m.app.innerHTML = '<h1>Oggi</h1>';
-  m.F.segnaAzione('Persona Uno · Relazione', async () => {}, async () => {});
+  m.F.segnaAzione('Persona Uno · Riconnessione', async () => {}, async () => {});
   assert.equal(m.toast.length, 1);   // il messaggio di prima
   const n = mondo(); n.pagina('lista');
   assert.equal(n.F.mostraToast('Salvato', async () => {}), false);

@@ -48,16 +48,16 @@ prova('il Modifica di una telefonata: «Com\'è andata?», i tasti del modo nell
   assert.equal(v.querySelector('#fa-esito-titolo').style.display, 'none');   // niente «Esito» sopra la tendina: il titolo è «Com'è andata?»
 });
 
-prova('scelgo 💬 Messaggio e «Relazione», Salva: modifica_azione con modalità ed esito nuovi, come prima', async () => {
+prova('scelgo 💬 Messaggio e «Riconnessione», Salva: modifica_azione con modalità ed esito nuovi, come prima', async () => {
   const { v, chiamate } = await apri(tel());
   v.querySelector('#fa-sottotipi [data-v="Messaggio"]').onclick();
   assert.match(v.querySelector('#fa-sottotipi').innerHTML, /<b>💬 Messaggio<\/b>/);
-  v.querySelector('#fa-esiti [data-v="Relazione"]').onclick();
-  assert.match(v.querySelector('#fa-esiti').innerHTML, /<b>Relazione<\/b><em>▾/);
+  v.querySelector('#fa-esiti [data-v="Riconnessione"]').onclick();
+  assert.match(v.querySelector('#fa-esiti').innerHTML, /<b>Riconnessione<\/b><em>▾/);
   await v.querySelector('#fa-si').onclick();
   const mod = chiamate.find(c => c[0] === 'modifica_azione');
   assert.ok(mod, 'Salva');
-  assert.equal(mod[1].p_modalita, 'Messaggio'); assert.equal(mod[1].p_esito, 'Relazione');
+  assert.equal(mod[1].p_modalita, 'Messaggio'); assert.equal(mod[1].p_esito, 'Riconnessione');
 });
 
 prova('una telefonata ancora da fare: «Scegli l\'esito»; gli appuntamenti non passano da qui (stessa scheda del nuovo, nota 105)', async () => {

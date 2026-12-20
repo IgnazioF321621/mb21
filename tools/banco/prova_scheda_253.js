@@ -126,7 +126,7 @@ prova('Momento delicato: con Sì compare la nota breve; con No la nota sparisce'
 });
 
 prova('{{note_persona}}: senza niente della 253 resta identico a prima; con i dati, tutto a righe, momento delicato e domande per le voci vuote', () => {
-  const az = [{ tipo_azione: 'Contatto', esito: 'Relazione', completata: true, inizio: '2026-12-01T10:00:00Z', note: 'nuovo lavoro' }];
+  const az = [{ tipo_azione: 'Contatto', esito: 'Riconnessione', completata: true, inizio: '2026-12-01T10:00:00Z', note: 'nuovo lavoro' }];
   const prima = L.datiRelazione({ contatto: { note: 'ama la montagna', sesso: 'M' }, azioni: az, oggi: '2026-12-10', adesso: '2026-12-10T12:00:00Z' });
   assert.equal(prima.note_persona, 'ama la montagna — ultima azione: nuovo lavoro');
   const c = { note: 'ama la montagna', sesso: 'M', professione: 'cuoco', lavoro: 'autonomo', citta: 'Paese Finto (PF)', compleanno: '1604-05-03',

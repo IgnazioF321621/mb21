@@ -15,7 +15,7 @@ function mondo() {
   const contatto = { id: 'c1', nome: 'Persona Finta', categoria: 'Prospect', user_id: 'u1' };
   const card = { classList: { add() {} }, querySelectorAll: () => [] };
   const ctx = { esc, console, setTimeout: f => f(), Promise, rpc, riflessioni,
-    MB21Agenda: { fasiPer: () => ['Relazione', 'Richiamare', 'No Risposta'], giorniRisentire: () => 20 },
+    MB21Agenda: { fasiPer: () => ['Riconnessione', 'Richiamare', 'No Risposta'], giorniRisentire: () => 20 },
     trovaInCoda: id => (id === 'c1' ? { contatto, lista: 'coda', i: 0 } : null), listaDi: () => [contatto], ST: { stato: { fatti_oggi: 0 } },
     document: { getElementById: () => card }, supa: { rpc: (n, a) => { rpc.push([n, a]); return Promise.resolve({ data: { azione_id: 'z1' }, error: null }); } }, dbq: (_, p) => p,
     chiediData: async () => '2026-11-05T09:00:00Z', salvaCache() {}, disegnaOggi() {}, segnaAzione() {}, dataBreve: d => d, chiediRientro: async () => null, OGGI_V5: false, LV: {},
@@ -62,7 +62,7 @@ prova('scelto 💬 Messaggio, l\'esito si salva come Messaggio (anche nella chat
   const d = contenitore(W.html('c1')); W.collega(d); d.tasti[1].onclick();
   await W.tocca('c1', 0);
   assert.equal(W.rpc[0][1].p_modalita, 'Messaggio');
-  assert.deepEqual(JSON.parse(JSON.stringify(W.riflessioni)), [['Messaggio', 'Relazione']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(W.riflessioni)), [['Messaggio', 'Riconnessione']]);
   assert.equal(W.MODO.c1, undefined);
   assert.match(W.html('c1'), /data-modo="Telefonata" data-modo-di="c1" class="scelto"/);
 });

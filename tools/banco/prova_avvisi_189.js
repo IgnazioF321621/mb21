@@ -17,7 +17,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
       riga({ contatto_id: 'c', esito: 'Richiamare', completata: true, data_scelta: '2026-11-10T16:00:00Z', contatti: { rientro_il: '2026-11-10' } }),
       riga({ contatto_id: 'd', esito: 'Richiamare', completata: true, data_scelta: '2026-11-10T16:00:00Z', contatti: { rientro_il: '2026-11-12' } }),   // già risentito, rientro spostato
       riga({ contatto_id: 'e', scelta_a_mano: true, inizio: '2026-11-11T09:00:00Z' }),            // domani: no
-      riga({ contatto_id: 'f', scelta_a_mano: true, completata: true, esito: 'Relazione', inizio: '2026-11-10T08:00:00Z' }),   // già fatta: no
+      riga({ contatto_id: 'f', scelta_a_mano: true, completata: true, esito: 'Riconnessione', inizio: '2026-11-10T08:00:00Z' }),   // già fatta: no
       riga({ user_id: 'u2', contatto_id: 'g', scelta_a_mano: true, inizio: '2026-11-10T07:00:00Z' }),
     ], OGGI);
     assert.equal(m.get('u1'), 3); assert.equal(m.get('u2'), 1); assert.equal(m.get('u3'), undefined);
