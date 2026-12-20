@@ -1074,13 +1074,13 @@
   // Ignazio 10/12 (punto 9 della nota): «tutte 8 ma non duplicando quelle che esistono»: Lavoro, Compleanno e Città sono i campi che la scheda ha già
   // (Professione e Tipo di lavoro, Compleanno, Località): un dato solo, scritto una volta nei Dati; in «Cosa so» si leggono da lì
   const COSA_SO_DALLA_SCHEDA = ['lavoro', 'compleanno', 'citta'];
-  const MAX_COSA_SO = 80, MAX_DELICATO = 60;
+  const MAX_COSA_SO = 80, MAX_DELICATO = 60;   // una riga breve; la nota del momento delicato ancora più breve e neutra
   // Famiglia a scelte (Ignazio 20/12/2026: «parole e nomi già predisposti… piuttosto che andare ad inserire le scritture ogni volta»; «sì» al disegno con
   // l'elenco a scendere come le altre voci). Tre scelte in `quello_che_so` (famiglia_stato, figli, figli_quanti); la riga scritta di prima (so.famiglia)
   // resta com'è e diventa «Note sulla famiglia»: nessun dato da spostare. «Sposato/a» e «Fidanzato/a» seguono il Sesso della scheda (Ignazio 20/12).
   const STATI_FAMIGLIA = [['sposato', 'Sposato'], ['convivente', 'Convivente'], ['fidanzato', 'Fidanzato'], ['single', 'Single']];
   const FIGLI = [['si', 'Sì'], ['no', 'No']];
-  const QUANTI_FIGLI = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5 o più']];   // «Quanti» solo con Figli «Sì»   // una riga breve; la nota del momento delicato ancora più breve e neutra
+  const QUANTI_FIGLI = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5 o più']];   // «Quanti» solo con Figli «Sì»
   // il valore letto dal database → sempre un oggetto pulito (voci sconosciute fuori, al massimo 2 personalità, righe senza spazi in più)
   function quelloCheSo(v) {
     const x = v && typeof v === 'object' && !Array.isArray(v) ? v : {};

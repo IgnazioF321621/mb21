@@ -1557,7 +1557,7 @@ function disegnaDati(c, extra) {
       ${pastiglie('fam_stato', 'Famiglia', L.vociStatoFamiglia(extra && extra.sesso), q.famiglia_stato, !extra)}
       ${pastiglie('figli', 'Figli', L.FIGLI, q.figli, !extra)}
       ${q.figli === 'si' ? pastiglie('figli_quanti', 'Quanti', L.QUANTI_FIGLI, q.figli_quanti) : ''}
-      ${!extra ? '' : testo('so_famiglia', 'Note sulla famiglia', q.so.famiglia || '', { max: L.MAX_COSA_SO, pieno: true })}
+      ${!extra ? '<div class="dt-campo dt-pieno"><small>Note sulla famiglia</small><span class="dt-carico">Carico…</span></div>' : testo('so_famiglia', 'Note sulla famiglia', q.so.famiglia || '', { max: L.MAX_COSA_SO, pieno: true })}
       ${testo('professione', 'Professione', c.professione, { max: 40 })}
       ${pastiglie('lavoro', 'Tipo di lavoro', L.LAVORI, extra && extra.lavoro, !extra)}
       ${sa('interessi')}
