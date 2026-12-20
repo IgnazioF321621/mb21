@@ -45,7 +45,7 @@ prova('Senza la lettura dei codici i filtri restano quelli di prima; con il codi
 prova('La pagina Lista passa i codici ai filtri e li legge prima di disegnare', () => {
   assert.match(PL, /^const codiciQui = \(\) => \(typeof SCHEDE_CON_CODICE !== 'undefined' \? SCHEDE_CON_CODICE\.ids : null\);$/m);
   assert.equal((PL.match(/MB21Lista\.contaFiltri\(LS\.righe, \{ utenteId: utentiLista\(\), admin: eAdmin\(\), codici: codiciQui\(\) \}\)/g) || []).length, 2);
-  assert.match(PL, /ordine: LS\.ordine, codici: codiciQui\(\) \}\);\nfunction disegnaElenco/);
+  assert.match(PL, /ordine: LS\.ordine, codici: codiciQui\(\), senzaArchiviati: !!LS\.esporta \}\);\nfunction disegnaElenco/);
   assert.match(pezzo(PL, 'async function apriLista'), /await leggiSchedeConCodice\(\);/);
 });
 
