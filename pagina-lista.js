@@ -1478,9 +1478,10 @@ function sezioneDati() {
 // un flusso di inserimento di notizie… se io non conosco il fatto che in "cosa so" ci sono altre voci, non le compilerò mai. Quindi tutte le voci
 // dovrebbero essere visibili»). Un campo solo nel database (`contatti.quello_che_so`, letto con i dati personali in `datiPersonaExtra`), che va nel
 // blocco {{note_persona}} dei prompt (MB21Lista.testoQuelloCheSo). Le sue voci stanno nella seconda parte dei Dati, ognuna una riga sempre in vista,
-// mescolate ai dati personali nell'ordine deciso con Ignazio (disegnaDati): Relazione · Età · Sesso · Compleanno · Località · Famiglia (dal 20/12/2026 tre scelte,
-// Famiglia · Figli · Quanti, più «Note sulla famiglia», la riga scritta di prima) · Professione e
-// Tipo di lavoro · Interessi · Sogno / Motivazione · Personalità · Orari · Dubbi · Momento delicato · Parlare di lavoro. Niente contatore.
+// mescolate ai dati personali nell'ordine deciso con Ignazio (disegnaDati). Dal 20/12/2026 (Ignazio: «raggruppare tutto il comparto famiglia e separarlo
+// con una linea»; «al posto di "famiglia" metti "relazione"… al posto di "relazione" metti "connessione"»): Connessione · Sesso · Età · Compleanno ·
+// Località · Professione e Tipo di lavoro — linea, «FAMIGLIA»: Relazione (Sposato/a…) · Figli e Quanti nella stessa cella · Note sulla famiglia — linea —
+// Interessi · Sogno / Motivazione · Personalità · Orari · Dubbi · Momento delicato · Parlare di lavoro. Niente contatore.
 // La riga di una voce scritta (Famiglia, Interessi…) vuota = voce non saputa: nel prompt diventa una domanda suggerita.
 // Un cambio di «Quello che so» si salva come gli altri dati (salvaDato: «Salvato · Annulla»); il prompt della scheda si rilegge
 function salvaQuelloCheSo(c, cambio) {
@@ -1534,8 +1535,8 @@ function disegnaDati(c, extra) {
   const compleanno = `<div class="dt-campo" id="dt-comp"><small>Compleanno</small>${!extra ? '<span class="dt-carico">Carico…</span>' : `${valore('comp', MB21Rubrica.compleannoScritto(extra.compleanno))}${scrivi('comp')}`}</div>`;   // nota 174: «12/3/2000» o «12 marzo»
   // nota 254: le voci di «Quello che so» (una riga ciascuna, sempre in vista; finché i dati personali non arrivano «Carico…»)
   const q = L.quelloCheSo(extra && extra.quello_che_so), nomeSo = k => (L.COSA_SO.find(x => x[0] === k) || [])[1];
-  const sa = k => (!extra ? `<div class="dt-campo dt-pieno"><small>${nomeSo(k)}</small><span class="dt-carico">Carico…</span></div>`
-    : testo('so_' + k, nomeSo(k), q.so[k] || '', { max: L.MAX_COSA_SO, pieno: true }));
+  const sa = (k, pieno = true) => (!extra ? `<div class="dt-campo${pieno ? ' dt-pieno' : ''}"><small>${nomeSo(k)}</small><span class="dt-carico">Carico…</span></div>`
+    : testo('so_' + k, nomeSo(k), q.so[k] || '', { max: L.MAX_COSA_SO, pieno }));
   const account = c.categoria === 'Cliente' ? `<div class="dt-campo dt-pieno" id="dt-account"><small>Cliente con account</small><span class="dt-carico">Carico…</span></div>` : '';
   const html = `<div id="dati-riquadro"><div class="riquadro dt ${classeCat(typeof eInattivoVista === 'function' && eInattivoVista(c) ? 'Partner' : c.categoria)}">
       ${testo('nome', 'Nominativo', c.nome, { pieno: true })}
@@ -1549,25 +1550,27 @@ function disegnaDati(c, extra) {
       ${codice ? `<div class="dt-campo"><small>Codice Amway</small><button type="button" class="codice-copia" data-copia-codice="${esc(codice)}" aria-label="Copia il codice Amway ${esc(codice)}">${esc(codice)}${ic('copia')}</button></div>` : ''}
       ${fatti ? `<div class="dt-campo"><small>Contatti fatti</small><span class="dt-fisso">${fatti}</span></div>` : ''}
       <div class="dt-sep"></div>
-      ${pastiglie('relazione', 'Relazione', L.RELAZIONI, q.relazione, !extra)}
-      ${pastiglie('fascia_eta', 'Età', conStorico(L.FASCE_ETA, c.fascia_eta).map(v => [v, v]), c.fascia_eta)}
+      ${pastiglie('relazione', 'Connessione', L.RELAZIONI, q.relazione, !extra)}
       ${pastiglie('sesso', 'Sesso', L.SESSI, extra && extra.sesso, !extra)}
+      ${pastiglie('fascia_eta', 'Età', conStorico(L.FASCE_ETA, c.fascia_eta).map(v => [v, v]), c.fascia_eta)}
       ${compleanno}
-      ${pastiglie('citta', 'Località', c.citta ? [[c.citta, c.citta]] : [], c.citta)}
-      ${pastiglie('fam_stato', 'Famiglia', L.vociStatoFamiglia(extra && extra.sesso), q.famiglia_stato, !extra)}
-      ${pastiglie('figli', 'Figli', L.FIGLI, q.figli, !extra)}
-      ${q.figli === 'si' ? pastiglie('figli_quanti', 'Quanti', L.QUANTI_FIGLI, q.figli_quanti) : ''}
-      ${!extra ? '<div class="dt-campo dt-pieno"><small>Note sulla famiglia</small><span class="dt-carico">Carico…</span></div>' : testo('so_famiglia', 'Note sulla famiglia', q.so.famiglia || '', { max: L.MAX_COSA_SO, pieno: true })}
+      ${pastiglie('citta', 'Località', c.citta ? [[c.citta, c.citta]] : [], c.citta)}<div></div>
       ${testo('professione', 'Professione', c.professione, { max: 40 })}
       ${pastiglie('lavoro', 'Tipo di lavoro', L.LAVORI, extra && extra.lavoro, !extra)}
+      <div class="dt-sep"></div>
+      <div class="dt-gruppo">Famiglia</div>
+      ${pastiglie('fam_stato', 'Relazione', L.vociStatoFamiglia(extra && extra.sesso), q.famiglia_stato, !extra)}
+      <div class="dt-campo dt-due" data-dt-cella>${pastiglie('figli', 'Figli', L.FIGLI, q.figli, !extra)}${q.figli === 'si' ? pastiglie('figli_quanti', 'Quanti', L.QUANTI_FIGLI, q.figli_quanti) : ''}</div>
+      ${!extra ? '<div class="dt-campo dt-pieno"><small>Note sulla famiglia</small><span class="dt-carico">Carico…</span></div>' : testo('so_famiglia', 'Note sulla famiglia', q.so.famiglia || '', { max: L.MAX_COSA_SO, pieno: true })}
+      <div class="dt-sep"></div>
       ${sa('interessi')}
       ${sa('sogno')}
       <div class="dt-campo" id="dt-pers"><small>Personalità</small>${!extra ? '<span class="dt-carico">Carico…</span>' : `${valore('pers', L.nomiPersonalita(q.personalita))}${scrivi('pers')}`}</div>
-      ${sa('orari')}
+      ${sa('orari', false)}
       ${sa('dubbi')}
       ${pastiglie('delicato', 'Momento delicato', [['si', 'Sì'], ['no', 'No']], q.delicato === true ? 'si' : q.delicato === false ? 'no' : null, !extra)}
-      ${q.delicato ? testo('delicato_nota', 'Nota breve', q.delicato_nota, { max: L.MAX_DELICATO }) : ''}
       ${pastiglie('parla', 'Parlare di lavoro', L.PARLARE_LAVORO, q.lavoro, !extra)}
+      ${q.delicato ? testo('delicato_nota', 'Nota breve', q.delicato_nota, { max: L.MAX_DELICATO, pieno: true }) : ''}
       <div class="dt-sep"></div>
       <div id="coppia" class="dt-pieno"></div></div>
     ${guardo ? '' : `<button type="button" class="link elimina-qui" id="dt-elimina">${ic('elimina')} Elimina dalla lista</button>`}</div>`;
@@ -1637,7 +1640,10 @@ function collegaDati(c, extra) {
       sceglie: async v => salvaDato(c, { citta: v ? L.cittaConProvincia(v, await leggiComuni()) : null }) },
   };
   if (q('[data-dt-scrivi="citta"]')) leggiComuni().then(cc => { comuniPronti = cc; });   // l'elenco dei comuni (~150 kB), una volta, per i suggerimenti della Località
-  const chiudiTutti = () => radice.querySelectorAll('[data-dt-fila]').forEach(f => { f.hidden = true; if (f.parentElement) f.parentElement.style.gridColumn = ''; });
+  // la tendina aperta prende tutta la riga: la sua casella, e la cella che la contiene quando sono due voci in una (Figli e Quanti, `data-dt-cella`)
+  const allarga = (f, si) => { const p = f.parentElement; if (!p) return; p.style.gridColumn = si ? '1 / -1' : ''; p.style.flexBasis = si ? '100%' : '';
+    const cella = p.parentElement; if (cella && cella.hasAttribute && cella.hasAttribute('data-dt-cella')) cella.style.gridColumn = si ? '1 / -1' : ''; };
+  const chiudiTutti = () => radice.querySelectorAll('[data-dt-fila]').forEach(f => { f.hidden = true; allarga(f, false); });
   radice.querySelectorAll('[data-dt-scrivi]').forEach(inp => {
     const k = inp.dataset.dtScrivi, campo = CAMPI[k], fila = q(`[data-dt-fila="${k}"]`), lista = q(`[data-dt-sugg="${k}"]`);
     if (!campo || !fila || !lista) return;
@@ -1659,14 +1665,14 @@ function collegaDati(c, extra) {
       else if (e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); if (voci.length) return scegli(acceso); }
       else if (e.key === 'Escape') chiudiTutti();
     };
-    inp.onblur = () => setTimeout(() => { if (document.activeElement !== inp) { fila.hidden = true; if (fila.parentElement) fila.parentElement.style.gridColumn = ''; } }, 200);   // il tocco su una voce arriva prima
+    inp.onblur = () => setTimeout(() => { if (document.activeElement !== inp) { fila.hidden = true; allarga(fila, false); } }, 200);   // il tocco su una voce arriva prima
     const apri = radice.querySelector(`[data-dt-apri="${k}"]`);
     if (apri) apri.onclick = () => {
       const era = !fila.hidden;
       chiudiTutti();
       if (era) return;
       fila.hidden = false;
-      if (fila.parentElement) fila.parentElement.style.gridColumn = '1 / -1';
+      allarga(fila, true);
       inp.value = ''; acceso = 0; disegna(); inp.focus();
     };
     // Nota Pagine 175 (Ignazio 02/11: «se attraverso la tab si arrivava alla voce e si iniziava a scrivere, iniziava la tendina»): sulla scelta raggiunta col
@@ -1677,7 +1683,7 @@ function collegaDati(c, extra) {
       if (fila.hidden) apri.onclick();
       inp.value = e.key; acceso = 0; disegna(); inp.focus();
     };
-    if (k === 'cat' && LS.dopoCategoria) { fila.hidden = false; if (fila.parentElement) fila.parentElement.style.gridColumn = '1 / -1'; disegna(); }   // S5c: già aperta
+    if (k === 'cat' && LS.dopoCategoria) { fila.hidden = false; allarga(fila, true); disegna(); }   // S5c: già aperta
   });
   // «Cliente con account» (V4, nota 080): Sì/No e «Dal» (mai nel futuro), letto una volta (accountDi, lo stesso della testata)
   if (q('#dt-account')) accountDi(c).then(dal => {

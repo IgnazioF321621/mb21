@@ -48,15 +48,16 @@ const P = { id: 'c1', user_id: 'io', nome: 'Persona Finta', categoria: 'Prospect
 
 prova('254: un flusso solo, ogni voce una riga sempre in vista, nell\'ordine deciso con Ignazio; niente «Cosa so»; vuote dicono «aggiungi»', () => {
   const D = datiVeri(P, null), h = D.app.innerHTML;
-  const ordine = ['data-dt="note"', 'class="dt-sep"', 'data-dt-apri="relazione"', 'data-dt-apri="fascia_eta"', 'data-dt-apri="sesso"', 'data-dt-apri="comp"', 'data-dt-apri="citta"',
-    'data-dt="so_famiglia"', 'data-dt="professione"', 'data-dt-apri="lavoro"', 'data-dt="so_interessi"', 'data-dt="so_sogno"', 'data-dt-apri="pers"', 'data-dt="so_orari"',
+  // dal 20/12/2026 (Ignazio): Connessione · Sesso · Età · Compleanno · Località · Professione e Tipo di lavoro, poi il blocco Famiglia tra due linee, poi il resto
+  const ordine = ['data-dt="note"', 'class="dt-sep"', 'data-dt-apri="relazione"', 'data-dt-apri="sesso"', 'data-dt-apri="fascia_eta"', 'data-dt-apri="comp"', 'data-dt-apri="citta"',
+    'data-dt="professione"', 'data-dt-apri="lavoro"', 'class="dt-gruppo"', 'data-dt="so_famiglia"', 'data-dt="so_interessi"', 'data-dt="so_sogno"', 'data-dt-apri="pers"', 'data-dt="so_orari"',
     'data-dt="so_dubbi"', 'data-dt-apri="delicato"', 'data-dt-apri="parla"', 'id="coppia"'];
   const pos = ordine.map(x => h.indexOf(x));
   assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), JSON.stringify(pos));
-  for (const t of ['Relazione', 'Famiglia', 'Interessi', 'Sogno / Motivazione', 'Personalità', 'Orari', 'Dubbi', 'Momento delicato', 'Parlare di lavoro']) assert.match(h, new RegExp(`<small>${t}</small>`));
+  for (const t of ['Connessione', 'Relazione', 'Interessi', 'Sogno / Motivazione', 'Personalità', 'Orari', 'Dubbi', 'Momento delicato', 'Parlare di lavoro']) assert.match(h, new RegExp(`<small>${t}</small>`));
   assert.doesNotMatch(h, /Cosa so|data-dt-apri="so"|data-dt="so_(lavoro|compleanno|citta)"|data-dt="delicato_nota"|\d+ su \d+/);   // niente contenitore né doppioni, niente contatore
   assert.match(h, /data-dt-apri="relazione" tabindex="0">aggiungi <em>▾<\/em>/);
-  assert.equal(h.split('class="dt-sep"').length - 1, 2);
+  assert.equal(h.split('class="dt-sep"').length - 1, 4);   // dal 20/12/2026 anche prima e dopo il blocco Famiglia
 });
 
 prova('254: «Contatti fatti» sta con i dati dell\'attività, prima del flusso', () => {
@@ -132,7 +133,7 @@ prova('{{note_persona}}: senza niente della 253 resta identico a prima; con i da
     quello_che_so: { relazione: 'conoscente', lavoro: 'no', personalita: ['melanconico'], so: { famiglia: 'due figli', orari: 'sera dopo le 20' }, delicato: true, delicato_nota: 'periodo difficile' } };
   const d = L.datiRelazione({ contatto: c, azioni: az, oggi: '2026-12-10', adesso: '2026-12-10T12:00:00Z' });
   assert.equal(d.note_persona, [
-    '', '- Relazione: Conoscente', '- Parlare di lavoro: no, mai', '- Personalità (i 4 temperamenti): Melanconico',
+    '', '- Connessione con me: Conoscente', '- Parlare di lavoro: no, mai', '- Personalità (i 4 temperamenti): Melanconico',
     '- Famiglia: due figli', '- Lavoro: cuoco, Autonomo', '- Compleanno: 03/05', '- Città: Paese Finto (PF)', '- Orari: sera dopo le 20',
     '- ama la montagna — ultima azione: nuovo lavoro',
     '- Momento delicato (periodo difficile): niente lavoro e tono delicato, anche se il lavoro è permesso',
@@ -147,9 +148,9 @@ prova('255: «Contatto lontano» nella Relazione; nel prompt la riga «forse non
   for (const [k, nome, da] of [['lontano', 'Contatto lontano', /lontano nel tempo/]]) {
     assert.equal(L.quelloCheSo({ relazione: k }).relazione, k);                                     // si salva come le altre, scelta sola
     const t = L.testoQuelloCheSo({ quello_che_so: { relazione: k } }, '');
-    assert.match(t, new RegExp('\\n- Relazione: ' + nome + '\\n- Forse non si ricorda di me \\('));
+    assert.match(t, new RegExp('\\n- Connessione con me: ' + nome + '\\n- Forse non si ricorda di me \\('));
     assert.match(t, da); assert.match(t, /presentandomi e dicendo da dove ci conosciamo, senza dare per scontato un rapporto/);
-    assert.match(L.quelloCheSoScritto({ relazione: k }), new RegExp('^Relazione: ' + nome + '$'));
+    assert.match(L.quelloCheSoScritto({ relazione: k }), new RegExp('^Connessione: ' + nome + '$'));
   }
   for (const k of ['famiglia', 'amico', 'conoscente', 'nuovo', 'ex_collega', 'referral'])
     assert.doesNotMatch(L.testoQuelloCheSo({ quello_che_so: { relazione: k } }, ''), /non si ricorda/, k);
@@ -160,7 +161,7 @@ prova('256: «Ex squadra» tolta; un valore rimasto nel database (o sconosciuto)
   for (const v of ['ex_squadra', 'boh', 42, null]) {
     assert.equal(L.quelloCheSo({ relazione: v, lavoro: 'si' }).relazione, null);
     assert.equal(L.testoQuelloCheSo({ quello_che_so: { relazione: v, lavoro: 'si' } }, ''), '\n- Parlare di lavoro: sì' + L.testoQuelloCheSo({ quello_che_so: { lavoro: 'si' } }, '').slice('\n- Parlare di lavoro: sì'.length));
-    assert.doesNotMatch(L.quelloCheSoScritto({ relazione: v }), /Relazione/);
+    assert.doesNotMatch(L.quelloCheSoScritto({ relazione: v }), /Connessione/);
   }
   assert.equal(L.testoQuelloCheSo({ quello_che_so: { relazione: 'ex_squadra' } }, 'nota di prima'), 'nota di prima');   // solo un valore sconosciuto: come senza dati
 });
