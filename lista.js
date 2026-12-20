@@ -701,11 +701,46 @@
 
   // Un importo scritto a mano («135,50», «135.5», vuoto): null se vuoto, NaN se non è un numero valido (negativo compreso), se no arrotondato ai centesimi
   // (nota Pagine 052: prezzo al pubblico e incassato).
+  // Nota Pagine 260 (Ignazio 20/12/2026): nella casella si può scrivere anche un calcolo («25+13,50», «3×12,90»): quando il testo non è già un numero
+  // lo legge `calcolo`, così un numero normale dà lo stesso risultato di prima.
   function importo(t) {
     const s = String(t == null ? '' : t).trim().replace(/\s/g, '').replace(',', '.');
     if (s === '') return null;
-    const x = Number(s);
+    let x = Number(s);
+    if (!isFinite(x)) x = calcolo(t);
     return isFinite(x) && x >= 0 ? Math.round(x * 100) / 100 : NaN;
+  }
+  // Un calcolo scritto in una casella degli importi (nota Pagine 260): numeri con la virgola o il punto, e i segni + − × ÷ (anche - * x / :, quelli della
+  // tastiera del Mac); prima × e ÷, poi + e −, come sulla calcolatrice. Niente eval: si leggono solo numeri e segni, uno dopo l'altro.
+  // null se vuoto; NaN se è scritto male (un segno in fondo o all'inizio, due segni o due numeri di fila, una lettera, diviso zero); se no il risultato.
+  const SEGNI_CALCOLO = { '+': '+', '-': '-', '−': '-', '–': '-', '*': '*', '×': '*', 'x': '*', 'X': '*', '/': '/', '÷': '/', ':': '/' };
+  function calcolo(t) {
+    const s = String(t == null ? '' : t).replace(/\s/g, '');
+    if (s === '') return null;
+    const pezzi = s.match(/\d+(?:[.,]\d+)?|[.,]\d+|./g);
+    if (pezzi.length % 2 === 0) return NaN;
+    const num = p => (/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(p) ? Number(p.replace(',', '.')) : NaN);
+    let totale = 0, segno = 1, termine = num(pezzi[0]);
+    for (let i = 1; i < pezzi.length; i += 2) {
+      const op = SEGNI_CALCOLO[pezzi[i]], n = num(pezzi[i + 1]);
+      if (!op || Number.isNaN(n) || Number.isNaN(termine)) return NaN;
+      if (op === '*') termine *= n;
+      else if (op === '/') { if (n === 0) return NaN; termine /= n; }
+      else { totale += segno * termine; segno = op === '+' ? 1 : -1; termine = n; }
+    }
+    return Number.isNaN(termine) ? NaN : totale + segno * termine;
+  }
+  // C'è un calcolo nella casella? (un segno dopo un numero: «25+13,50» sì, «135,50» e «-5» no)
+  const eCalcolo = t => /\d\s*[-+−–*×xX/÷:]/.test(String(t == null ? '' : t));
+  // La riga sotto la casella, accanto ai tasti (nota Pagine 260): «= 38,50» col calcolo giusto, niente mentre si scrive il segno o senza calcolo,
+  // e in parole semplici quando non torna. { testo, errore }
+  function rigaCalcolo(t) {
+    if (!eCalcolo(t)) return { testo: '', errore: false };
+    if (/[-+−–*×xX/÷:]\s*$/.test(String(t))) return { testo: '', errore: false };   // sta ancora scrivendo
+    const x = calcolo(t);
+    if (!isFinite(x)) return { testo: 'Il calcolo non torna', errore: true };
+    if (x < 0) return { testo: 'Il risultato è sotto zero', errore: true };
+    return { testo: '= ' + numero(Math.round(x * 100) / 100), errore: false };
   }
   // Nota Pagine 065 (Ignazio 19/10/2026, versione «A, da solo»): lo sconto = prezzo al pubblico − incassato, quando ci sono tutti e due e il prezzo
   // non è sotto l'incassato (null se no). Lo sconto scritto a mano resta: `scontoAMano` dice se uno sconto già salvato è diverso dalla differenza.
@@ -1216,7 +1251,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, motivoDoppione, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

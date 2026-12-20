@@ -44,7 +44,10 @@ class Nodo {
       const el = { tag: t.tag, attr: t.attr, dataset, onclick: null, oninput: null, onkeydown: null, onchange: null, onsubmit: null, disabled: false, hidden: 'hidden' in t.attr,
         value: t.attr.value || '', checked: false, style: {}, textContent: '', classList: { toggle() {}, add() {}, remove() {} },
         parentElement: t.padre >= 0 && tag ? this.elemento(tag[t.padre], tag) : null, hasAttribute: n => n in t.attr, getAttribute: n => t.attr[n], setAttribute: (n, v) => { t.attr[n] = String(v); },   // nota 191: aria-pressed dei tasti del modo
-        scrollIntoView() {}, focus() {}, addEventListener() {}, closest: () => null,
+        scrollIntoView() {}, focus() {}, closest: () => null,
+        // nota Pagine 260: gli ascoltatori si tengono, e dispatchEvent li chiama (con on<tipo>), per provare focus, input e blur delle caselle
+        _ascolta: {}, addEventListener(tipo, fn) { (this._ascolta[tipo] = this._ascolta[tipo] || []).push(fn); },
+        dispatchEvent(e) { if (typeof this['on' + e.type] === 'function') this['on' + e.type](e); (this._ascolta[e.type] || []).forEach(fn => fn(e)); return true; },
         // il dentro dell'elemento: leggerlo e riscriverlo (come velo.querySelector('#na-corpo').innerHTML = …)
         get innerHTML() { const a = nodo._adesso(t); return a ? nodo._html.slice(a.pos + a.apertura, a.fine) : ''; },
         set innerHTML(v) {
