@@ -350,16 +350,35 @@ async function moduloVendita(v, proposta) {
     b.addEventListener('mousedown', e => e.preventDefault());   // mouse: la casella resta quella attiva
     b.onclick = () => mettiSegno(b.dataset.segno);
   });
+  // (Regia 20/12) il modulo non si sposta durante un clic: la casella perde il fuoco quando si preme, e se la riga dei tasti sparisse subito il bottone
+  // premuto (Contanti, Bonifico…) scivolerebbe via prima del rilascio e il clic andrebbe perso. Finché il dito o il mouse sono giù, togliere o spostare
+  // la riga aspetta il rilascio (e il click che lo segue).
+  let premuto = false, dopoRilascio = [];
+  const quandoLibero = fn => { if (premuto) dopoRilascio.push(fn); else fn(); };
+  const rilascia = () => {
+    if (!premuto) return;
+    premuto = false;
+    setTimeout(() => { const f = dopoRilascio; dopoRilascio = []; f.forEach(x => x()); }, 0);   // dopo il click, che arriva subito dopo il rilascio
+  };
+  velo.addEventListener('pointerdown', () => { premuto = true; }, true);
+  velo.addEventListener('pointerup', rilascia, true);
+  velo.addEventListener('pointercancel', rilascia, true);
   Object.keys(CAMPI_CALCOLO).forEach(id => {
     const i = $(id);
     i.addEventListener('focus', () => {
       inCalcolo = i;
-      const riga = i.closest('.vn-due') || i.closest('.campo');
-      if (riga) riga.after($('v-calc'));
-      $('v-calc').hidden = false; segnaCalcolo();
+      quandoLibero(() => {
+        if (inCalcolo !== i) return;
+        const riga = i.closest('.vn-due') || i.closest('.campo');
+        if (riga) riga.after($('v-calc'));
+        $('v-calc').hidden = false; segnaCalcolo();
+      });
     });
     i.addEventListener('input', () => { if (inCalcolo === i) segnaCalcolo(); });
-    i.addEventListener('blur', () => { if (inCalcolo === i) { inCalcolo = null; $('v-calc').hidden = true; } chiudiCalcolo(i); });
+    i.addEventListener('blur', () => {
+      if (inCalcolo === i) inCalcolo = null;
+      quandoLibero(() => { if (!inCalcolo) $('v-calc').hidden = true; chiudiCalcolo(i); });
+    });
   });
   // la provvigione stimata cambia con il VP e con il giorno in cui la vendita conta (data, consegna, ordine fatto)
   $('v-vp').oninput = segnaProvv;

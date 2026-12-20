@@ -146,8 +146,11 @@ prova('un numero normale si salva come prima (nessun calcolo, nessun avviso)', a
   assert.equal(r.prezzo_pubblico, 150); assert.equal(r.incassato, 140); assert.equal(r.vp, 88.47); assert.equal(r.sconto, 10);
 });
 
-prova('la grafica (index.html): spazio sotto i tasti, tasti nascosti con hidden, le due caselle affiancate alla stessa altezza', () => {
-  assert.match(html, /\.vn-calc \{ display: flex; gap: 8px; align-items: center; margin: 6px 0 18px; \}/);
+prova('la grafica (index.html): spazio sotto i tasti, tasti che si stringono su un iPhone stretto, tasti nascosti con hidden, le due caselle affiancate alla stessa altezza', () => {
+  assert.match(html, /\.vn-calc \{ display: flex; gap: 6px; align-items: center; margin: 6px 0 18px; \}/);
+  // (Regia 20/12) su un iPhone stretto si stringono i tasti (36-52 px, alti 44), non il risultato
+  assert.match(html, /\.vn-calc button \{ flex: 1 1 0; min-width: 36px; max-width: 52px; height: 44px;/);
+  assert.match(html, /\.vn-calc output \{ flex: none; margin-left: auto;[^}]*white-space: nowrap; \}/);
   assert.match(html, /\.vn-calc\[hidden\] \{ display: none; \}/);
   assert.match(html, /\.vn-due\.meta > \.campo \{ display: flex; flex-direction: column; \}/);
   assert.match(html, /\.vn-due\.meta > \.campo > label \{ flex: 1; align-items: flex-end; \}/);
