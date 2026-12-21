@@ -846,10 +846,11 @@ function collegaCarteCoda() {
 // ── DA CATALOGARE (cantiere 16, decisioni di Ignazio 15/09 · brief F7 §4c) ──
 // 5 senza categoria al giorno in ordine alfabetico, in più della coda. Il tocco sceglie la categoria
 // (`cataloga_contatto`), con Annulla. Referral non c'è. Per ora l'Admin su un altro partner guarda soltanto.
+// in ordine alfabetico (Ignazio 21/12/2026); «Archivia» in fondo, in rosso, come prima
 const CATEGORIE_CATALOGO = [
-  { etichetta: 'Prospect', categoria: 'Prospect' }, { etichetta: 'Partner', categoria: 'Partner' },
   { etichetta: 'Cliente', categoria: 'Cliente' }, { etichetta: 'Ex Partner/Cliente', categoria: 'Ex Partner/Cliente' },
-  { etichetta: 'Non collegato', categoria: 'Unlinked' }, { etichetta: 'Archivia', categoria: 'Archiviato', classe: 'no' },
+  { etichetta: 'Non collegato', categoria: 'Unlinked' }, { etichetta: 'Partner', categoria: 'Partner' },
+  { etichetta: 'Prospect', categoria: 'Prospect' }, { etichetta: 'Archivia', categoria: 'Archiviato', classe: 'no' },
 ];
 // «Da catalogare» sta in Lista Nomi (Ignazio 01/10): una riga in cima alla lista, il tocco apre la pagina con le stesse card di prima
 function catalogoRigaHtml() {

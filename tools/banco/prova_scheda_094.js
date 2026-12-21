@@ -50,7 +50,7 @@ function modulo({ esiti = {}, lettura = new Promise(() => {}), righe = [], tab =
     contaLettere() {}, allungaNota() {}, ripristina() {}, elimina() {},
     document: { createElement: () => { const n = new Nodo(); n.isConnected = true; n.remove = () => { n.rimosso = true; n.isConnected = false; }; fogli.push(n); return n; }, body: { appendChild() {} } } };
   vm.createContext(ctx);
-  vm.runInContext([PL.match(/^const testoDoppioni = .*$/m)[0], pezzo(PL, 'async function doppioniDi'), pezzo(PL, 'async function salvaNomeNuovo'), pezzo(PL, 'function campoInteresse'), pezzo(PL, 'function collegaInteresse'), pezzo(PL, 'function apriModulo') + '\n' + pezzo(PL, 'function tendinaCategoriaHtml'),
+  vm.runInContext([PL.match(/^const testoDoppioni = .*$/m)[0], pezzo(PL, 'async function doppioniDi'), pezzo(PL, 'async function salvaNomeNuovo'), pezzo(PL, 'function campoInteresse') + '\n' + pezzo(PL, 'function tendinaProdottiHtml'), pezzo(PL, 'function collegaInteresse'), pezzo(PL, 'function apriModulo') + '\n' + pezzo(PL, 'function tendinaCategoriaHtml'),
     pezzo(IDX, 'function tendina5Html'), pezzo(IDX, 'function collegaTendine5'),   // nota 127: la Categoria a tendina
     'this.apri = apriModulo;'].join('\n'), ctx);
   const apri = (c, poi) => { ctx.apri(c, poi); const f = fogli[fogli.length - 1]; return { f, $: id => f.querySelector('#' + id) }; };
@@ -244,21 +244,38 @@ prova('S3: dalla Mappa lettura fresca al tocco; dopo, i conti si rifanno con que
   for (const [nome, fn] of coda) { await fn(); ok++; console.log('OK  ' + nome); }
   prova('098 Interesse in due scelte (Ignazio 27/10, «sì»): Attività oppure Prodotti, con Prodotti «Quali prodotti?»; si salva come prima nel campo area', () => {
   const L = require('../../lista.js');
-  assert.deepEqual(L.interesseDa('eSpring'), { interesse: 'Prodotti', quali: 'eSpring' });
-  assert.deepEqual(L.interesseDa('Mix Prodotti'), { interesse: 'Prodotti', quali: 'Mix Prodotti' });
-  assert.deepEqual(L.interesseDa('Attività'), { interesse: 'Attività', quali: '' });
-  assert.deepEqual(L.interesseDa('Prodotti'), { interesse: 'Prodotti', quali: '' });
-  assert.equal(L.areaDa('Prodotti', 'Nutrilite'), 'Nutrilite'); assert.equal(L.areaDa('Prodotti', ''), 'Prodotti'); assert.equal(L.areaDa('Attività', 'eSpring'), 'Attività'); assert.equal(L.areaDa('', ''), '');
+  assert.deepEqual(L.interesseDa('eSpring'), { interesse: 'Prodotti', quali: ['eSpring'] });
+  // Ignazio 21/12/2026: più prodotti insieme, nello stesso campo separati da virgola, sempre nell'ordine dell'elenco; «Più di uno» non c'è più
+  assert.deepEqual(L.interesseDa('Nutrilite, eSpring'), { interesse: 'Prodotti', quali: ['eSpring', 'Nutrilite'] });
+  assert.deepEqual(L.interesseDa('Mix Prodotti'), { interesse: 'Prodotti', quali: [] });   // il vecchio «Più di uno»: Prodotti, nessun prodotto scelto
+  assert.deepEqual(L.interesseDa('Attività'), { interesse: 'Attività', quali: [] });
+  assert.deepEqual(L.interesseDa('Prodotti'), { interesse: 'Prodotti', quali: [] });
+  assert.deepEqual(L.interesseDa('Qualcosa'), { interesse: '', quali: [], altro: 'Qualcosa' });
+  assert.equal(L.areaDa('Prodotti', ['Nutrilite']), 'Nutrilite'); assert.equal(L.areaDa('Prodotti', ['Nutrilite', 'Artistry']), 'Artistry, Nutrilite');
+  assert.equal(L.areaDa('Prodotti', []), 'Prodotti'); assert.equal(L.areaDa('Attività', ['eSpring']), 'Attività'); assert.equal(L.areaDa('', []), '');
+  assert.deepEqual(L.sceltaProdotti(['eSpring'], 'Home'), ['eSpring', 'Home']); assert.deepEqual(L.sceltaProdotti(['eSpring', 'Home'], 'eSpring'), ['Home']);
+  assert.ok(!L.QUALI_PRODOTTI.some(q => /più di uno/i.test(q[1]) || q[0] === 'Mix Prodotti'));
+  assert.deepEqual(L.QUALI_PRODOTTI.map(q => q[1]), ['Artistry', 'eSpring', 'Home', 'Nutrilite', 'Persona']);   // in ordine alfabetico
   assert.equal(L.corrisponde({ nome: 'Persona Z', citta: 'Roma (RM)' }, 'roma'), true);   // la ricerca trova anche la località
-  assert.equal(L.testoInteresse('Mix Prodotti'), 'Prodotti · più di uno'); assert.equal(L.testoInteresse('eSpring'), 'Prodotti · eSpring'); assert.equal(L.testoInteresse('Attività'), 'Attività');
-  // nel modulo del nome nuovo: scegliendo Prodotti compare «Quali prodotti?» e il menu nascosto (quello che si salva) dice il prodotto; con Attività sparisce
+  assert.equal(L.testoInteresse('Mix Prodotti'), 'Prodotti'); assert.equal(L.testoInteresse('eSpring'), 'Prodotti · eSpring'); assert.equal(L.testoInteresse('Attività'), 'Attività');
+  assert.equal(L.testoInteresse('Nutrilite, eSpring'), 'Prodotti · eSpring, Nutrilite');
+  // nel modulo del nome nuovo: scegliendo Prodotti compare «Quali prodotti?» (tendina con le spunte) e il menu nascosto (quello che si salva) dice i prodotti
   const A = modulo(), { f } = A.apri(null, {});
   const int = f.querySelector('#f-int'), area = f.querySelector('#f-area'), campo = f.querySelector('#f-quali-campo');
   assert.equal(campo.hidden, true);
   int.value = 'Attività'; int.onchange();
   assert.equal(area.value, 'Attività'); assert.equal(campo.hidden, true);
-  int.value = 'Prodotti'; f.querySelector('#f-quali').value = 'Mix Prodotti'; f.querySelector('#f-quali').onchange();
-  assert.equal(area.value, 'Mix Prodotti'); assert.equal(campo.hidden, false);
+  int.value = 'Prodotti'; int.onchange();
+  assert.equal(area.value, 'Prodotti'); assert.equal(campo.hidden, false);
+  const tocca = k => f.querySelector('#f-quali').querySelector(`[data-quali="${k}"]`).onclick();
+  tocca('Nutrilite'); tocca('eSpring');
+  assert.equal(area.value, 'eSpring, Nutrilite');
+  assert.match(f.querySelector('#f-quali').innerHTML, /<b>eSpring, Nutrilite<\/b>/);
+  tocca('Nutrilite');
+  assert.equal(area.value, 'eSpring');
+  // dal controllo (21/12/2026): nel modulo vero la riga che collega tutti i campi a «controlla» veniva dopo e prendeva il posto dell'Interesse: ora l'Interesse si collega dopo
+  const corpoModulo = PL.slice(PL.indexOf('function apriModulo'), PL.indexOf('function tendinaCategoriaHtml'));
+  assert.ok(corpoModulo.indexOf('collegaInteresse(velo, controlla)') > corpoModulo.indexOf("el.onchange = controlla"));
 });
 
 console.log(`\n${ok} prove superate`);

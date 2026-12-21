@@ -67,16 +67,16 @@ prova('254: «Contatti fatti» sta con i dati dell\'attività, prima del flusso'
 });
 
 prova('Le voci delle scelte, una o due parole', () => {
-  uguale(L.RELAZIONI.map(x => x[1]), ['Famiglia', 'Amico stretto', 'Conoscente', 'Nuovo contatto', 'Ex collega', 'Contatto lontano', 'Referral']);   // «Contatto lontano» dalla nota 255, «Ex squadra» tolta con la 256
+  uguale(L.RELAZIONI.map(x => x[1]), ['Amico', 'Conoscente', 'Contatto lontano', 'Ex incaricato', 'Nuovo contatto', 'Parente', 'Referral']);   // «Contatto lontano» dalla nota 255, «Ex squadra» tolta con la 256; dal 21/12/2026 Amico/Amica, Parente, Ex incaricato, in ordine alfabetico
   uguale(L.PARLARE_LAVORO.map(x => x[1]), ['Sì', 'Se chiede', 'No']);
-  uguale(L.PERSONALITA.map(x => x[1]), ['Sanguigno', 'Collerico', 'Melanconico', 'Flemmatico']);
+  uguale(L.PERSONALITA.map(x => x[1]), ['Collerico', 'Flemmatico', 'Melanconico', 'Sanguigno']);   // in ordine alfabetico (21/12/2026)
   uguale(L.COSA_SO.map(x => x[1]), ['Famiglia', 'Lavoro', 'Interessi', 'Sogno / Motivazione', 'Compleanno', 'Città', 'Orari', 'Dubbi']);
   for (const [, nome] of [...L.RELAZIONI, ...L.PARLARE_LAVORO, ...L.PERSONALITA, ...L.COSA_SO]) assert.ok(nome.replace(' / ', ' ').split(' ').length <= 2, nome);
 });
 
 prova('Relazione e Parlare di lavoro: un tocco, si salva da solo in `quello_che_so`; il prompt della scheda si rilegge', async () => {
   const D = datiVeri(P, null);
-  await scelgo(D, 'relazione', 'Amico stretto');
+  await scelgo(D, 'relazione', 'Amica');   // la scheda di prova è di una donna: «Amica» (21/12/2026)
   uguale(D.scritto(), [{ relazione: 'amico' }]);
   assert.equal(D.LS.promptDati, null);
   assert.equal(D.avvisi.at(-1).t, 'Salvato');
@@ -152,8 +152,20 @@ prova('255: «Contatto lontano» nella Relazione; nel prompt la riga «forse non
     assert.match(t, da); assert.match(t, /presentandomi e dicendo da dove ci conosciamo, senza dare per scontato un rapporto/);
     assert.match(L.quelloCheSoScritto({ relazione: k }), new RegExp('^Connessione: ' + nome + '$'));
   }
-  for (const k of ['famiglia', 'amico', 'conoscente', 'nuovo', 'ex_collega', 'referral'])
+  for (const k of ['famiglia', 'amico', 'conoscente', 'nuovo', 'ex_collega', 'ex_incaricato', 'referral'])
     assert.doesNotMatch(L.testoQuelloCheSo({ quello_che_so: { relazione: k } }, ''), /non si ricorda/, k);
+});
+
+prova('Connessione (Ignazio 21/12/2026): «Amico» o «Amica» secondo il Sesso, «Parente» al posto di «Famiglia», «Ex incaricato» al posto di «Ex collega»', () => {
+  assert.equal(L.nomeRelazione('amico', 'F'), 'Amica'); assert.equal(L.nomeRelazione('amico', 'M'), 'Amico'); assert.equal(L.nomeRelazione('amico', null), 'Amico/a');
+  assert.equal(L.nomeRelazione('famiglia', 'F'), 'Parente'); assert.equal(L.nomeRelazione('ex_incaricato', 'M'), 'Ex incaricato');
+  uguale(L.vociRelazione('F').map(x => x[1]), ['Amica', 'Conoscente', 'Contatto lontano', 'Ex incaricato', 'Nuovo contatto', 'Parente', 'Referral']);
+  assert.ok(!L.RELAZIONI.some(x => x[0] === 'ex_collega'));   // non più sceglibile…
+  assert.equal(L.quelloCheSo({ relazione: 'ex_collega' }).relazione, 'ex_collega');   // …ma la scheda che ce l'ha lo legge ancora
+  uguale(L.vociRelazione('M', 'ex_collega').map(x => x[1]).at(-1), 'Ex collega');   // e nell'elenco compare in fondo, solo per lei
+  assert.match(L.testoQuelloCheSo({ sesso: 'F', quello_che_so: { relazione: 'amico' } }, ''), /\n- Connessione con me: Amica\n/);
+  assert.equal(L.quelloCheSoScritto({ relazione: 'famiglia' }, 'M'), 'Connessione: Parente');
+  uguale(L.cambiaQuelloCheSo(null, { relazione: 'ex_incaricato' }), { relazione: 'ex_incaricato' });
 });
 
 prova('256: «Ex squadra» tolta; un valore rimasto nel database (o sconosciuto) si ignora senza rompere niente', () => {
