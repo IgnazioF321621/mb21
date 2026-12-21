@@ -87,14 +87,14 @@ prova('Relazione e Parlare di lavoro: un tocco, si salva da solo in `quello_che_
 
 prova('Personalità: al massimo due; la terza prende il posto della seconda; un tocco su una scelta la toglie', async () => {
   const D = datiVeri(P, { personalita: ['sanguigno'] });
-  await scelgo(D, 'pers', 'Collerico');
+  await scelgo(D, 'pers', 'Collerica');
   uguale(D.scritto().at(-1), { personalita: ['sanguigno', 'collerico'] });
-  assert.match(D.app.innerHTML, /data-dt-apri="pers" tabindex="0">Sanguigno · Collerico <em>▾<\/em>/);
-  await scelgo(D, 'pers', 'Flemmatico');
+  assert.match(D.app.innerHTML, /data-dt-apri="pers" tabindex="0">Sanguigna · Collerica <em>▾<\/em>/);
+  await scelgo(D, 'pers', 'Flemmatica');
   uguale(D.scritto().at(-1), { personalita: ['sanguigno', 'flemmatico'] });
-  await scelgo(D, 'pers', 'Sanguigno');
+  await scelgo(D, 'pers', 'Sanguigna');
   uguale(D.scritto().at(-1), { personalita: ['flemmatico'] });
-  await scelgo(D, 'pers', 'Flemmatico');
+  await scelgo(D, 'pers', 'Flemmatica');
   assert.equal(D.scritto().at(-1), null);   // tutto vuoto: il campo torna com'era
 });
 
@@ -166,6 +166,13 @@ prova('Connessione (Ignazio 21/12/2026): «Amico» o «Amica» secondo il Sesso,
   assert.match(L.testoQuelloCheSo({ sesso: 'F', quello_che_so: { relazione: 'amico' } }, ''), /\n- Connessione con me: Amica\n/);
   assert.equal(L.quelloCheSoScritto({ relazione: 'famiglia' }, 'M'), 'Connessione: Parente');
   uguale(L.cambiaQuelloCheSo(null, { relazione: 'ex_incaricato' }), { relazione: 'ex_incaricato' });
+});
+
+prova('Personalità secondo il Sesso (Ignazio 21/12/2026): «Collerica» per una donna, «Collerico» per un uomo, «Collerico/a» senza sesso', () => {
+  assert.equal(L.nomePersonalita('collerico', 'F'), 'Collerica'); assert.equal(L.nomePersonalita('sanguigno', 'M'), 'Sanguigno'); assert.equal(L.nomePersonalita('flemmatico', null), 'Flemmatico/a');
+  assert.equal(L.nomiPersonalita(['melanconico', 'sanguigno'], 'F'), 'Melanconica · Sanguigna');
+  assert.equal(L.quelloCheSoScritto({ personalita: ['collerico'] }, 'F'), 'Personalità: Collerica');
+  assert.match(L.testoQuelloCheSo({ sesso: 'F', quello_che_so: { personalita: ['flemmatico', 'collerico'] } }, ''), /Personalità \(i 4 temperamenti\): Flemmatica \(principale\), Collerica \(secondo\)/);
 });
 
 prova('256: «Ex squadra» tolta; un valore rimasto nel database (o sconosciuto) si ignora senza rompere niente', () => {
