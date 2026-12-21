@@ -1661,19 +1661,21 @@ function collegaDati(c, extra) {
       const t = inp.value;
       voci = typeof campo.voci === 'function' && campo.voci.length ? campo.voci(t) : L.vociScritte(campo.voci(), t);
       const togli = campo.togli !== false;
-      if (togli && campo.v) voci = voci.map(y => (y[0] === campo.v && !y[2] ? [y[0], y[1], 'scelto'] : y));
+      if (togli && campo.v) voci = voci.map(y => (y[0] === campo.v ? [y[0], y[1], 'scelto'] : y));   // anche sulla città «la usi già»: si vede che è quella scelta
       if (campo.libera && t.trim()) voci = [...voci, [t.trim(), `Scrivi «${t.trim()}» così com'è`, '', 'scritta']];
       acceso = Math.min(acceso, Math.max(0, voci.length - 1));
       lista.innerHTML = voci.length ? voci.map(([v, nome, nota], i) => `<button type="button" role="option" tabindex="-1" data-dt-voce="${i}" class="${i === acceso ? 'acceso' : ''}${v === campo.v && v ? ' scelta' : ''}"><span>${esc(nome)}</span>${nota ? `<small>${esc(nota)}</small>` : ''}</button>`).join('')
         : `<div class="dt-sugg-vuoto">${esc(campo.vuote || 'Nessuna voce: prova con altre lettere')}</div>`;
       lista.querySelectorAll('[data-dt-voce]').forEach(b => { b.onclick = () => scegli(Number(b.dataset.dtVoce)); });
     };
-    // la voce già scelta, toccata di nuovo, toglie la scelta (non la riga «Scrivi … così com'è» della Località)
-    const scegli = i => { const v = voci[i]; chiudiTutti(); if (!v) return; const via = campo.togli !== false && campo.v && v[0] === campo.v && !v[3]; return campo.sceglie(via ? null : v[0] || null); };
+    // la voce già scelta, toccata di nuovo, toglie la scelta (non la riga «Scrivi … così com'è» della Località); con Invio no (dal controllo: un Invio di
+    // troppo sulla voce accesa non deve cancellare), la scelta resta com'è
+    const scegli = (i, tocco = true) => { const v = voci[i]; chiudiTutti(); if (!v) return; const stessa = campo.togli !== false && campo.v && v[0] === campo.v && !v[3];
+      if (stessa && !tocco) return; return campo.sceglie(stessa ? null : v[0] || null); };
     inp.oninput = () => { acceso = 0; disegna(); };
     inp.onkeydown = e => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (e.preventDefault) e.preventDefault(); acceso = (acceso + (e.key === 'ArrowDown' ? 1 : -1) + voci.length) % Math.max(1, voci.length); disegna(); }
-      else if (e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); if (voci.length) return scegli(acceso); }
+      else if (e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); if (voci.length) return scegli(acceso, false); }
       else if (e.key === 'Escape') chiudiTutti();
     };
     inp.onblur = () => setTimeout(() => { if (document.activeElement !== inp) { fila.hidden = true; allarga(fila, false); } }, 200);   // il tocco su una voce arriva prima
@@ -2623,7 +2625,7 @@ function tendinaProdottiHtml(scelti, aperta = false) {
   return tendina5Html(scelti.length ? `<b>${esc(L.nomiProdotti(scelti))}</b>` : '<small>Scegli</small>', L.QUALI_PRODOTTI.map(([v, t]) =>
     `<button type="button" data-quali="${esc(v)}"${scelti.includes(v) ? ' class="scelto"' : ''}><span>${esc(t)}</span>${scelti.includes(v) ? '<b>✓</b>' : ''}</button>`).join(''), '', aperta);
 }
-function collegaInteresse(radice) {
+function collegaInteresse(radice, poi = () => {}) {
   const q = s => radice.querySelector(s), int = q('#f-int'), quali = q('#f-quali'), area = q('#f-area'), campo = q('#f-quali-campo');
   if (!int || !quali || !area) return;
   let scelti = MB21Lista.interesseDa(area.value).quali;
@@ -2632,6 +2634,7 @@ function collegaInteresse(radice) {
     const v = MB21Lista.areaDa(int.value, scelti);
     if (v && ![...area.options].some(o => o.value === v)) area.appendChild(new Option(v, v));
     area.value = v;
+    poi();
   };
   const collega = () => {
     collegaTendine5(quali);
@@ -2722,7 +2725,6 @@ function apriModulo(c, poi = {}) {
   const lascia = () => { chiudi(); if (poi.chiuso) poi.chiuso(); };
   $('chiudi').onclick = lascia;
   $('annulla').onclick = lascia;
-  collegaInteresse(velo);   // nota 098: Interesse in due scelte
   // la tendina della categoria (nota Pagine 127) scrive nel menu nascosto e avvisa il modulo, come se si fosse scelto dal menu; scelta una, si richiude
   const collegaCategoria = () => {
     collegaTendine5($('f-cat-tnd'));
@@ -2755,6 +2757,7 @@ function apriModulo(c, poi = {}) {
     box.querySelectorAll('[data-ripristina]').forEach(b => { b.onclick = () => { const d = uguali.find(x => x.id === b.dataset.ripristina); chiudi(); ripristina(d); }; });
   };
   velo.querySelectorAll('input, select, textarea').forEach(el => { el.oninput = controlla; el.onchange = controlla; });   // textarea: la nota (nota 241)
+  collegaInteresse(velo, controlla);   // nota 098: Interesse in due scelte; dopo la riga sopra, che altrimenti ne prende il posto (dal controllo, 21/12/2026)
   const altre = velo.querySelector('.mc-altri'); if (altre) altre.addEventListener('toggle', () => allungaNota($('f-note')));   // aperte «Altre informazioni», la nota si vede intera
   controlla();
   // Compleanno (cantiere 30): la Lista non ce l'ha, si legge da `contatti` all'apertura del modulo. Finché non è stato letto

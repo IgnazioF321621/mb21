@@ -927,6 +927,8 @@ prova('160 e 174: le scelte (età, sesso, interesse, quali prodotti, località) 
   assert.match(D.app.innerHTML, /data-dt-apri="quali"[^>]*>eSpring, Nutrilite/);
   await scrivoEScelgo(D, 'quali', 'nutri', 'Nutrilite');
   uguale(D.scritto().at(-1), { area: 'eSpring' });
+  // dal controllo (21/12/2026): Invio sulla voce già scelta non la toglie (solo il tocco)
+  apriScelta(D, 'sesso'); { const i2 = D.$('[data-dt-scrivi="sesso"]'); i2.value = 'd'; i2.oninput(); const n = D.scritto().length; await i2.onkeydown({ key: 'Enter' }); assert.equal(D.scritto().length, n); }
   await scrivoEScelgo(D, 'sesso', '', 'Donna');   // toccata di nuovo la voce scelta: tolta (21/12/2026)
   assert.doesNotMatch(D.app.innerHTML, /<span>Togli<\/span>/);
   uguale(D.scritto().at(-1), { sesso: null });

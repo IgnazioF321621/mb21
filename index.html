@@ -4847,9 +4847,9 @@ async function nuovoAppuntamento(opz = {}) {
       h += '</div>';
       }
       if (st.contatto && !tipi.length) {   // senza categoria (o con persone che non possono avere lo stesso tipo) si sceglie qui
-        const categorie = st.categoria && !A.CATEGORIE.includes(st.categoria) ? [st.categoria, ...A.CATEGORIE] : A.CATEGORIE;
+        const categorie = MB21Lista.categorieInOrdine(st.categoria && !A.CATEGORIE.includes(st.categoria) ? [st.categoria, ...A.CATEGORIE] : A.CATEGORIE);   // in ordine alfabetico (Ignazio 21/12/2026)
         h += `<h4 class="mc-t">Che cosa?</h4><div class="riquadro mc-g"><div class="campo"><label>Categoria di ${esc(st.contatto.nome)}</label>${tendina('categoria', categorie, st.categoria, categorie.map(MB21Lista.nomeCategoria))}
-          <div class="errore">${st.altri.length ? 'Queste persone non possono avere lo stesso tipo di appuntamento: togline una o cambia la categoria.' : 'Il contatto non ha una categoria: scegli Prospect, Partner o Cliente.'}</div></div></div>`;
+          <div class="errore">${st.altri.length ? 'Queste persone non possono avere lo stesso tipo di appuntamento: togline una o cambia la categoria.' : 'Il contatto non ha una categoria: scegli Cliente, Partner o Prospect.'}</div></div></div>`;
       }
       if (tipi.length) {
         h += `<h4 class="mc-t">Che cosa?</h4><div class="riquadro mc-g"><div class="campo"><label>Tipo</label>${tendina('tipo', tipi, st.tipo)}</div>`;
@@ -4967,9 +4967,9 @@ async function nuovoAppuntamento(opz = {}) {
         if (st.condividi && PUNTI_CONDIVISI) h += `<div class="campo"><label>${st.condividi === 'persona' || !CONDIVISIONE_LINEE ? 'Vede' : 'Vedono'} anche i punti da trattare?</label>${scelte('puntiCond', ['1', '0'], st.puntiCond ? '1' : '0', ['Sì', 'No'])}</div>`;
       }
       if (st.contatto && !serata()) {
-        const categorie = st.categoria && !A.CATEGORIE.includes(st.categoria) ? [st.categoria, ...A.CATEGORIE] : A.CATEGORIE;   // Ex, Unlinked…: resta com'è, o si cambia
+        const categorie = MB21Lista.categorieInOrdine(st.categoria && !A.CATEGORIE.includes(st.categoria) ? [st.categoria, ...A.CATEGORIE] : A.CATEGORIE);   // Ex, Unlinked…: resta com'è, o si cambia; in ordine alfabetico (Ignazio 21/12/2026)
         h += `<div class="campo"><label>Categoria <small>dal contatto</small></label>${scelte('categoria', categorie, st.categoria, categorie.map(MB21Lista.nomeCategoria))}
-          ${!tipi.length ? '<div class="errore">Il contatto non ha una categoria: scegli Prospect, Partner o Cliente.</div>' : ''}</div>`;
+          ${!tipi.length ? '<div class="errore">Il contatto non ha una categoria: scegli Cliente, Partner o Prospect.</div>' : ''}</div>`;
       }
       if (tipi.length && !serata()) {
         h += `</div><h4 class="mc-t">Area e tipo</h4><div class="riquadro mc-g">`;

@@ -273,6 +273,9 @@ prova('S3: dalla Mappa lettura fresca al tocco; dopo, i conti si rifanno con que
   assert.match(f.querySelector('#f-quali').innerHTML, /<b>eSpring, Nutrilite<\/b>/);
   tocca('Nutrilite');
   assert.equal(area.value, 'eSpring');
+  // dal controllo (21/12/2026): nel modulo vero la riga che collega tutti i campi a «controlla» veniva dopo e prendeva il posto dell'Interesse: ora l'Interesse si collega dopo
+  const corpoModulo = PL.slice(PL.indexOf('function apriModulo'), PL.indexOf('function tendinaCategoriaHtml'));
+  assert.ok(corpoModulo.indexOf('collegaInteresse(velo, controlla)') > corpoModulo.indexOf("el.onchange = controlla"));
 });
 
 console.log(`\n${ok} prove superate`);
