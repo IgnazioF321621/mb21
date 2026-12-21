@@ -1610,7 +1610,8 @@ function collegaDati(c, extra) {
     };
   });
   // Nota Pagine 174: le scelte si scrivono. Ogni campo ha le sue voci ([[valore, nome, nota]], filtrate da ciò che si scrive) e cosa fa quando se ne sceglie una;
-  // con un valore e niente scritto, in fondo «Togli». Frecce su e giù tra le voci, Invio sceglie quella accesa, Esc chiude; lasciando il campo si chiude.
+  // Ignazio 21/12/2026: niente più riga «Togli» in fondo: si tocca di nuovo la voce già scelta («scelto» accanto) e la scelta si toglie (non per la
+  // Categoria, che non resta vuota: `togli: false`). Frecce su e giù tra le voci, Invio sceglie quella accesa, Esc chiude; lasciando il campo si chiude.
   // La Località accetta anche una città fuori elenco («Scrivi … così com'è», con la provincia se è un comune italiano).
   const L = MB21Lista, x = L.interesseDa(c.area), comp = extra && extra.compleanno, qcs = L.quelloCheSo(extra && extra.quello_che_so);
   const tutte = (lista, v) => (v && !lista.some(y => y[0] === v) ? [...lista, [v, v]] : lista);   // valori storici fuori elenco restano scegliibili
@@ -1659,14 +1660,16 @@ function collegaDati(c, extra) {
     const disegna = () => {
       const t = inp.value;
       voci = typeof campo.voci === 'function' && campo.voci.length ? campo.voci(t) : L.vociScritte(campo.voci(), t);
-      if (campo.libera && t.trim()) voci = [...voci, [t.trim(), `Scrivi «${t.trim()}» così com'è`, '']];
-      if (campo.v && !t.trim() && campo.togli !== false) voci = [...voci, ['', 'Togli', '']];
+      const togli = campo.togli !== false;
+      if (togli && campo.v) voci = voci.map(y => (y[0] === campo.v && !y[2] ? [y[0], y[1], 'scelto'] : y));
+      if (campo.libera && t.trim()) voci = [...voci, [t.trim(), `Scrivi «${t.trim()}» così com'è`, '', 'scritta']];
       acceso = Math.min(acceso, Math.max(0, voci.length - 1));
       lista.innerHTML = voci.length ? voci.map(([v, nome, nota], i) => `<button type="button" role="option" tabindex="-1" data-dt-voce="${i}" class="${i === acceso ? 'acceso' : ''}${v === campo.v && v ? ' scelta' : ''}"><span>${esc(nome)}</span>${nota ? `<small>${esc(nota)}</small>` : ''}</button>`).join('')
         : `<div class="dt-sugg-vuoto">${esc(campo.vuote || 'Nessuna voce: prova con altre lettere')}</div>`;
       lista.querySelectorAll('[data-dt-voce]').forEach(b => { b.onclick = () => scegli(Number(b.dataset.dtVoce)); });
     };
-    const scegli = i => { const v = voci[i]; chiudiTutti(); if (!v) return; return campo.sceglie(v[0] || null); };
+    // la voce già scelta, toccata di nuovo, toglie la scelta (non la riga «Scrivi … così com'è» della Località)
+    const scegli = i => { const v = voci[i]; chiudiTutti(); if (!v) return; const via = campo.togli !== false && campo.v && v[0] === campo.v && !v[3]; return campo.sceglie(via ? null : v[0] || null); };
     inp.oninput = () => { acceso = 0; disegna(); };
     inp.onkeydown = e => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (e.preventDefault) e.preventDefault(); acceso = (acceso + (e.key === 'ArrowDown' ? 1 : -1) + voci.length) % Math.max(1, voci.length); disegna(); }

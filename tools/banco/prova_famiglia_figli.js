@@ -68,7 +68,7 @@ prova('Nella scheda: Famiglia e Figli sono elenchi a scendere (▾), niente past
   uguale(nomiVoci(datiVeri(P, null, null), 'fam_stato'), ['Convivente', 'Fidanzato/a', 'Separato/a', 'Single', 'Sposato/a', 'Vedovo/a']);
 });
 
-prova('Un tocco e si salva in `quello_che_so`: Famiglia, Figli, Quanti; con «No» Quanti sparisce e si toglie; «Togli» svuota', async () => {
+prova('Un tocco e si salva in `quello_che_so`: Famiglia, Figli, Quanti; con «No» Quanti sparisce e si toglie; la voce scelta toccata di nuovo si toglie', async () => {
   const D = datiVeri(P, { so: { famiglia: 'nota di prima' } }, 'F');
   await scelgo(D, 'fam_stato', 'Sposata');
   uguale(D.scritto().at(-1), { famiglia_stato: 'sposato', so: { famiglia: 'nota di prima' } });
@@ -83,7 +83,7 @@ prova('Un tocco e si salva in `quello_che_so`: Famiglia, Figli, Quanti; con «No
   await scelgo(D, 'figli', 'No');
   uguale(D.scritto().at(-1), { famiglia_stato: 'sposato', figli: 'no', so: { famiglia: 'nota di prima' } });
   assert.doesNotMatch(D.app.innerHTML, /data-dt-apri="figli_quanti"/);
-  await scelgo(D, 'fam_stato', 'Togli');
+  await scelgo(D, 'fam_stato', 'Sposata');   // toccata di nuovo la voce scelta: si toglie (21/12/2026, niente più «Togli»)
   uguale(D.scritto().at(-1), { figli: 'no', so: { famiglia: 'nota di prima' } });
 });
 
