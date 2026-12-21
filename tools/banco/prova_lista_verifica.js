@@ -255,7 +255,7 @@ function apriModuloVero(c, poi) {
     dbq: () => new Promise(() => {}), supa: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => null }) }) }) }, leggiAccountCliente: () => new Promise(() => {}),
     document: { createElement: () => { const n = new Nodo(); fogli.push(n); return n; }, body: { appendChild() {} } } };
   vm.createContext(ctx);
-  vm.runInContext(CONTA[0] + pezzo(PL, 'function campoInteresse') + '\n' + pezzo(PL, 'function collegaInteresse') + '\n' + pezzo(PL, 'function apriModulo') + '\n' + pezzo(PL, 'function tendinaCategoriaHtml') + '\n' + pezzo(IDX, 'function tendina5Html') + '\n' + pezzo(IDX, 'function collegaTendine5') + ';this.apri = apriModulo;', ctx);
+  vm.runInContext(CONTA[0] + pezzo(PL, 'function campoInteresse') + '\n' + pezzo(PL, 'function tendinaProdottiHtml') + '\n' + pezzo(PL, 'function collegaInteresse') + '\n' + pezzo(PL, 'function apriModulo') + '\n' + pezzo(PL, 'function tendinaCategoriaHtml') + '\n' + pezzo(IDX, 'function tendina5Html') + '\n' + pezzo(IDX, 'function collegaTendine5') + ';this.apri = apriModulo;', ctx);
   ctx.apri(c, poi || {});
   return fogli[0];
 }
@@ -269,7 +269,7 @@ prova('L4: un contatto nuovo mostra subito nome, telefono e categoria; il resto 
   assert.doesNotMatch(h, /<details class="mc-altri" open/);   // chiusa
   assert.doesNotMatch(h, /<h4 class="mc-t">Chi è<\/h4>/);
   assert.doesNotMatch(h, /data-cat="Archiviato"/);
-  assert.match(h, /data-cat="Prospect"[\s\S]*data-cat="Unlinked"/);
+  assert.match(h, /data-cat="Cliente"[\s\S]*data-cat="Ex Partner\/Cliente"[\s\S]*data-cat="Unlinked"[\s\S]*data-cat="Partner"[\s\S]*data-cat="Prospect"/);   // in ordine alfabetico, «Non collegato» alla N (Ignazio 21/12/2026)
   assert.match(IDX, /\.mc-altri > summary \{/);
 });
 
@@ -495,7 +495,7 @@ prova('L7: nome nuovo dal «+»: si rilegge solo la riga di quella persona (il n
     aggiornaRiga: async id => { letture.push(id); }, ricaricaERidisegna: () => Promise.resolve(), mostraToast() {}, chiediConferma: async () => true, domandaInvito() {}, azionePiu() {},
     document: { createElement: () => { const n = new Nodo(); fogli.push(n); return n; }, body: { appendChild() {} } } };
   vm.createContext(ctx);
-  vm.runInContext([CONTA[0], PL.match(/^const testoDoppioni = .*$/m)[0], pezzo(PL, 'function chiediDoppioni'), pezzo(PL, 'async function doppioniDi'), pezzo(PL, 'async function salvaNomeNuovo'), pezzo(PL, 'function campoInteresse') + '\n' + pezzo(PL, 'function collegaInteresse') + '\n' + pezzo(PL, 'function apriModulo') + '\n' + pezzo(PL, 'function tendinaCategoriaHtml'), pezzo(IDX, 'function tendina5Html'), pezzo(IDX, 'function collegaTendine5'), 'this.apri = apriModulo;'].join('\n'), ctx);   // L9: il nome nuovo passa da salvaNomeNuovo
+  vm.runInContext([CONTA[0], PL.match(/^const testoDoppioni = .*$/m)[0], pezzo(PL, 'function chiediDoppioni'), pezzo(PL, 'async function doppioniDi'), pezzo(PL, 'async function salvaNomeNuovo'), pezzo(PL, 'function campoInteresse') + '\n' + pezzo(PL, 'function tendinaProdottiHtml') + '\n' + pezzo(PL, 'function collegaInteresse') + '\n' + pezzo(PL, 'function apriModulo') + '\n' + pezzo(PL, 'function tendinaCategoriaHtml'), pezzo(IDX, 'function tendina5Html'), pezzo(IDX, 'function collegaTendine5'), 'this.apri = apriModulo;'].join('\n'), ctx);   // L9: il nome nuovo passa da salvaNomeNuovo
   // nuovo
   ctx.apri(null, {}); let f = fogli.pop(), $ = id => f.querySelector('#' + id);
   $('f-nome').value = 'Persona Nuova'; $('f-cat').value = 'Prospect'; $('f-cat').onchange();
@@ -822,7 +822,7 @@ prova('174: le scelte si leggono come testo con ▾; al tocco si scrive subito, 
   const inp = D.$('[data-dt-scrivi="sesso"]'); inp.value = 'don'; inp.oninput();
   assert.deepEqual(D.app.querySelectorAll('[data-dt-sugg="sesso"] [data-dt-voce]').map(v => v.innerHTML.replace(/<[^>]+>/g, '')), ['Donna']);
   inp.value = ''; inp.oninput();
-  assert.deepEqual(D.app.querySelectorAll('[data-dt-sugg="sesso"] [data-dt-voce]').map(v => v.innerHTML.replace(/<[^>]+>/g, '')), ['Uomo', 'Donna', 'Togli']);   // con un valore: «Togli»
+  assert.deepEqual(D.app.querySelectorAll('[data-dt-sugg="sesso"] [data-dt-voce]').map(v => v.innerHTML.replace(/<[^>]+>/g, '')), ['Donna', 'Uomo', 'Togli']);   // con un valore: «Togli»
   inp.onkeydown({ key: 'Escape' }); assert.equal(sesso.hidden, true);
   apriScelta(D, 'sesso'); apriScelta(D, 'sesso'); assert.equal(sesso.hidden, true);   // di nuovo: si richiude
   assert.match(h, /<div class="riquadro dt cat-Prospect">/);   // il riquadro ha la classe della categoria (--cat)
@@ -920,6 +920,13 @@ prova('160 e 174: le scelte (età, sesso, interesse, quali prodotti, località) 
   assert.match(D.app.innerHTML, /<small>Quali prodotti\?<\/small><button type="button" class="dt-val dt-vuota" data-dt-apri="quali" tabindex="0">/);   // con Prodotti, quali
   await scrivoEScelgo(D, 'quali', 'nutri', 'Nutrilite');
   uguale(D.scritto().at(-1), { area: L.areaDa('Prodotti', 'Nutrilite') });
+  // Ignazio 21/12/2026: più prodotti insieme; salvato il primo, l'elenco è di nuovo aperto e il secondo si aggiunge; un altro tocco lo toglie
+  assert.equal(D.$('[data-dt-fila="quali"]').hidden, false);
+  await scrivoEScelgo(D, 'quali', 'esp', 'eSpring');
+  uguale(D.scritto().at(-1), { area: 'eSpring, Nutrilite' });
+  assert.match(D.app.innerHTML, /data-dt-apri="quali"[^>]*>eSpring, Nutrilite/);
+  await scrivoEScelgo(D, 'quali', 'nutri', 'Nutrilite');
+  uguale(D.scritto().at(-1), { area: 'eSpring' });
   await scrivoEScelgo(D, 'sesso', '', 'Togli');   // di nuovo: tolta
   uguale(D.scritto().at(-1), { sesso: null });
   // la Località: le città che usa già, poi i comuni («Roma (RM)»); una fuori elenco com'è

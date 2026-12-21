@@ -8,22 +8,35 @@
   // Si ottiene anche con «Archivia» dal menu «…»; Referral non è più sceglibile (cantiere 16).
   const CATEGORIE = ['Prospect', 'Partner', 'Cliente', 'Ex Partner/Cliente', 'Unlinked', 'Archiviato'];
   const FASCE_ETA = ['18-20', '21-30', '31-40', '41-50', '51-60', '61+'];
-  const AREE = ['Attività', 'Prodotti', 'eSpring', 'Nutrilite', 'Mix Prodotti', 'Artistry', 'Home', 'Persona'];
+  const AREE = ['Attività', 'Prodotti', 'eSpring', 'Nutrilite', 'Mix Prodotti', 'Artistry', 'Home', 'Persona'];   // i valori di una volta (il menu nascosto del modulo)
   // Nota Pagine 098 (Ignazio 27/10, «sì»): «Interesse» in due scelte, Attività oppure Prodotti, e con Prodotti «Quali prodotti?». Si salva come prima, nel
-  // campo `area` con gli stessi valori (Attività · Prodotti · il brand · «Mix Prodotti» per «Più di uno»): nessun cambio nel database, i vecchi si leggono uguali.
-  const QUALI_PRODOTTI = [['Nutrilite', 'Nutrilite'], ['eSpring', 'eSpring'], ['Artistry', 'Artistry'], ['Home', 'Home'], ['Persona', 'Persona'], ['Mix Prodotti', 'Più di uno']];
+  // campo `area` con gli stessi valori (Attività · Prodotti · il brand): nessun cambio nel database, i vecchi si leggono uguali.
+  // Ignazio 21/12/2026: con Prodotti si spuntano anche più prodotti insieme (si salvano nello stesso campo, separati da virgola: «eSpring, Nutrilite»);
+  // la voce «Più di uno» è tolta. Attività oppure Prodotti resta una scelta sola. Il vecchio «Mix Prodotti» si legge come «Prodotti» senza prodotto scelto.
+  // Le voci in ordine alfabetico (Ignazio 21/12/2026).
+  const QUALI_PRODOTTI = [['Artistry', 'Artistry'], ['eSpring', 'eSpring'], ['Home', 'Home'], ['Nutrilite', 'Nutrilite'], ['Persona', 'Persona']];
+  const VECCHIO_MIX = 'Mix Prodotti';
+  // `quali`: l'elenco dei prodotti scelti, nell'ordine dell'elenco
   function interesseDa(area) {
-    if (!area) return { interesse: '', quali: '' };
-    if (area === 'Attività' || area === 'Prodotti') return { interesse: area, quali: '' };
-    return QUALI_PRODOTTI.some(q => q[0] === area) ? { interesse: 'Prodotti', quali: area } : { interesse: '', quali: '', altro: area };
+    if (!area) return { interesse: '', quali: [] };
+    if (area === 'Attività' || area === 'Prodotti' || area === VECCHIO_MIX) return { interesse: area === 'Attività' ? 'Attività' : 'Prodotti', quali: [] };
+    const pezzi = String(area).split(',').map(t => t.trim()).filter(Boolean);
+    return pezzi.length && pezzi.every(t => QUALI_PRODOTTI.some(q => q[0] === t))
+      ? { interesse: 'Prodotti', quali: QUALI_PRODOTTI.map(q => q[0]).filter(k => pezzi.includes(k)) } : { interesse: '', quali: [], altro: area };
   }
-  const areaDa = (interesse, quali) => (interesse === 'Prodotti' ? quali || 'Prodotti' : interesse || '');
-  // come si legge nella scheda: «Prodotti · eSpring», «Prodotti · più di uno», «Attività»
+  const areaDa = (interesse, quali) => {
+    if (interesse !== 'Prodotti') return interesse || '';
+    const ks = QUALI_PRODOTTI.map(q => q[0]).filter(k => (Array.isArray(quali) ? quali : quali ? [quali] : []).includes(k));
+    return ks.length ? ks.join(', ') : 'Prodotti';
+  };
+  // un tocco su un prodotto: lo accende o lo spegne
+  const sceltaProdotti = (attuali, k) => ((attuali || []).includes(k) ? attuali.filter(x => x !== k) : [...(attuali || []), k]);
+  const nomiProdotti = ks => (ks || []).map(k => (QUALI_PRODOTTI.find(q => q[0] === k) || [])[1]).filter(Boolean).join(', ');
+  // come si legge nella scheda: «Prodotti · eSpring, Nutrilite», «Prodotti», «Attività»
   function testoInteresse(area) {
     const x = interesseDa(area);
     if (x.altro) return x.altro;
-    const q = QUALI_PRODOTTI.find(y => y[0] === x.quali);
-    return [x.interesse, q ? (q[0] === 'Mix Prodotti' ? 'più di uno' : q[1]) : ''].filter(Boolean).join(' · ');
+    return [x.interesse, nomiProdotti(x.quali)].filter(Boolean).join(' · ');
   }
   const PREFISSI = [
     ['+39', 'Italia'], ['+41', 'Svizzera'], ['+44', 'Regno Unito'], ['+49', 'Germania'], ['+33', 'Francia'],
@@ -484,8 +497,8 @@
   // «Chi è»: i dati personali nell'ordine deciso da Ignazio (25/09, MB Project → Scheda Contatto: «per avere una sequenza o un flow»),
   // lo stesso nel modulo Nuovo/Modifica e nella sezione Dati della scheda. [colonna di `contatti`, etichetta]
   const DATI_PERSONA = [['fascia_eta', 'Età'], ['compleanno', 'Compleanno'], ['sesso', 'Sesso'], ['professione', 'Professione'], ['lavoro', 'Lavoro'], ['citta', 'Località']];
-  const SESSI = [['M', 'Uomo'], ['F', 'Donna']];
-  const LAVORI = [['dipendente', 'Dipendente'], ['autonomo', 'Autonomo'], ['altro', 'Altro']];   // «Altro» (nota 098, Ignazio 27/10): migrazione 20261027055000
+  const SESSI = [['F', 'Donna'], ['M', 'Uomo']];   // le scelte in ordine alfabetico (Ignazio 21/12/2026), anche Tipo di lavoro, Personalità, Relazione
+  const LAVORI = [['altro', 'Altro'], ['autonomo', 'Autonomo'], ['dipendente', 'Dipendente']];   // «Altro» (nota 098, Ignazio 27/10): migrazione 20261027055000
   const nomeScelta = (elenco, v) => (elenco.find(x => x[0] === v) || [v, v])[1];   // il valore salvato → la parola che si legge
   // «Da completare» (nota Fondamenta 016, Ignazio 31/10): le schede a cui manca il sesso o la città, una domanda per volta.
   // Prima il sesso (`senzaSesso` = gli id letti da `contatti`: la Lista non ha il campo), poi la città; mai gli archiviati, mai chi è stato saltato.
@@ -789,6 +802,11 @@
   const NOMI_CATEGORIA = { 'Unlinked': 'Non collegato' };
   const SPIEGA_CATEGORIA = { 'Unlinked': 'Conosciuto/a, nessun recapito' };
   const nomeCategoria = c => NOMI_CATEGORIA[c] || c;
+  // Ignazio 21/12/2026: le scelte in ordine alfabetico (le liste con un ordine loro, come Età, Quanti figli, Sì/No e i mesi, restano come sono).
+  // `inOrdine`: voci [[valore, nome, …]] per nome · `categorieInOrdine`: le categorie per il nome che si legge («Non collegato» alla N)
+  const alfa = (a, b) => String(a).localeCompare(String(b), 'it', { sensitivity: 'base' });
+  const inOrdine = voci => [...voci].sort((a, b) => alfa(a[1], b[1]));
+  const categorieInOrdine = ks => [...ks].sort((a, b) => alfa(nomeCategoria(a), nomeCategoria(b)));
   // Nota Pagine 196 (Ignazio 24/11: «rimane Partner ma ha in più la pillola inattivo»): un partner fermo segnato inattivo dalla Mappa è una scheda «Ex Partner/Cliente»
   // con il codice Amway (così i contatti con lui contano, regole dei conteggi intatte); a vista si legge «Partner» con la pillola «⏸ Inattivo». `codici`: un Set di id
   // delle schede che hanno il codice (quando la riga non lo porta con sé)
@@ -1053,14 +1071,23 @@
   // Un campo solo nel database, `contatti.quello_che_so` (jsonb, facoltativo): { relazione, lavoro, personalita: [max 2], so: { famiglia: 'riga breve', … },
   // delicato: true/false, delicato_nota }. Scopo (Ignazio): «deve servire soprattutto per un corretto invio a Claude per una risposta precisa del prompt»:
   // tutto entra in {{note_persona}} (datiRelazione); niente contatore; le voci di «Cosa so» vuote diventano domande suggerite.
-  const RELAZIONI = [['famiglia', 'Famiglia'], ['amico', 'Amico stretto'], ['conoscente', 'Conoscente'], ['nuovo', 'Nuovo contatto'], ['ex_collega', 'Ex collega'], ['lontano', 'Contatto lontano'], ['referral', 'Referral']];
+  // Ignazio 21/12/2026: «Amico stretto» diventa «Amico» o «Amica» secondo il Sesso (vociRelazione), «Famiglia» diventa «Parente» (la chiave resta 'famiglia'),
+  // «Ex collega» lascia il posto a «Ex incaricato» (così non si scrive più nella nota); voci in ordine alfabetico.
+  const RELAZIONI = [['amico', 'Amico'], ['conoscente', 'Conoscente'], ['lontano', 'Contatto lontano'], ['ex_incaricato', 'Ex incaricato'], ['nuovo', 'Nuovo contatto'], ['famiglia', 'Parente'], ['referral', 'Referral']];
+  // voci non più sceglibili ma ancora lette dalle schede che le hanno (si vedono finché non si cambia la scelta)
+  const RELAZIONI_VECCHIE = [['ex_collega', 'Ex collega']];
+  const RELAZIONI_LETTE = [...RELAZIONI, ...RELAZIONI_VECCHIE];
+  // il nome secondo il Sesso: «Amico» (M), «Amica» (F), «Amico/a» senza sesso; le altre voci uguali per tutti
+  const nomeRelazione = (k, sesso) => { const n = (RELAZIONI_LETTE.find(y => y[0] === k) || [])[1] || ''; return k === 'amico' ? (sesso === 'F' ? 'Amica' : sesso === 'M' ? 'Amico' : 'Amico/a') : n; };
+  // le voci dell'elenco; quella già scelta e non più in elenco (es. «Ex collega») resta in fondo, così si vede e si può cambiare
+  const vociRelazione = (sesso, attuale) => [...RELAZIONI, ...RELAZIONI_VECCHIE.filter(y => y[0] === attuale)].map(([k]) => [k, nomeRelazione(k, sesso)]);
   // Nota Pagine 255 (Ignazio 11/12/2026: «brevissima connessione… forse neanche si ricordano»): con «Contatto lontano» la persona forse non si ricorda;
   // nel prompt una riga in più dice a Claude di partire presentandosi e da dove ci si conosce, senza dare per scontato un rapporto.
   // «Ex squadra» tolta con la nota 256 (Ignazio 11/12: «lo posso confondere con le attività sportive»): chi l'aveva è passato a «Contatto lontano»
   // (migrazione 20261211181617); un valore che non è più in elenco si ignora (quelloCheSo)
   const RELAZIONI_DA_RIPRESENTARSI = { lontano: 'il rapporto c\'è stato, ma è lontano nel tempo' };
   const PARLARE_LAVORO = [['si', 'Sì'], ['se_chiede', 'Se chiede'], ['no', 'No']];
-  const PERSONALITA = [['sanguigno', 'Sanguigno'], ['collerico', 'Collerico'], ['melanconico', 'Melanconico'], ['flemmatico', 'Flemmatico']];   // i 4 temperamenti, al massimo 2
+  const PERSONALITA = [['collerico', 'Collerico'], ['flemmatico', 'Flemmatico'], ['melanconico', 'Melanconico'], ['sanguigno', 'Sanguigno']];   // i 4 temperamenti, al massimo 2
   const MAX_PERSONALITA = 2;
   // «Cosa so», nell'ordine di Ignazio (FORM in cima, senza la sigla) · [chiave, nome, la domanda suggerita quando manca]
   const COSA_SO = [
@@ -1082,7 +1109,7 @@
   // resta com'è e diventa «Note sulla famiglia»: nessun dato da spostare. «Sposato/a» e «Fidanzato/a» seguono il Sesso della scheda (Ignazio 20/12).
   // Separato/a e Vedovo/a aggiunte da Ignazio lo stesso giorno; Divorziato/a tolta poco dopo («mettiamo solo la voce separato»: nessuna scheda l'aveva scelta;
   // un valore 'divorziato' rimasto si ignora, come le altre voci fuori elenco)
-  const STATI_FAMIGLIA = [['sposato', 'Sposato'], ['convivente', 'Convivente'], ['fidanzato', 'Fidanzato'], ['single', 'Single'], ['separato', 'Separato'], ['vedovo', 'Vedovo']];
+  const STATI_FAMIGLIA = [['convivente', 'Convivente'], ['fidanzato', 'Fidanzato'], ['separato', 'Separato'], ['single', 'Single'], ['sposato', 'Sposato'], ['vedovo', 'Vedovo']];
   const STATI_COL_GENERE = ['sposato', 'fidanzato', 'separato', 'vedovo'];   // finiscono in -o/-a secondo il Sesso
   const FIGLI = [['si', 'Sì'], ['no', 'No']];
   const QUANTI_FIGLI = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5 o più']];   // «Quanti» solo con Figli «Sì»
@@ -1094,7 +1121,7 @@
     for (const [k] of COSA_SO) { if (COSA_SO_DALLA_SCHEDA.includes(k)) continue; const t = x.so && typeof x.so[k] === 'string' ? x.so[k].trim() : ''; if (t) so[k] = t; }
     const pers = [...new Set(Array.isArray(x.personalita) ? x.personalita : [])].filter(k => da(PERSONALITA, k)).slice(0, MAX_PERSONALITA);
     const figli = da(FIGLI, x.figli);
-    return { relazione: da(RELAZIONI, x.relazione), lavoro: da(PARLARE_LAVORO, x.lavoro), personalita: pers,
+    return { relazione: da(RELAZIONI_LETTE, x.relazione), lavoro: da(PARLARE_LAVORO, x.lavoro), personalita: pers,
       famiglia_stato: da(STATI_FAMIGLIA, x.famiglia_stato), figli, figli_quanti: figli === 'si' ? da(QUANTI_FIGLI, x.figli_quanti) : null, so,
       delicato: x.delicato === true ? true : x.delicato === false ? false : null, delicato_nota: x.delicato === true && typeof x.delicato_nota === 'string' ? x.delicato_nota.trim() : '' };
   }
@@ -1134,7 +1161,7 @@
   // In una riga sola, così com'è scritto nella scheda (per il file di «Scarica la mia lista», esporta.js): '' se non c'è niente
   function quelloCheSoScritto(v, sesso) {
     const q = quelloCheSo(v), fam = famigliaScritta(q, sesso);
-    return [q.relazione ? 'Connessione: ' + nomeDi(RELAZIONI, q.relazione) : '', q.lavoro ? 'Parlare di lavoro: ' + nomeDi(PARLARE_LAVORO, q.lavoro) : '',
+    return [q.relazione ? 'Connessione: ' + nomeRelazione(q.relazione, sesso) : '', q.lavoro ? 'Parlare di lavoro: ' + nomeDi(PARLARE_LAVORO, q.lavoro) : '',
       q.personalita.length ? 'Personalità: ' + nomiPersonalita(q.personalita) : '', fam ? 'Famiglia: ' + fam : '',
       ...COSA_SO.filter(([k]) => k !== 'famiglia' && q.so[k]).map(([k, nome]) => `${nome}: ${q.so[k]}`),
       q.delicato === null ? '' : 'Momento delicato: ' + (q.delicato ? 'Sì' + (q.delicato_nota ? ' (' + q.delicato_nota + ')' : '') : 'No')].filter(Boolean).join(' · ');
@@ -1148,7 +1175,7 @@
     if (!haQualcosa) return note;
     const g = generePrompt(c.sesso);
     const righe = [];
-    if (q.relazione) righe.push('Connessione con me: ' + nomeDi(RELAZIONI, q.relazione));   // «Connessione» dal 20/12/2026 (prima «Relazione»)
+    if (q.relazione) righe.push('Connessione con me: ' + nomeRelazione(q.relazione, c.sesso));   // «Connessione» dal 20/12/2026 (prima «Relazione»)
     if (RELAZIONI_DA_RIPRESENTARSI[q.relazione]) righe.push(`Forse non si ricorda di me (${RELAZIONI_DA_RIPRESENTARSI[q.relazione]}): meglio partire presentandomi e dicendo da dove ci conosciamo, senza dare per scontato un rapporto`);
     if (q.lavoro) righe.push('Parlare di lavoro: ' + { si: 'sì', se_chiede: `solo se è ${g.lui_lei} a chiederlo`, no: 'no, mai' }[q.lavoro]);
     if (q.personalita.length) righe.push('Personalità (i 4 temperamenti): ' + q.personalita.map((k, i) => nomeDi(PERSONALITA, k) + (q.personalita.length > 1 ? (i ? ' (secondo)' : ' (principale)') : '')).join(', '));
@@ -1274,7 +1301,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, motivoDoppione, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

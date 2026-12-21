@@ -1545,12 +1545,12 @@ function disegnaDati(c, extra) {
       ${account}
       ${testo('referral_di', 'Contatto e/o Incaricato di', c.referral_di, { lista: 'dt-ref-nomi' })}<datalist id="dt-ref-nomi">${miei.map(r => `<option value="${esc(r.nome)}">`).join('')}</datalist>
       ${pastiglie('interesse', 'Area di interesse', [['Attività', 'Attività'], ['Prodotti', 'Prodotti']], x.interesse)}
-      ${x.interesse === 'Prodotti' ? pastiglie('quali', 'Quali prodotti?', L.QUALI_PRODOTTI, x.quali) : ''}
+      ${x.interesse === 'Prodotti' ? `<div class="dt-campo" id="dt-quali"><small>Quali prodotti?</small>${valore('quali', L.nomiProdotti(x.quali))}${scrivi('quali')}</div>` : ''}
       ${testo('note', 'Note', c.note, { max: MB21Lista.MAX_NOTA_PERSONA, pieno: true })}${typeof tagFilaHtml === 'function' ? tagFilaHtml(c.note) : ''}
       ${codice ? `<div class="dt-campo"><small>Codice Amway</small><button type="button" class="codice-copia" data-copia-codice="${esc(codice)}" aria-label="Copia il codice Amway ${esc(codice)}">${esc(codice)}${ic('copia')}</button></div>` : ''}
       ${fatti ? `<div class="dt-campo"><small>Contatti fatti</small><span class="dt-fisso">${fatti}</span></div>` : ''}
       <div class="dt-sep"></div>
-      ${pastiglie('relazione', 'Connessione', L.RELAZIONI, q.relazione, !extra)}
+      ${pastiglie('relazione', 'Connessione', L.vociRelazione(extra && extra.sesso, q.relazione), q.relazione, !extra)}
       ${pastiglie('sesso', 'Sesso', L.SESSI, extra && extra.sesso, !extra)}
       ${pastiglie('fascia_eta', 'Età', conStorico(L.FASCE_ETA, c.fascia_eta).map(v => [v, v]), c.fascia_eta)}
       ${compleanno}
@@ -1615,17 +1615,26 @@ function collegaDati(c, extra) {
   const L = MB21Lista, x = L.interesseDa(c.area), comp = extra && extra.compleanno, qcs = L.quelloCheSo(extra && extra.quello_che_so);
   const tutte = (lista, v) => (v && !lista.some(y => y[0] === v) ? [...lista, [v, v]] : lista);   // valori storici fuori elenco restano scegliibili
   const CAMPI = {
-    cat: { voci: () => tutte(L.CATEGORIE.map(k => [k, L.nomeCategoria(k)]), c.categoria), v: c.categoria, togli: false,
+    cat: { voci: () => tutte(L.categorieInOrdine(L.CATEGORIE).map(k => [k, L.nomeCategoria(k)]), c.categoria), v: c.categoria, togli: false,
       sceglie: async v => { if (v === c.categoria) return; if (!await chiediConferma(`Categoria: ${L.nomeCategoria(v)}?`, fraseCategoria(c, v), 'Cambia')) return; return salvaDato(c, { categoria: v }); } },
     interesse: { voci: () => [['Attività', 'Attività'], ['Prodotti', 'Prodotti']], v: x.interesse, sceglie: v => salvaDato(c, { area: v ? L.areaDa(v, '') || null : null }) },
-    quali: { voci: () => L.QUALI_PRODOTTI, v: x.quali, sceglie: v => salvaDato(c, { area: L.areaDa('Prodotti', v || '') || null }) },
+    // Ignazio 21/12/2026: più prodotti insieme; un tocco accende o spegne quello toccato, «scelto» accanto a quelli già presi; salvato, l'elenco si riapre
+    // (così si tocca subito il prodotto dopo; si chiude toccando la riga o fuori)
+    quali: { voci: () => L.QUALI_PRODOTTI.map(([k, nome]) => [k, nome, x.quali.includes(k) ? 'scelto' : '']), v: null, togli: false,
+      sceglie: async v => {
+        if (!v) return;
+        const ora = LS.righe.find(y => y.id === c.id) || c;
+        await salvaDato(c, { area: L.areaDa('Prodotti', L.sceltaProdotti(L.interesseDa(ora.area).quali, v)) || null });
+        const riapri = document.querySelector('#dt-quali [data-dt-apri="quali"]');
+        if (riapri && riapri.onclick) riapri.onclick();
+      } },
     fascia_eta: { voci: () => tutte(L.FASCE_ETA.map(y => [y, y]), c.fascia_eta), v: c.fascia_eta, sceglie: v => salvaDato(c, { fascia_eta: v || null }) },
     sesso: { voci: () => L.SESSI, v: extra && extra.sesso, sceglie: v => salvaDato(c, { sesso: v || null }) },
     lavoro: { voci: () => L.LAVORI, v: extra && extra.lavoro, sceglie: v => salvaDato(c, { lavoro: v || null }) },
     comp: { v: comp, voci: t => { const k = MB21Rubrica.compleannoDaTesto(t); if (!k || k === 'errore') return []; const d = MB21Rubrica.dataCompleanno(k); return [[d, MB21Rubrica.compleannoScritto(d)]]; },
       vuote: 'Scrivi la data: «12/3» o «12/3/2000»', sceglie: v => salvaDato(c, { compleanno: v || null }) },
     // nota 253: «Quello che so di lui/lei»
-    relazione: { voci: () => L.RELAZIONI, v: qcs.relazione, sceglie: v => salvaQuelloCheSo(c, { relazione: v }) },
+    relazione: { voci: () => L.vociRelazione(extra && extra.sesso, qcs.relazione), v: qcs.relazione, sceglie: v => salvaQuelloCheSo(c, { relazione: v }) },
     // Famiglia a scelte (Ignazio 20/12/2026): Sposato/a · Convivente · Fidanzato/a · Single · Separato/a · Vedovo/a secondo il Sesso; Figli Sì/No; Quanti solo con «Sì»
     fam_stato: { voci: () => L.vociStatoFamiglia(extra && extra.sesso), v: qcs.famiglia_stato, sceglie: v => salvaQuelloCheSo(c, { famiglia_stato: v }) },
     figli: { voci: () => L.FIGLI, v: qcs.figli, sceglie: v => salvaQuelloCheSo(c, { figli: v }) },
@@ -2602,18 +2611,35 @@ function campoInteresse(area, opz, conStorico) {
   const L = MB21Lista, x = L.interesseDa(area);
   return `<div class="campo"><label>Area di interesse</label><select id="f-area" hidden>${opz(conStorico(L.AREE, area), area, '—')}</select>
       <select id="f-int"><option value="">—</option>${['Attività', 'Prodotti'].map(v => `<option${x.interesse === v ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div class="campo" id="f-quali-campo"${x.interesse === 'Prodotti' ? '' : ' hidden'}><label>Quali prodotti?</label><select id="f-quali"><option value="">—</option>${L.QUALI_PRODOTTI.map(([v, t]) => `<option value="${esc(v)}"${x.quali === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
+    <div class="campo" id="f-quali-campo"${x.interesse === 'Prodotti' ? '' : ' hidden'}><label>Quali prodotti? <small class="sotto" style="margin:0">(anche più di uno)</small></label><div id="f-quali">${tendinaProdottiHtml(x.quali)}</div></div>`;
+}
+// Ignazio 21/12/2026: «Quali prodotti?» è una tendina (la stessa delle altre scelte del modulo) in cui si spuntano anche più prodotti; resta aperta
+// finché non si tocca la riga. Chiusa dice i prodotti scelti («eSpring, Nutrilite»).
+function tendinaProdottiHtml(scelti, aperta = false) {
+  const L = MB21Lista;
+  return tendina5Html(scelti.length ? `<b>${esc(L.nomiProdotti(scelti))}</b>` : '<small>Scegli</small>', L.QUALI_PRODOTTI.map(([v, t]) =>
+    `<button type="button" data-quali="${esc(v)}"${scelti.includes(v) ? ' class="scelto"' : ''}><span>${esc(t)}</span>${scelti.includes(v) ? '<b>✓</b>' : ''}</button>`).join(''), '', aperta);
 }
 function collegaInteresse(radice) {
   const q = s => radice.querySelector(s), int = q('#f-int'), quali = q('#f-quali'), area = q('#f-area'), campo = q('#f-quali-campo');
   if (!int || !quali || !area) return;
+  let scelti = MB21Lista.interesseDa(area.value).quali;
   const scrivi = () => {
     campo.hidden = int.value !== 'Prodotti';
-    const v = MB21Lista.areaDa(int.value, quali.value);
+    const v = MB21Lista.areaDa(int.value, scelti);
     if (v && ![...area.options].some(o => o.value === v)) area.appendChild(new Option(v, v));
     area.value = v;
   };
-  int.onchange = scrivi; quali.onchange = scrivi;
+  const collega = () => {
+    collegaTendine5(quali);
+    quali.querySelectorAll('[data-quali]').forEach(b => { b.onclick = () => {
+      scelti = MB21Lista.sceltaProdotti(scelti, b.dataset.quali);
+      quali.innerHTML = tendinaProdottiHtml(scelti, true);
+      collega(); scrivi();
+    }; });
+  };
+  collega();
+  int.onchange = scrivi;
 }
 
 // ── Nuovo Contatto / Modifica (stessi 9 campi di Glide, stesso ordine) ──
@@ -2657,7 +2683,7 @@ function apriModulo(c, poi = {}) {
   // aperta l'elenco con ✓ e, sotto «Non collegato», cosa vuol dire. I tre tasselli di «Da catalogare» in Oggi restano (scelta «A»).
   const tendinaCategoria = tendinaCategoriaHtml;
   // Lista Nomi L4 (Ignazio 23/10): nel nuovo contatto niente «Archiviato» (resta in Modifica)
-  const categorie = conStorico(MB21Lista.CATEGORIE, c && c.categoria).filter(k => !nuovo || k !== 'Archiviato');
+  const categorie = MB21Lista.categorieInOrdine(conStorico(MB21Lista.CATEGORIE, c && c.categoria)).filter(k => !nuovo || k !== 'Archiviato');   // in ordine alfabetico (Ignazio 21/12/2026)
   const campoNome = `<div class="campo"><label>Nominativo <small>Obbligatorio</small></label><input id="f-nome" placeholder="Nome Cognome" value="${esc(c ? c.nome : poi.nome || '')}"><div id="f-arch" class="f-arch" hidden></div></div>`;
   const campoTel = `<div class="campo"><label>Telefono</label><div class="telefono-campo">
       <select id="f-prefisso">${prefissi.map(p => { const n = MB21Lista.PREFISSI.find(x => x[0] === p); return `<option value="${p}" ${p === (tel.prefisso || '+39') ? 'selected' : ''}>${p}${n ? ' ' + n[1] : ''}</option>`; }).join('')}</select>
