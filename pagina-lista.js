@@ -1564,7 +1564,7 @@ function disegnaDati(c, extra) {
       <div class="dt-sep"></div>
       ${sa('interessi')}
       ${sa('sogno')}
-      <div class="dt-campo" id="dt-pers"><small>Personalità</small>${!extra ? '<span class="dt-carico">Carico…</span>' : `${valore('pers', L.nomiPersonalita(q.personalita))}${scrivi('pers')}`}</div>
+      <div class="dt-campo" id="dt-pers"><small>Personalità</small>${!extra ? '<span class="dt-carico">Carico…</span>' : `${valore('pers', L.nomiPersonalita(q.personalita, extra.sesso))}${scrivi('pers')}`}</div>
       ${sa('orari', false)}
       ${sa('dubbi')}
       ${pastiglie('delicato', 'Momento delicato', [['si', 'Sì'], ['no', 'No']], q.delicato === true ? 'si' : q.delicato === false ? 'no' : null, !extra)}
@@ -1641,7 +1641,7 @@ function collegaDati(c, extra) {
     figli: { voci: () => L.FIGLI, v: qcs.figli, sceglie: v => salvaQuelloCheSo(c, { figli: v }) },
     figli_quanti: { voci: () => L.QUANTI_FIGLI, v: qcs.figli_quanti, sceglie: v => salvaQuelloCheSo(c, { figli_quanti: v }) },
     parla: { voci: () => L.PARLARE_LAVORO, v: qcs.lavoro, sceglie: v => salvaQuelloCheSo(c, { lavoro: v }) },
-    pers: { voci: () => L.PERSONALITA.map(([k, nome]) => [k, nome, qcs.personalita.includes(k) ? (qcs.personalita[0] === k ? 'scelta · principale' : 'scelta') : '']),
+    pers: { voci: () => L.PERSONALITA.map(([k]) => [k, L.nomePersonalita(k, extra && extra.sesso), qcs.personalita.includes(k) ? (qcs.personalita[0] === k ? 'scelta · principale' : 'scelta') : '']),
       v: null, togli: false, sceglie: v => v && salvaQuelloCheSo(c, { personalita: L.sceltaPersonalita(qcs.personalita, v) }) },
     delicato: { voci: () => [['si', 'Sì'], ['no', 'No']], v: qcs.delicato === true ? 'si' : qcs.delicato === false ? 'no' : null,
       sceglie: v => salvaQuelloCheSo(c, { delicato: v === 'si' ? true : v === 'no' ? false : null }) },
