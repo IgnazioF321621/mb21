@@ -5,8 +5,8 @@ const leggi = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
 const SRC = leggi('pagina-materiale.js'), IDX = leggi('index.html');
 const ctx = { console, MB21Lista: require('../../lista.js'), ic: n => `[${n}]`, esc: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
 vm.createContext(ctx);
-vm.runInContext(SRC + '\nthis.m = { MT, mtArgomenti, mtPerArgomento, mtParti, mtTestoHtml, mtCorpo };', ctx);
-const { MT, mtArgomenti, mtPerArgomento, mtParti, mtTestoHtml, mtCorpo } = ctx.m;
+vm.runInContext(SRC + '\nthis.m = { MT, mtArgomenti, mtPerArgomento, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto };', ctx);
+const { MT, mtArgomenti, mtPerArgomento, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto } = ctx.m;
 const uguale = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 let ok = 0;
 const prova = (nome, fn) => { fn(); ok++; console.log('OK  ' + nome); };
@@ -50,11 +50,38 @@ prova('la pagina: argomenti chiusi, aperti al tocco; i capitoli nel loro ordine;
   assert.match(h, /data-mt-arg="Avvio" aria-expanded="false"/); assert.doesNotMatch(h, /data-mt="/); assert.match(h, /Autore Tre · 2 capitoli/);
   MT.argomento = 'Dare Seguito'; MT.libro = 'Un libro'; h = mtCorpo();
   assert.match(h, /data-mt="a".*Oratore Uno · 41 min/); assert.ok(h.indexOf('Capitolo due') < h.indexOf('Capitolo dieci'));
-  MT.cerca = 'tempo'; h = mtCorpo();
+  MT.cerca = 'tempo'; assert.match(mtCorpo(), /Cerco anche nei testi/); MT.nei.set('tempo', new Set()); h = mtCorpo(); assert.doesNotMatch(h, /Cerco anche/);
   assert.match(h, /Tracce \(1\)/); assert.match(h, /Capitoli dei libri \(1\)/);
   MT.autore = 'Oratore Due'; assert.match(mtCorpo(), /Niente con «tempo» di Oratore Due/);
   MT.cerca = ''; h = mtCorpo(); assert.doesNotMatch(h, /Libri/); assert.match(h, /data-mt-arg="Avvio"/);
   MT.argomento = 'Avvio'; h = mtCorpo(); assert.match(h, /Alfa &lt;b&gt;/); assert.doesNotMatch(h, /Zeta/);
+});
+prova('la ricerca nei testi: accenti, più parole fra titolo e testo, prima chi ce l\'ha nel titolo; la rete che manca si dice', () => {
+  uguale(mtParole('  L\'Integrità di tutti '), ['integrita', 'tutti']); uguale(mtParole('di'), ['di']); uguale(mtParole(' . '), []);
+  assert.equal(mtSchema('integrita'), '[iìíîï]nt[eèéêë]gr[iìíîï]t[aàáâä]');
+  const ids = (q, nei) => mtTrova(righe, q, new Map(nei)).map(r => r.id);
+  uguale(ids('integrità', []), []); uguale(ids('integrità', [['integrita', false]]), []);
+  uguale(ids('integrità', [['integrita', new Set(['c#10', 'a'])]]), ['a', 'c#10']);
+  uguale(ids('uno integrità', [['integrita', new Set(['c#10', 'a', 'b'])], ['uno', new Set()]]), ['a']);   // «Uno» è l'oratore, «integrità» sta nel testo
+  uguale(ids('paure', [['paure', new Set(['a'])]]), ['b', 'a']);
+  Object.assign(MT, { righe, cerca: 'integrità', autore: '', nei: new Map([['integrita', false]]) });
+  assert.match(mtCorpo(), /Non riesco a cercare nei testi/);
+  MT.nei = new Map([['integrita', new Set()]]); assert.match(mtCorpo(), /Niente con «integrità»/); MT.nei = new Map();
+});
+prova('i titoli fissi (Punti e Lezioni, Azioni, Termini) non contano nella ricerca né nel foglio', () => {
+  const re = new RegExp(mtRicercaTesto('azioni').replace('(?n)', '').replace('\\m', '\\b'), 'im');   // lo schema del database, nella forma di JavaScript
+  assert.ok(!re.test('## Punti e Lezioni\ntesto\n## Azioni\n- fare\n### Termini ✔')); assert.ok(re.test('## Azioni\n- le azioni giuste')); assert.ok(re.test('### Azioni di ogni giorno'));
+  assert.doesNotMatch(mtTestoHtml('### Una\nx\n## Azioni\n- fare', ['azioni']), /<mark>/);
+});
+prova('un tocco in corso non si perde: l\'elenco si rifà solo quando il dito si è alzato', () => {
+  assert.match(SRC, /if \(MT\.premuto\) \{ MT\.daRifare = true; return; \}/); assert.match(SRC, /pointercancel/);
+  MT.nei = new Map([['tempo', new Set()]]); MT.cerca = 'tempo'; assert.match(mtCorpo(), /^<div class="mt-nota"><\/div>/); MT.nei = new Map(); MT.cerca = '';
+});
+prova('il foglio da una ricerca: parole evidenziate, aperte solo le parti che ne parlano, testo sempre innocuo', () => {
+  assert.equal(mtSegna('L’Integrità <b> e integrita, disintegrità', ['integrita']), 'L’<mark>Integrità</mark> &lt;b&gt; e <mark>integrita</mark>, disintegrità');
+  const h = mtTestoHtml('## P\n### Una\nniente\n### Due\nserve integrità\n## Azioni\n- fare', ['integrita']);
+  assert.match(h, /<details class="trn-capitolo" open><summary>Due/); assert.equal((h.match(/ open>/g) || []).length, 1);
+  assert.equal((mtTestoHtml('### Una\nx\n### Due\ny\n## Azioni\n- fare', ['altro']).match(/ open>/g) || []).length, 2);
 });
 prova('senza materiale una frase; la freccia girata vale solo per questa pagina (le altre tendine aperte hanno già la loro)', () => {
   Object.assign(MT, { righe: [], cerca: '', autore: '' });

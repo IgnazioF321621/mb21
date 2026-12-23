@@ -2,8 +2,10 @@
 // elaborato»; «ok procedi» sul disegno): una tessera di Esplora, per tutti quelli che entrano. Solo definizioni; lo stile .mt-* è in index.html.
 // Legge `n21_plat` (le tracce BSM e i capitoli dei libri già elaborati, gli stessi di «Basati su una traccia» nei prompt) e non scrive niente.
 // All'apertura si leggono solo i titoli (una volta all'ora al massimo); il testo di una voce si legge quando la si tocca e resta in memoria.
+// La ricerca (Ignazio 23/12/2026: «se io metto un argomento, ad esempio integrità, non mi spunta nulla») guarda anche dentro i testi: la fa il database e
+// torna solo l'elenco delle voci, una richiesta per parola, tenuta in `MT.nei` ({ parola: Set degli id }, false se non è riuscita).
 // I testi stanno solo nel database, mai nell'archivio.
-const MT = { righe: null, letta: 0, cerca: '', autore: '', argomento: null, libro: null };
+const MT = { righe: null, letta: 0, cerca: '', autore: '', argomento: null, libro: null, nei: new Map(), attesa: null, premuto: false, daRifare: false };
 const MT_DURATA = 3600000;
 
 // ── Regole pure (prove: tools/banco/prova_materiale_bsm.js) ──
@@ -20,6 +22,33 @@ function mtPerArgomento(tracce) {
   for (const r of tracce) for (const a of mtArgomenti(r.bsm).argomenti) { if (!per.has(a)) per.set(a, []); per.get(a).push(r); }
   return [...per].map(([nome, righe]) => ({ nome, righe: righe.sort((a, b) => mtPerNome(a.titolo, b.titolo) || mtPerNome(a.oratore, b.oratore)) }))
     .sort((a, b) => b.righe.length - a.righe.length || mtPerNome(a.nome, b.nome));
+}
+// Le parole cercate, senza accenti: quelle di una o due lettere («la», «di») contano solo se non ce ne sono altre
+function mtParole(testo) {
+  const tutte = [...new Set(mtPiega(testo).split(/[^a-z0-9]+/).filter(Boolean))], lunghe = tutte.filter(p => p.length > 2);
+  return lunghe.length ? lunghe : tutte;
+}
+const mtPiega = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// «integrita» → «integrit[aàáâä]»: trova la parola con o senza accento, nel database e nel testo aperto
+const MT_ACCENTI = { a: '[aàáâä]', e: '[eèéêë]', i: '[iìíîï]', o: '[oòóôö]', u: '[uùúûü]' };
+const mtSchema = parola => parola.replace(/[aeiou]/g, x => MT_ACCENTI[x]);
+// La ricerca che fa il database, riga per riga (`(?n)`) e all'inizio di parola; le righe dei titoli fissi non contano: ci sono in tutte le voci
+const mtRicercaTesto = parola => '(?n)^(?!##+ (punti e lezioni|azioni|termini)[ ✔]*$).*\\m' + mtSchema(parola);
+// Le voci trovate: ogni parola sta nel titolo, oratore, temi o argomento (cercaTracce) oppure nel testo (`nei`); prima quelle trovate senza il testo
+function mtTrova(righe, cerca, nei) {
+  const parole = mtParole(cerca);
+  if (!parole.length) return [];
+  const fuori = parole.map(p => new Set(MB21Lista.cercaTracce(righe, p, Infinity).map(r => r.id)));
+  const g = MB21Lista.gruppiTracce(righe), ordine = [...g.tracce.flatMap(o => o.righe), ...g.libri.flatMap(l => l.capitoli)];
+  const subito = r => fuori.every(s => s.has(r.id));
+  const trovate = ordine.filter(r => parole.every((p, i) => fuori[i].has(r.id) || (nei.get(p) || new Set()).has(r.id)));
+  return [...trovate.filter(subito), ...trovate.filter(r => !subito(r))];
+}
+// il testo reso innocuo, con le parole cercate evidenziate (tutta la parola: «paur» segna «paura» e «paure»)
+function mtSegna(testo, parole) {
+  if (!parole.length) return esc(testo);
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}])((?:${parole.map(mtSchema).join('|')})[\\p{L}\\p{N}]*)`, 'giu');
+  return esc(String(testo).replace(re, '$1\u0001$2\u0002')).replace(/\u0001/g, '<mark>').replace(/\u0002/g, '</mark>');
 }
 // Il testo elaborato (titoli «##», «###», «####», «> » riquadri, «- » elenchi) in parti: { azioni: [pezzi], parti: [{ titolo, pezzi }], termini: [pezzi] };
 // un pezzo è { t: 'voce' | 'testo' | 'lezione' | 'punto', x }. «Punti e Lezioni» e il nome del capitolo in cima non si ripetono (sono già il titolo del foglio)
@@ -55,7 +84,7 @@ async function apriMateriale() {
     const { data, error } = await dbq('materiale BSM', supa.from('n21_plat').select('id, tipo, oratore, titolo, capitolo, bsm, temi, caricata_il').eq('attivo', true));
     if (!error && data) {
       // `plat: true`: ogni riga ha il suo testo (nel database è obbligatorio); lo chiedono gruppiTracce e cercaTracce, le regole condivise con i prompt
-      MT.righe = data.map(r => ({ ...r, plat: true })); MT.letta = Date.now();
+      MT.righe = data.map(r => ({ ...r, plat: true })); MT.letta = Date.now(); MT.nei = new Map();
     }
     if (ST.tab !== 'materiale') return;   // nel frattempo si è cambiata pagina
     if (!MT.righe) {
@@ -79,8 +108,8 @@ function disegnaMateriale() {
   const quando = ultimo ? 'aggiornato il ' + new Date(ultimo).toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(', ', ' alle ') : '';
   const conto = (n, uno, tanti) => `<div><b>${n}</b><span>${n === 1 ? uno : tanti}</span></div>`;
   const autori = [...new Set(MT.righe.map(r => r.oratore))].sort(mtPerNome);
-  app.innerHTML = mtTesta(quando, `<div class="mt-conti">${conto(g.quante, 'traccia', 'tracce')}${conto(g.libri.length, 'libro', 'libri')}${conto(capitoli, 'capitolo', 'capitoli')}</div>`)
-    + `<div class="cerca"><input id="mt-cerca" type="text" enterkeyhint="search" autocomplete="off" placeholder="Cerca un tema o un titolo" value="${esc(MT.cerca)}">
+  app.innerHTML = mtTesta(quando, `<div class="mt-conti">${conto(g.quante, 'traccia', 'tracce')}${conto(g.libri.length, 'libro', 'libri')}${conto(capitoli, 'capitolo', 'capitoli')}${conto(mtPerArgomento(MT.righe.filter(r => r.tipo !== 'libro')).length, 'argomento', 'argomenti')}</div>`)
+    + `<div class="cerca"><input id="mt-cerca" type="text" enterkeyhint="search" autocomplete="off" placeholder="Cerca un argomento" value="${esc(MT.cerca)}">
       <button id="mt-via" aria-label="Cancella" ${MT.cerca ? '' : 'hidden'}>${ic('chiudi')}</button></div>
     ${tendina5Html(`<span><small>Oratore o autore</small> <b>${esc(MT.autore || 'Tutti')}</b></span>`, ['', ...autori].map(a =>
       `<button type="button" data-mt-autore="${esc(a)}" class="${a === MT.autore ? 'scelto' : ''}"><span>${esc(a || 'Tutti')}</span>${a === MT.autore ? '<b>✓</b>' : ''}</button>`).join(''))}
@@ -89,9 +118,32 @@ function disegnaMateriale() {
   collegaTendine5(app);
   app.querySelectorAll('[data-mt-autore]').forEach(b => { b.onclick = () => { MT.autore = b.dataset.mtAutore; MT.argomento = null; MT.libro = null; disegnaMateriale(); }; });
   const inp = document.getElementById('mt-cerca'), via = document.getElementById('mt-via');
-  inp.oninput = () => { MT.cerca = inp.value; via.hidden = !MT.cerca; mtRidisegna(); };
+  inp.oninput = () => { MT.cerca = inp.value; via.hidden = !MT.cerca; mtRidisegna(); clearTimeout(MT.attesa); MT.attesa = setTimeout(mtCercaNeiTesti, 350); };
   via.onclick = () => { MT.cerca = ''; inp.value = ''; via.hidden = true; mtRidisegna(); inp.focus(); };
   mtCollegaCorpo();
+  mtSeguiTocco();
+}
+// le parole di almeno tre lettere non ancora cercate: una richiesta ciascuna, all'inizio di parola; una non riuscita si riprova alla ricerca dopo
+async function mtCercaNeiTesti() {
+  const parole = mtParole(MT.cerca).filter(p => p.length > 2 && !MT.nei.get(p)), nei = MT.nei;
+  if (!parole.length) return;
+  await Promise.all(parole.map(async p => {
+    const { data, error } = await dbq('cerca nei testi del materiale BSM', supa.from('n21_plat').select('id').eq('attivo', true).filter('plat_intero', 'imatch', mtRicercaTesto(p)));
+    nei.set(p, error || !data ? false : new Set(data.map(r => r.id)));
+  }));
+  if (MT.premuto) { MT.daRifare = true; return; }   // il dito è su una voce: l'elenco si rifà appena il tocco è finito, se no il tocco si perde
+  mtRifaiSeAperta();
+}
+function mtRifaiSeAperta() { MT.daRifare = false; if (ST.tab === 'materiale' && document.getElementById('mt-corpo')) mtRidisegna(); }
+function mtSeguiTocco() {
+  document.getElementById('mt-corpo').addEventListener('pointerdown', () => {
+    MT.premuto = true;
+    const finito = () => {
+      removeEventListener('pointerup', finito); removeEventListener('pointercancel', finito);
+      setTimeout(() => { MT.premuto = false; if (MT.daRifare) mtRifaiSeAperta(); }, 60);   // dopo il «click», che arriva subito dopo
+    };
+    addEventListener('pointerup', finito); addEventListener('pointercancel', finito);
+  });
 }
 function mtRidisegna() { document.getElementById('mt-corpo').innerHTML = mtCorpo(); mtCollegaCorpo(); }
 function mtCollegaCorpo() {
@@ -109,9 +161,12 @@ function mtCorpo() {
   if (!righe.length) return '<div class="vuoto">Per ora non c\'è materiale da leggere.</div>';
   const elenco = (titolo, voci) => (voci ? `<div><h2>${titolo}</h2><div class="mt-elenco">${voci}</div></div>` : '');
   if (MT.cerca.trim()) {
-    const trovate = MB21Lista.cercaTracce(righe, MT.cerca, Infinity), tracce = trovate.filter(r => r.tipo !== 'libro'), capitoli = trovate.filter(r => r.tipo === 'libro');
-    if (!trovate.length) return `<div class="vuoto">Niente con «${esc(MT.cerca.trim())}»${MT.autore ? ` di ${esc(MT.autore)}` : ''}. Prova con un'altra parola.</div>`;
-    return `<div class="mt-due">${elenco(`Tracce (${tracce.length})`, tracce.map(r => mtVoce(r, r.titolo, mtSottoTraccia(r))).join(''))}${
+    const trovate = mtTrova(righe, MT.cerca, MT.nei), tracce = trovate.filter(r => r.tipo !== 'libro'), capitoli = trovate.filter(r => r.tipo === 'libro');
+    const nei = mtParole(MT.cerca).filter(p => p.length > 2).map(p => MT.nei.get(p));
+    const nota = nei.includes(undefined) ? '<div class="mt-nota">Cerco anche nei testi…</div>' : nei.includes(false) ? '<div class="avviso">Non riesco a cercare nei testi: controlla la connessione e riprova.</div>' : '<div class="mt-nota"></div>';   // vuota tiene il suo posto: l'elenco non si sposta quando la ricerca finisce
+    if (!trovate.length && nei.some(x => !x)) return nota;
+    if (!trovate.length) return nota + `<div class="vuoto">Niente con «${esc(MT.cerca.trim())}»${MT.autore ? ` di ${esc(MT.autore)}` : ''}. Prova con un'altra parola.</div>`;
+    return nota + `<div class="mt-due">${elenco(`Tracce (${tracce.length})`, tracce.map(r => mtVoce(r, r.titolo, mtSottoTraccia(r))).join(''))}${
       elenco(`Capitoli dei libri (${capitoli.length})`, capitoli.map(r => mtVoce(r, r.capitolo || r.titolo, `${r.titolo} · ${r.oratore}`)).join(''))}</div>`;
   }
   const g = MB21Lista.gruppiTracce(righe), argomenti = mtPerArgomento(righe.filter(r => r.tipo !== 'libro')), massimo = argomenti.length ? argomenti[0].righe.length : 1;
@@ -127,26 +182,31 @@ function mtCorpo() {
 }
 
 // ── Il foglio di una voce: di chi è, le azioni in cima, poi il testo parte per parte ──
-function mtPezzi(pezzi) {
+function mtPezzi(pezzi, parole) {
   let html = '', lista = [];
-  const chiudi = () => { if (lista.length) html += `<ul>${lista.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`; lista = []; };
+  const chiudi = () => { if (lista.length) html += `<ul>${lista.map(x => `<li>${mtSegna(x, parole)}</li>`).join('')}</ul>`; lista = []; };
   for (const p of pezzi) {
     if (p.t === 'punto') { lista.push(p.x); continue; }
     chiudi();
-    html += p.t === 'voce' ? `<b class="trn-pal-voce">${esc(p.x)}</b>` : p.t === 'lezione' ? `<div class="mt-lezione">${esc(p.x)}</div>` : `<p>${esc(p.x)}</p>`;
+    html += p.t === 'voce' ? `<b class="trn-pal-voce">${mtSegna(p.x, parole)}</b>` : p.t === 'lezione' ? `<div class="mt-lezione">${mtSegna(p.x, parole)}</div>` : `<p>${mtSegna(p.x, parole)}</p>`;
   }
   chiudi();
   return html;
 }
-function mtTestoHtml(testo) {
-  const t = mtParti(testo), blocco = (titolo, pezzi, aperto) => `<details class="trn-capitolo"${aperto ? ' open' : ''}><summary>${esc(titolo)}</summary>${mtPezzi(pezzi)}</details>`;
-  return (t.azioni.length ? blocco('Azioni', t.azioni, true) : '')
-    + t.parti.map((p, i) => (p.titolo ? blocco(p.titolo, p.pezzi, i === 0) : `<div class="trn-capitolo">${mtPezzi(p.pezzi)}</div>`)).join('')
-    + (t.termini.length ? blocco('Termini', t.termini, false) : '');
+// arrivando da una ricerca (`parole`) sono aperte solo le parti che ne parlano, con le parole evidenziate; se no le Azioni e la prima parte
+function mtTestoHtml(testo, parole = []) {
+  const t = mtParti(testo), tutti = [t.azioni, t.termini, ...t.parti.map(p => [{ x: p.titolo }, ...p.pezzi])], cerco = tutti.some(z => z.some(p => mtSegna(p.x, parole).includes('<mark>')));
+  const blocco = (titolo, pezzi, aperto, fisso) => {
+    const dentro = mtPezzi(pezzi, parole), testa = fisso ? titolo : mtSegna(titolo, parole);
+    return `<details class="trn-capitolo"${(cerco ? (testa + dentro).includes('<mark>') : aperto) ? ' open' : ''}><summary>${testa}</summary>${dentro}</details>`;
+  };
+  return (t.azioni.length ? blocco('Azioni', t.azioni, true, true) : '')
+    + t.parti.map((p, i) => (p.titolo ? blocco(p.titolo, p.pezzi, i === 0) : `<div class="trn-capitolo">${mtPezzi(p.pezzi, parole)}</div>`)).join('')
+    + (t.termini.length ? blocco('Termini', t.termini, false, true) : '');
 }
 async function mtApri(r) {
   if (!r) return;
-  const libro = r.tipo === 'libro', a = mtArgomenti(r.bsm);
+  const libro = r.tipo === 'libro', a = mtArgomenti(r.bsm), parole = mtParole(MT.cerca);
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto trn-foglio mt-foglio" style="--col:var(--z-materiale)">${trnTesta(libro ? 'libro' : 'audio', libro ? r.titolo : 'Traccia BSM · ' + a.argomenti.join(' · '), libro ? r.capitolo || r.titolo : r.titolo)}
@@ -158,5 +218,5 @@ async function mtApri(r) {
     const { data, error } = await dbq('testo del materiale BSM', supa.from('n21_plat').select('plat, plat_intero').eq('id', r.id).maybeSingle());
     if (!error && data) r.testo = data.plat_intero || data.plat;   // senza il testo intero, quello corto
   }
-  velo.querySelector('.mt-testo').innerHTML = r.testo ? mtTestoHtml(r.testo) : '<div class="avviso">Non riesco a caricare il testo: controlla la connessione e riprova.</div>';
+  velo.querySelector('.mt-testo').innerHTML = r.testo ? mtTestoHtml(r.testo, parole) : '<div class="avviso">Non riesco a caricare il testo: controlla la connessione e riprova.</div>';
 }
