@@ -5,7 +5,7 @@
 // La ricerca (Ignazio 23/12/2026: «se io metto un argomento, ad esempio integrità, non mi spunta nulla») guarda anche dentro i testi: la fa il database e
 // torna solo l'elenco delle voci, una richiesta per parola, tenuta in `MT.nei` ({ parola: Set degli id }, false se non è riuscita).
 // I testi stanno solo nel database, mai nell'archivio.
-const MT = { righe: null, letta: 0, cerca: '', autore: '', argomento: null, libro: null, nei: new Map(), attesa: null, premuto: false, daRifare: false };
+const MT = { righe: null, letta: 0, cerca: '', autore: '', argomento: null, parola: null, libro: null, nei: new Map(), attesa: null, premuto: false, daRifare: false };
 const MT_DURATA = 3600000;
 
 // ── Regole pure (prove: tools/banco/prova_materiale_bsm.js) ──
@@ -16,12 +16,19 @@ function mtArgomenti(bsm) {
   return { argomenti: argomenti.length ? argomenti : ['Altro'], minuti };
 }
 const mtPerNome = (a, b) => String(a).localeCompare(String(b), 'it', { sensitivity: 'base', numeric: true });
-// le tracce per argomento, dal più ricco; una traccia con due argomenti sta in tutti e due
-function mtPerArgomento(tracce) {
+// le voci raccolte per argomento (le tracce) o per parola chiave (tracce e capitoli), dal più ricco; una voce con due argomenti sta in tutti e due
+function mtPerArgomento(tracce, nomi = r => mtArgomenti(r.bsm).argomenti) {
   const per = new Map();
-  for (const r of tracce) for (const a of mtArgomenti(r.bsm).argomenti) { if (!per.has(a)) per.set(a, []); per.get(a).push(r); }
+  for (const r of tracce) for (const a of nomi(r)) { if (!per.has(a)) per.set(a, []); per.get(a).push(r); }
   return [...per].map(([nome, righe]) => ({ nome, righe: righe.sort((a, b) => mtPerNome(a.titolo, b.titolo) || mtPerNome(a.oratore, b.oratore)) }))
     .sort((a, b) => b.righe.length - a.righe.length || mtPerNome(a.nome, b.nome));
+}
+// Le parole chiave (Ignazio 23/12/2026: «argomento per il materiale BSM, parole chiave… dalle parole MB21 in PLAT»): `temi`, le stesse parole per tracce e
+// libri, quindi sotto ognuna le tracce e i capitoli che ne parlano; i capitoli nell'ordine del loro libro
+function mtPerParola(righe) {
+  const posto = new Map(MB21Lista.gruppiTracce(righe).libri.flatMap(l => l.capitoli).map((r, i) => [r.id, i]));
+  return mtPerArgomento(righe, r => r.temi || []).map(p => ({ nome: p.nome, quante: p.righe.length, tracce: p.righe.filter(r => r.tipo !== 'libro'),
+    capitoli: p.righe.filter(r => r.tipo === 'libro').sort((a, b) => posto.get(a.id) - posto.get(b.id)) }));
 }
 // Le parole cercate, senza accenti: quelle di una o due lettere («la», «di») contano solo se non ce ne sono altre
 function mtParole(testo) {
@@ -92,7 +99,7 @@ async function apriMateriale() {
       return mtCollegaTesta();
     }
   }
-  MT.cerca = ''; MT.autore = ''; MT.argomento = null; MT.libro = null;
+  MT.cerca = ''; MT.autore = ''; MT.argomento = null; MT.parola = null; MT.libro = null;
   disegnaMateriale();
 }
 function mtTesta(sotto, dopo = '') {
@@ -116,7 +123,7 @@ function disegnaMateriale() {
     <div id="mt-corpo">${mtCorpo()}</div>${versione()}`;
   mtCollegaTesta();
   collegaTendine5(app);
-  app.querySelectorAll('[data-mt-autore]').forEach(b => { b.onclick = () => { MT.autore = b.dataset.mtAutore; MT.argomento = null; MT.libro = null; disegnaMateriale(); }; });
+  app.querySelectorAll('[data-mt-autore]').forEach(b => { b.onclick = () => { MT.autore = b.dataset.mtAutore; MT.argomento = null; MT.parola = null; MT.libro = null; disegnaMateriale(); }; });
   const inp = document.getElementById('mt-cerca'), via = document.getElementById('mt-via');
   inp.oninput = () => { MT.cerca = inp.value; via.hidden = !MT.cerca; mtRidisegna(); clearTimeout(MT.attesa); MT.attesa = setTimeout(mtCercaNeiTesti, 350); };
   via.onclick = () => { MT.cerca = ''; inp.value = ''; via.hidden = true; mtRidisegna(); inp.focus(); };
@@ -148,8 +155,15 @@ function mtSeguiTocco() {
 function mtRidisegna() { document.getElementById('mt-corpo').innerHTML = mtCorpo(); mtCollegaCorpo(); }
 function mtCollegaCorpo() {
   const el = document.getElementById('mt-corpo');
-  el.querySelectorAll('[data-mt-arg]').forEach(b => { b.onclick = () => { MT.argomento = MT.argomento === b.dataset.mtArg ? null : b.dataset.mtArg; mtRidisegna(); }; });
-  el.querySelectorAll('[data-mt-libro]').forEach(b => { b.onclick = () => { MT.libro = MT.libro === b.dataset.mtLibro ? null : b.dataset.mtLibro; mtRidisegna(); }; });
+  for (const [dato, campo] of [['mtArg', 'argomento'], ['mtParola', 'parola'], ['mtLibro', 'libro']]) {
+    const righe = () => [...document.querySelectorAll('#mt-corpo button')].filter(b => dato in b.dataset);
+    righe().forEach(b => { b.onclick = () => {
+      const nome = b.dataset[dato], prima = b.getBoundingClientRect().top;
+      MT[campo] = MT[campo] === nome ? null : nome; mtRidisegna();
+      // se sopra si è chiuso un elenco lungo, la riga toccata resta sotto il dito
+      window.scrollBy(0, righe().find(x => x.dataset[dato] === nome).getBoundingClientRect().top - prima);
+    }; });
+  }
   el.querySelectorAll('[data-mt]').forEach(b => { b.onclick = () => mtApri(MT.righe.find(r => r.id === b.dataset.mt)); });
 }
 function mtVoce(r, titolo, sotto, dentro) {
@@ -169,15 +183,22 @@ function mtCorpo() {
     return nota + `<div class="mt-due">${elenco(`Tracce (${tracce.length})`, tracce.map(r => mtVoce(r, r.titolo, mtSottoTraccia(r))).join(''))}${
       elenco(`Capitoli dei libri (${capitoli.length})`, capitoli.map(r => mtVoce(r, r.capitolo || r.titolo, `${r.titolo} · ${r.oratore}`)).join(''))}</div>`;
   }
-  const g = MB21Lista.gruppiTracce(righe), argomenti = mtPerArgomento(righe.filter(r => r.tipo !== 'libro')), massimo = argomenti.length ? argomenti[0].righe.length : 1;
-  return `<div class="mt-due">${elenco('Tracce per argomento', argomenti.map(a => {
+  const g = MB21Lista.gruppiTracce(righe), argomenti = mtPerArgomento(righe.filter(r => r.tipo !== 'libro')), parole = mtPerParola(righe);
+  const riga = (dato, nome, quante, massimo, aperto) => `<button class="mt-riga" data-mt-${dato}="${esc(nome)}" aria-expanded="${aperto}"><b>${esc(nome)}</b><span class="mt-barra"><i style="width:${Math.round(quante / massimo * 100)}%"></i></span><strong>${quante}</strong><em>▾</em></button>`;
+  const gruppo = (titolo, voci) => (voci.length ? `<div class="mt-gruppo">${titolo} (${voci.length})</div>${voci.join('')}` : '');
+  return `<div class="mt-due"><div>${elenco('Tracce per argomento', argomenti.map(a => {
     const aperto = MT.argomento === a.nome;
-    return `<button class="mt-riga" data-mt-arg="${esc(a.nome)}" aria-expanded="${aperto}"><b>${esc(a.nome)}</b><span class="mt-barra"><i style="width:${Math.round(a.righe.length / massimo * 100)}%"></i></span><strong>${a.righe.length}</strong><em>▾</em></button>`
+    return riga('arg', a.nome, a.righe.length, argomenti[0].righe.length, aperto)
       + (aperto ? a.righe.map(r => mtVoce(r, r.titolo, mtSottoTraccia(r), true)).join('') : '');
   }).join(''))}${elenco('Libri', g.libri.map(l => {
     const aperto = MT.libro === l.titolo;
     return `<button class="mt-voce" data-mt-libro="${esc(l.titolo)}" aria-expanded="${aperto}"><span><b>${esc(l.titolo)}</b><small>${esc(l.autore)} · ${l.capitoli.length === 1 ? '1 capitolo' : `${l.capitoli.length} capitoli`}</small></span><em>▾</em></button>`
       + (aperto ? l.capitoli.map(r => mtVoce(r, r.capitolo || r.titolo, '', true)).join('') : '');
+  }).join(''))}</div>${elenco('Parole chiave', parole.map(p => {
+    const aperto = MT.parola === p.nome;
+    return riga('parola', p.nome, p.quante, parole[0].quante, aperto)
+      + (aperto ? gruppo('Tracce', p.tracce.map(r => mtVoce(r, r.titolo, mtSottoTraccia(r), true)))
+        + gruppo('Capitoli dei libri', p.capitoli.map(r => mtVoce(r, r.capitolo || r.titolo, `${r.titolo} · ${r.oratore}`, true))) : '');
   }).join(''))}</div>`;
 }
 
@@ -210,7 +231,7 @@ async function mtApri(r) {
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto trn-foglio mt-foglio" style="--col:var(--z-materiale)">${trnTesta(libro ? 'libro' : 'audio', libro ? r.titolo : 'Traccia BSM · ' + a.argomenti.join(' · '), libro ? r.capitolo || r.titolo : r.titolo)}
-    <div class="trn-foglio-corpo"><div class="trn-meta">${esc(libro ? r.oratore : mtSottoTraccia(r))}${(r.temi || []).length ? `<br>${esc(r.temi.join(' · '))}` : ''}</div><div class="mt-testo"><div class="vuoto">Carico…</div></div></div></div>`;
+    <div class="trn-foglio-corpo"><div class="trn-meta">${esc(libro ? r.oratore : mtSottoTraccia(r))}${(r.temi || []).length ? `<br>Parole chiave: ${esc(r.temi.join(' · '))}` : ''}</div><div class="mt-testo"><div class="vuoto">Carico…</div></div></div></div>`;
   document.body.appendChild(velo);
   velo.onclick = ev => { if (ev.target === velo) velo.remove(); };
   velo.querySelector('.trn-x').onclick = () => velo.remove();
