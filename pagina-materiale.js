@@ -51,7 +51,7 @@ function mtParti(testo) {
 async function apriMateriale() {
   const fresca = MT.righe && Date.now() - MT.letta < MT_DURATA;
   if (!fresca) {
-    if (!MT.righe) { app.innerHTML = mtTesta('') + '<div class="vuoto">Carico…</div>'; mtCollegaTesta(); }
+    app.innerHTML = mtTesta('') + '<div class="vuoto">Carico…</div>'; mtCollegaTesta();
     const { data, error } = await dbq('materiale BSM', supa.from('n21_plat').select('id, tipo, oratore, titolo, capitolo, bsm, temi, caricata_il').eq('attivo', true));
     if (!error && data) {
       // `plat: true`: ogni riga ha il suo testo (nel database è obbligatorio); lo chiedono gruppiTracce e cercaTracce, le regole condivise con i prompt
@@ -106,6 +106,7 @@ function mtVoce(r, titolo, sotto, dentro) {
 const mtSottoTraccia = r => [r.oratore, mtArgomenti(r.bsm).minuti].filter(Boolean).join(' · ');
 function mtCorpo() {
   const righe = MT.righe.filter(r => !MT.autore || r.oratore === MT.autore);
+  if (!righe.length) return '<div class="vuoto">Per ora non c\'è materiale da leggere.</div>';
   const elenco = (titolo, voci) => (voci ? `<div><h2>${titolo}</h2><div class="mt-elenco">${voci}</div></div>` : '');
   if (MT.cerca.trim()) {
     const trovate = MB21Lista.cercaTracce(righe, MT.cerca, Infinity), tracce = trovate.filter(r => r.tipo !== 'libro'), capitoli = trovate.filter(r => r.tipo === 'libro');

@@ -56,6 +56,11 @@ prova('la pagina: argomenti chiusi, aperti al tocco; i capitoli nel loro ordine;
   MT.cerca = ''; h = mtCorpo(); assert.doesNotMatch(h, /Libri/); assert.match(h, /data-mt-arg="Avvio"/);
   MT.argomento = 'Avvio'; h = mtCorpo(); assert.match(h, /Alfa &lt;b&gt;/); assert.doesNotMatch(h, /Zeta/);
 });
+prova('senza materiale una frase; la freccia girata vale solo per questa pagina (le altre tendine aperte hanno già la loro)', () => {
+  Object.assign(MT, { righe: [], cerca: '', autore: '' });
+  assert.match(mtCorpo(), /Per ora non c'è materiale/);
+  assert.doesNotMatch(IDX, /[\s,}]\[aria-expanded="true"\] > em/);
+});
 prova('collegata: tessera in Esplora, pagina, script; solo letture e i testi solo al tocco', () => {
   assert.match(leggi('pagina-oggi.js'), /\{ k: 'materiale', nome: 'Materiale BSM'/);
   assert.match(IDX, /if \(ST\.tab === 'materiale'\) return apriMateriale\(\);/);
