@@ -1125,6 +1125,7 @@
   .mt-riga > em, .mt-voce > em { flex: none; width: 14px; text-align: center; font-style: normal; color: var(--testo-tenue); } .mt-riga[aria-expanded="true"] > em, .mt-voce[aria-expanded="true"] > em { transform: rotate(180deg); }
   .mt-voce > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .mt-voce b { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; } .mt-voce small { display: block; margin-top: 1px; font-size: 13px; color: var(--testo-soft); }
   .mt-voce.dentro { padding-left: 26px; background: var(--superficie-2); }
+  .mt-gruppo { padding: 10px 14px 6px 26px; border-top: 1px solid var(--bordo); background: var(--superficie-2); font-size: 13px; font-weight: 700; color: var(--testo-soft); }
   .mt-nota { min-height: 20px; margin: 4px 4px 0; font-size: 14px; line-height: 20px; color: var(--testo-soft); } .mt-testo mark { background: #FFE58A; color: inherit; border-radius: 3px; }
   .mt-testo { overflow-wrap: anywhere; } .foglio .mt-testo p { margin: 5px 0; color: var(--testo); font-size: 15px; line-height: 1.45; }
   .mt-lezione { margin: 7px 0; padding: 8px 10px; border-radius: var(--raggio-bottone); background: color-mix(in srgb, var(--col) 10%, var(--superficie)); font-size: 15px; font-weight: 600; line-height: 1.4; }
@@ -3190,7 +3191,7 @@
     html.v5 .o5-coppia > .o5-r { order: 2; }
     html.v5 .o5-coppia.uno > .o5-r { grid-column: 1 / -1; }
     html.v5 .o5-tessere { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    html.v5 .mt-due { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }   /* Materiale BSM: tracce e libri affiancati */
+    html.v5 .mt-due { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }   /* Materiale BSM: argomenti e libri a sinistra, parole chiave a destra */
     html.v5 .segnala-bottone:not(.in-foglio) { right: calc(50% - 364px); }   /* nota 102: allineato alla colonna da 760 */
     /* nota 113 (segnalazione da iPad 27/10, Ignazio 28/10 «sì»): nel Check dentro la pagina Annulla · Salva stanno in fondo al modulo, dopo l'ultima
        voce; ferma a 72 px dal fondo (per la barra dell'iPhone) sull'iPad restava a metà, con i campi che scorrevano sotto. Sull'iPhone resta ferma. */

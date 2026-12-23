@@ -5,8 +5,8 @@ const leggi = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
 const SRC = leggi('pagina-materiale.js'), IDX = leggi('index.html');
 const ctx = { console, MB21Lista: require('../../lista.js'), ic: n => `[${n}]`, esc: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
 vm.createContext(ctx);
-vm.runInContext(SRC + '\nthis.m = { MT, mtArgomenti, mtPerArgomento, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto };', ctx);
-const { MT, mtArgomenti, mtPerArgomento, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto } = ctx.m;
+vm.runInContext(SRC + '\nthis.m = { MT, mtArgomenti, mtPerArgomento, mtPerParola, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto };', ctx);
+const { MT, mtArgomenti, mtPerArgomento, mtPerParola, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto } = ctx.m;
 const uguale = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 let ok = 0;
 const prova = (nome, fn) => { fn(); ok++; console.log('OK  ' + nome); };
@@ -25,6 +25,15 @@ prova('la categoria: uno o due argomenti, i minuti a parte, senza niente «Altro
 });
 prova('per argomento: dal più ricco, i titoli in ordine, la traccia con due argomenti in tutti e due', () => {
   uguale(mtPerArgomento(righe.slice(0, 2)).map(a => [a.nome, a.righe.map(r => r.id)]), [['Avvio', ['b', 'a']], ['Dare Seguito', ['a']]]);
+});
+prova('le parole chiave: le stesse per tracce e libri, i capitoli nel loro ordine, senza parole non compare', () => {
+  const con = [...righe, { ...righe[3], id: 'c#3', capitolo: 'Capitolo tre', temi: ['Tempo'] }];
+  uguale(mtPerParola(con).map(p => [p.nome, p.quante, p.tracce.map(r => r.id), p.capitoli.map(r => r.id)]), [['Tempo', 3, ['a'], ['c#3', 'c#10']], ['Paure', 1, ['b'], []]]);
+  Object.assign(MT, { righe: con, cerca: '', autore: '', argomento: null, parola: null, libro: null });
+  let h = mtCorpo(); assert.match(h, /<h2>Parole chiave<\/h2>/); assert.match(h, /data-mt-parola="Tempo" aria-expanded="false"/); assert.doesNotMatch(h, /mt-gruppo/);
+  MT.parola = 'Tempo'; h = mtCorpo(); assert.match(h, /Tracce \(1\)<\/div>.*Capitoli dei libri \(2\)<\/div>.*Un libro · Autore Tre/);
+  MT.parola = 'Paure'; h = mtCorpo(); assert.match(h, /Tracce \(1\)/); assert.doesNotMatch(h, /Capitoli dei libri/);
+  MT.parola = null;
 });
 prova('il testo di una traccia: azioni e termini a parte, il resto parte per parte', () => {
   const t = mtParti('## Punti e Lezioni\n### Prima\n#### Voce\nTesto\n> Lezione\n### Seconda\n- uno\n## Azioni\n- fare\n## Termini ✔\nParola — spiegazione');
