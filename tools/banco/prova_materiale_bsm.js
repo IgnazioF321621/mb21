@@ -5,8 +5,8 @@ const leggi = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
 const SRC = leggi('pagina-materiale.js'), IDX = leggi('index.html');
 const ctx = { console, MB21Lista: require('../../lista.js'), ic: n => `[${n}]`, esc: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
 vm.createContext(ctx);
-vm.runInContext(SRC + '\nthis.m = { MT, mtArgomenti, mtPerArgomento, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna };', ctx);
-const { MT, mtArgomenti, mtPerArgomento, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna } = ctx.m;
+vm.runInContext(SRC + '\nthis.m = { MT, mtArgomenti, mtPerArgomento, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto };', ctx);
+const { MT, mtArgomenti, mtPerArgomento, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto } = ctx.m;
 const uguale = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 let ok = 0;
 const prova = (nome, fn) => { fn(); ok++; console.log('OK  ' + nome); };
@@ -67,6 +67,15 @@ prova('la ricerca nei testi: accenti, più parole fra titolo e testo, prima chi 
   Object.assign(MT, { righe, cerca: 'integrità', autore: '', nei: new Map([['integrita', false]]) });
   assert.match(mtCorpo(), /Non riesco a cercare nei testi/);
   MT.nei = new Map([['integrita', new Set()]]); assert.match(mtCorpo(), /Niente con «integrità»/); MT.nei = new Map();
+});
+prova('i titoli fissi (Punti e Lezioni, Azioni, Termini) non contano nella ricerca né nel foglio', () => {
+  const re = new RegExp(mtRicercaTesto('azioni').replace('(?n)', '').replace('\\m', '\\b'), 'im');   // lo schema del database, nella forma di JavaScript
+  assert.ok(!re.test('## Punti e Lezioni\ntesto\n## Azioni\n- fare\n### Termini ✔')); assert.ok(re.test('## Azioni\n- le azioni giuste')); assert.ok(re.test('### Azioni di ogni giorno'));
+  assert.doesNotMatch(mtTestoHtml('### Una\nx\n## Azioni\n- fare', ['azioni']), /<mark>/);
+});
+prova('un tocco in corso non si perde: l\'elenco si rifà solo quando il dito si è alzato', () => {
+  assert.match(SRC, /if \(MT\.premuto\) \{ MT\.daRifare = true; return; \}/); assert.match(SRC, /pointercancel/);
+  MT.nei = new Map([['tempo', new Set()]]); MT.cerca = 'tempo'; assert.match(mtCorpo(), /^<div class="mt-nota"><\/div>/); MT.nei = new Map(); MT.cerca = '';
 });
 prova('il foglio da una ricerca: parole evidenziate, aperte solo le parti che ne parlano, testo sempre innocuo', () => {
   assert.equal(mtSegna('L’Integrità <b> e integrita, disintegrità', ['integrita']), 'L’<mark>Integrità</mark> &lt;b&gt; e <mark>integrita</mark>, disintegrità');

@@ -5,7 +5,7 @@
 // La ricerca (Ignazio 23/12/2026: «se io metto un argomento, ad esempio integrità, non mi spunta nulla») guarda anche dentro i testi: la fa il database e
 // torna solo l'elenco delle voci, una richiesta per parola, tenuta in `MT.nei` ({ parola: Set degli id }, false se non è riuscita).
 // I testi stanno solo nel database, mai nell'archivio.
-const MT = { righe: null, letta: 0, cerca: '', autore: '', argomento: null, libro: null, nei: new Map(), attesa: null };
+const MT = { righe: null, letta: 0, cerca: '', autore: '', argomento: null, libro: null, nei: new Map(), attesa: null, premuto: false, daRifare: false };
 const MT_DURATA = 3600000;
 
 // ── Regole pure (prove: tools/banco/prova_materiale_bsm.js) ──
@@ -32,6 +32,8 @@ const mtPiega = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 // «integrita» → «integrit[aàáâä]»: trova la parola con o senza accento, nel database e nel testo aperto
 const MT_ACCENTI = { a: '[aàáâä]', e: '[eèéêë]', i: '[iìíîï]', o: '[oòóôö]', u: '[uùúûü]' };
 const mtSchema = parola => parola.replace(/[aeiou]/g, x => MT_ACCENTI[x]);
+// La ricerca che fa il database, riga per riga (`(?n)`) e all'inizio di parola; le righe dei titoli fissi non contano: ci sono in tutte le voci
+const mtRicercaTesto = parola => '(?n)^(?!##+ (punti e lezioni|azioni|termini)[ ✔]*$).*\\m' + mtSchema(parola);
 // Le voci trovate: ogni parola sta nel titolo, oratore, temi o argomento (cercaTracce) oppure nel testo (`nei`); prima quelle trovate senza il testo
 function mtTrova(righe, cerca, nei) {
   const parole = mtParole(cerca);
@@ -119,16 +121,29 @@ function disegnaMateriale() {
   inp.oninput = () => { MT.cerca = inp.value; via.hidden = !MT.cerca; mtRidisegna(); clearTimeout(MT.attesa); MT.attesa = setTimeout(mtCercaNeiTesti, 350); };
   via.onclick = () => { MT.cerca = ''; inp.value = ''; via.hidden = true; mtRidisegna(); inp.focus(); };
   mtCollegaCorpo();
+  mtSeguiTocco();
 }
 // le parole di almeno tre lettere non ancora cercate: una richiesta ciascuna, all'inizio di parola; una non riuscita si riprova alla ricerca dopo
 async function mtCercaNeiTesti() {
   const parole = mtParole(MT.cerca).filter(p => p.length > 2 && !MT.nei.get(p)), nei = MT.nei;
   if (!parole.length) return;
   await Promise.all(parole.map(async p => {
-    const { data, error } = await dbq('cerca nei testi del materiale BSM', supa.from('n21_plat').select('id').eq('attivo', true).filter('plat_intero', 'imatch', '\\m' + mtSchema(p)));
+    const { data, error } = await dbq('cerca nei testi del materiale BSM', supa.from('n21_plat').select('id').eq('attivo', true).filter('plat_intero', 'imatch', mtRicercaTesto(p)));
     nei.set(p, error || !data ? false : new Set(data.map(r => r.id)));
   }));
-  if (ST.tab === 'materiale' && document.getElementById('mt-corpo')) mtRidisegna();
+  if (MT.premuto) { MT.daRifare = true; return; }   // il dito è su una voce: l'elenco si rifà appena il tocco è finito, se no il tocco si perde
+  mtRifaiSeAperta();
+}
+function mtRifaiSeAperta() { MT.daRifare = false; if (ST.tab === 'materiale' && document.getElementById('mt-corpo')) mtRidisegna(); }
+function mtSeguiTocco() {
+  document.getElementById('mt-corpo').addEventListener('pointerdown', () => {
+    MT.premuto = true;
+    const finito = () => {
+      removeEventListener('pointerup', finito); removeEventListener('pointercancel', finito);
+      setTimeout(() => { MT.premuto = false; if (MT.daRifare) mtRifaiSeAperta(); }, 60);   // dopo il «click», che arriva subito dopo
+    };
+    addEventListener('pointerup', finito); addEventListener('pointercancel', finito);
+  });
 }
 function mtRidisegna() { document.getElementById('mt-corpo').innerHTML = mtCorpo(); mtCollegaCorpo(); }
 function mtCollegaCorpo() {
@@ -148,9 +163,9 @@ function mtCorpo() {
   if (MT.cerca.trim()) {
     const trovate = mtTrova(righe, MT.cerca, MT.nei), tracce = trovate.filter(r => r.tipo !== 'libro'), capitoli = trovate.filter(r => r.tipo === 'libro');
     const nei = mtParole(MT.cerca).filter(p => p.length > 2).map(p => MT.nei.get(p));
-    const nota = nei.includes(undefined) ? '<div class="mt-nota">Cerco anche nei testi…</div>' : nei.includes(false) ? '<div class="avviso">Non riesco a cercare nei testi: controlla la connessione e riprova.</div>' : '';
-    if (!trovate.length && nota) return nota;
-    if (!trovate.length) return `<div class="vuoto">Niente con «${esc(MT.cerca.trim())}»${MT.autore ? ` di ${esc(MT.autore)}` : ''}. Prova con un'altra parola.</div>`;
+    const nota = nei.includes(undefined) ? '<div class="mt-nota">Cerco anche nei testi…</div>' : nei.includes(false) ? '<div class="avviso">Non riesco a cercare nei testi: controlla la connessione e riprova.</div>' : '<div class="mt-nota"></div>';   // vuota tiene il suo posto: l'elenco non si sposta quando la ricerca finisce
+    if (!trovate.length && nei.some(x => !x)) return nota;
+    if (!trovate.length) return nota + `<div class="vuoto">Niente con «${esc(MT.cerca.trim())}»${MT.autore ? ` di ${esc(MT.autore)}` : ''}. Prova con un'altra parola.</div>`;
     return nota + `<div class="mt-due">${elenco(`Tracce (${tracce.length})`, tracce.map(r => mtVoce(r, r.titolo, mtSottoTraccia(r))).join(''))}${
       elenco(`Capitoli dei libri (${capitoli.length})`, capitoli.map(r => mtVoce(r, r.capitolo || r.titolo, `${r.titolo} · ${r.oratore}`)).join(''))}</div>`;
   }
@@ -181,13 +196,13 @@ function mtPezzi(pezzi, parole) {
 // arrivando da una ricerca (`parole`) sono aperte solo le parti che ne parlano, con le parole evidenziate; se no le Azioni e la prima parte
 function mtTestoHtml(testo, parole = []) {
   const t = mtParti(testo), tutti = [t.azioni, t.termini, ...t.parti.map(p => [{ x: p.titolo }, ...p.pezzi])], cerco = tutti.some(z => z.some(p => mtSegna(p.x, parole).includes('<mark>')));
-  const blocco = (titolo, pezzi, aperto) => {
-    const dentro = mtPezzi(pezzi, parole), testa = mtSegna(titolo, parole);
+  const blocco = (titolo, pezzi, aperto, fisso) => {
+    const dentro = mtPezzi(pezzi, parole), testa = fisso ? titolo : mtSegna(titolo, parole);
     return `<details class="trn-capitolo"${(cerco ? (testa + dentro).includes('<mark>') : aperto) ? ' open' : ''}><summary>${testa}</summary>${dentro}</details>`;
   };
-  return (t.azioni.length ? blocco('Azioni', t.azioni, true) : '')
+  return (t.azioni.length ? blocco('Azioni', t.azioni, true, true) : '')
     + t.parti.map((p, i) => (p.titolo ? blocco(p.titolo, p.pezzi, i === 0) : `<div class="trn-capitolo">${mtPezzi(p.pezzi, parole)}</div>`)).join('')
-    + (t.termini.length ? blocco('Termini', t.termini, false) : '');
+    + (t.termini.length ? blocco('Termini', t.termini, false, true) : '');
 }
 async function mtApri(r) {
   if (!r) return;
