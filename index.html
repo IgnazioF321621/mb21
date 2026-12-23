@@ -1112,6 +1112,21 @@
   .trn-appunti { background: var(--sfondo); border-radius: var(--raggio-riga); padding: 12px 14px; margin-top: 16px; }
   .trn-cap { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--bordo); }
   .trn-cap b { display: block; font-size: 15px; } .trn-cap small { display: block; font-size: 13.5px; color: var(--testo-soft); line-height: 1.35; margin-top: 2px; }
+  /* ── «Materiale BSM» (Ignazio 23/12/2026, pagina-materiale.js): i conti in testata, gli argomenti con la barra, i libri, il foglio di una voce ── */
+  .mt-conti { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .mt-conti > div { background: rgba(255,255,255,.18); border-radius: 14px; padding: 9px 8px; text-align: center; }
+  .mt-conti b { display: block; font-size: 25px; font-weight: 800; line-height: 1.1; } .mt-conti span { font-size: 13px; font-weight: 600; }
+  .mt-elenco { background: var(--superficie); border-radius: var(--raggio-riga); box-shadow: var(--ombra-card); overflow: hidden; }
+  .mt-riga, .mt-voce { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--tocco); margin: 0; padding: 11px 14px; border: 0; border-top: 1px solid var(--bordo); background: none; color: var(--testo); font: inherit; text-align: left; }
+  .mt-elenco > :first-child { border-top: 0; }
+  .mt-riga > b { flex: 0 0 142px; font-size: 15.5px; font-weight: 600; line-height: 1.25; } .mt-barra { flex: 1; height: 8px; }
+  .mt-barra i { display: block; height: 100%; background: var(--z-materiale); opacity: .75; border-radius: 0 4px 4px 0; }
+  .mt-riga > strong { min-width: 22px; text-align: right; font-size: 15px; font-weight: 700; }
+  .mt-riga > em, .mt-voce > em { flex: none; width: 14px; text-align: center; font-style: normal; color: var(--testo-tenue); } .mt-riga[aria-expanded="true"] > em, .mt-voce[aria-expanded="true"] > em { transform: rotate(180deg); }
+  .mt-voce > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .mt-voce b { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; } .mt-voce small { display: block; margin-top: 1px; font-size: 13px; color: var(--testo-soft); }
+  .mt-voce.dentro { padding-left: 26px; background: var(--superficie-2); }
+  .mt-testo { overflow-wrap: anywhere; } .foglio .mt-testo p { margin: 5px 0; color: var(--testo); font-size: 15px; line-height: 1.45; }
+  .mt-lezione { margin: 7px 0; padding: 8px 10px; border-radius: var(--raggio-bottone); background: color-mix(in srgb, var(--col) 10%, var(--superficie)); font-size: 15px; font-weight: 600; line-height: 1.4; }
   .trn-capitolo { border-top: 1px solid var(--bordo); padding: 11px 0; } .trn-capitolo summary { font-weight: 600; font-size: 15px; cursor: pointer; }
   /* i PAL nuovi (26/09): sezioni che si aprono, dentro le voci con i punti; lezione = riga evidenziata, citazione = corsivo */
   .trn-pal ul { margin: 4px 0 8px; padding-left: 18px; } .trn-pal li { margin: 4px 0; font-size: 14.5px; line-height: 1.4; }
@@ -2595,7 +2610,7 @@
   .versione { text-align: center; color: var(--grigio-chiaro); font-size: 11px; margin-top: 28px; padding: 8px 0; }   /* nota 252: non si tocca */
   /* ── v5 (nota 095, Ignazio 25/10/2026): «Oggi» a riquadri pieni del colore della zona, ed «Esplora» a tessere (pagina-oggi.js) ── */
   :root { --z-contatti: #F26B00; --z-agenda: #0866D6; --z-lista: #2E9E3E; --z-clienti: #D99A00; --z-training: #9333EA; --z-segni: #E11D48;
-    --z-check: #0098A3; --z-report: #3D4451; --z-mappa: #1E3A8A; }
+    --z-check: #0098A3; --z-report: #3D4451; --z-mappa: #1E3A8A; --z-materiale: #4F46E5; }
   /* una schermata sola: i riquadri si distribuiscono fino alla barra (altezza visibile del telefono, 100dvh); sotto restano la versione e «Da seguire» */
   .o5 { display: flex; flex-direction: column; min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 170px); }
   .o5-testa { display: flex; justify-content: space-between; align-items: flex-start; margin: 2px 0 10px; }   /* nota 111: «Tu ▾» e il profilo all'altezza della data */
@@ -3174,6 +3189,7 @@
     html.v5 .o5-coppia > .o5-r { order: 2; }
     html.v5 .o5-coppia.uno > .o5-r { grid-column: 1 / -1; }
     html.v5 .o5-tessere { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    html.v5 .mt-due { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }   /* Materiale BSM: tracce e libri affiancati */
     html.v5 .segnala-bottone:not(.in-foglio) { right: calc(50% - 364px); }   /* nota 102: allineato alla colonna da 760 */
     /* nota 113 (segnalazione da iPad 27/10, Ignazio 28/10 «sì»): nel Check dentro la pagina Annulla · Salva stanno in fondo al modulo, dopo l'ultima
        voce; ferma a 72 px dal fondo (per la barra dell'iPhone) sull'iPad restava a metà, con i campi che scorrevano sotto. Sull'iPhone resta ferma. */
@@ -3216,51 +3232,52 @@
 <button id="segnala" class="segnala-bottone" hidden aria-label="Invia Feedback" title="Invia Feedback"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-segnala"/></svg></button>   <!-- «Segnala» (nota Pagine 009): si accende in mostraTab -->
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script><!-- versione FISSA (nota 075, 04/10/2026): per cambiarla si cambia il numero qui E il nome della cache in sw.js -->
-<script src="icone.js?v=202612211222"></script>   <!-- le icone a tratto (cantiere 34): mette nella pagina l'elenco dei disegni -->
-<script src="coda.js?v=202612211222"></script>
-<script src="lista.js?v=202612211222"></script>
-<script src="esporta.js?v=202612211222"></script>   <!-- Lista Nomi → file Excel per l'altro programma (MB Project → Lista Nomi): funzioni pure -->
-<script src="scarica-lista.js?v=202612211222"></script>   <!-- «Scarica la mia lista» (nota Admin 008): solo definizioni -->
-<script src="rubrica.js?v=202612211222"></script>   <!-- lettore della rubrica del telefono (cantiere 30): funzioni pure -->
-<script src="dashboard.js?v=202612211222"></script>
-<script src="perche.js?v=202612211222"></script>   <!-- «Perché?» (nota Pagine 048): l'elenco unico dei motivi brevi, funzioni pure; prima di agenda.js che lo usa -->
-<script src="agenda.js?v=202612211222"></script>
-<script src="segnala.js?v=202612211222"></script>   <!-- «Segnala» (nota Pagine 009): le regole pure del foglio delle segnalazioni -->
-<script src="spazi.js?v=202612211222"></script>   <!-- MB Plan, «Modello appuntamenti settimanale» (27/09): funzioni pure -->
-<script src="coach.js?v=202612211222"></script>   <!-- il coach che parla (cantiere 42): monta e recita la chat dopo un esito; i messaggi sono nell'archivio privato -->
-<script src="training.js?v=202612211222"></script>   <!-- la pagina Training (cantiere 42): le carte, la ricerca, «Per te», gli allenamenti; i testi sono nell'archivio privato -->
-<script src="report.js?v=202612211222"></script>
-<script src="check.js?v=202612211222"></script>
-<script src="mappa.js?v=202612211222"></script>
-<script src="pagina-coach.js?v=202612211222"></script>   <!-- il coach dopo l'esito (cantiere 42): la chat e il promemoria «Ti eri detto…»: solo definizioni -->
-<script src="pagina-training.js?v=202612211222"></script>   <!-- la pagina Training (cantiere 42): per ora solo nell'anteprima; solo definizioni -->
-<script src="pagina-dashboard.js?v=202612211222"></script>   <!-- pagina Dashboard: solo definizioni -->
-<script src="pagina-oggi.js?v=202612211222"></script>   <!-- v5: le pagine «Oggi» ed «Esplora» (nota 095): solo definizioni -->
-<script src="pagina-lista.js?v=202612211222"></script>   <!-- pagina Lista Nomi: solo definizioni -->
-<script src="pagina-rubrica.js?v=202612211222"></script>   <!-- «Importa dalla rubrica» dal «+» della Lista (cantiere 30): solo definizioni -->
-<script src="pagina-vendite.js?v=202612211222"></script>   <!-- Vendite nella scheda contatto (cantiere 26): solo definizioni -->
-<script src="sharing.js?v=202612211222"></script>   <!-- Sharing (cantiere 40): il consiglio della prossima traccia, funzioni pure -->
-<script src="pagina-sharing.js?v=202612211222"></script>   <!-- Sharing nella scheda contatto (cantiere 40): solo definizioni -->
-<script src="libri.js?v=202612211222"></script>   <!-- I miei libri (cantiere 40): il diario di lettura dai Check, funzioni pure -->
-<script src="core.js?v=202612211222"></script>   <!-- Modulo Core N21 (cantiere 41): il foglio del mese, funzioni pure -->
-<script src="core-pdf.js?v=202612211222"></script>   <!-- Modulo Core in PDF (cantiere 41): il foglio A4 da stampare o condividere -->
-<script src="pagina-core.js?v=202612211222"></script>   <!-- pagina «Modulo Core» (cantiere 41): solo definizioni -->
-<script src="pagina-agenda.js?v=202612211222"></script>   <!-- MB Plan, l'Agenda (cantiere 41): solo definizioni e ascolti -->
-<script src="pagina-libri.js?v=202612211222"></script>   <!-- pagina «I miei libri» (cantiere 40): solo definizioni -->
-<script src="pagina-mappa.js?v=202612211222"></script>   <!-- pagina Mappa: solo definizioni -->
-<script src="admin.js?v=202612211222"></script>   <!-- pagina Admin: solo definizioni, partono quando l'Admin apre la tab -->
-<script src="avvisi.js?v=202612211222"></script>   <!-- avvisi push (cantiere 24): solo definizioni -->
-<script src="pagina-profilo.js?v=202612211222"></script>   <!-- pagina Profilo (cantiere 25): solo definizioni -->
-<script src="novita.js?v=202612211222"></script>   <!-- la versione dell'app (cantiere 28, nota 252): calcoli, solo definizioni -->
-<script src="pagina-novita.js?v=202612211222"></script>
-<script src="pagina-messaggi.js?v=202612211222"></script>   <!-- Messaggi dalla squadra (nota Admin 014): solo definizioni -->
-<script src="pagina-segnalazioni.js?v=202612211222"></script>   <!-- Admin › Segnalazioni (nota Admin 005): solo definizioni -->
-<script src="privacy.js?v=202612211222"></script>   <!-- informativa privacy (Partner 005): il testo e le funzioni pure -->
-<script src="pagina-privacy.js?v=202612211222"></script>   <!-- privacy: il foglio e la casella «accetto» -->
-<script src="benvenuto.js?v=202612211222"></script>   <!-- benvenuto per chi entra la prima volta (cantiere 32): testi, elenchi e funzioni pure -->
-<script src="pagina-benvenuto.js?v=202612211222"></script>   <!-- benvenuto (cantiere 32): le schermate, la cerchia ristretta e la riga «📲» in Dashboard -->   <!-- riga «Versione …» in fondo alle pagine e avviso di versione più recente (cantiere 28, nota 252) -->
+<script src="icone.js?v=202612231149"></script>   <!-- le icone a tratto (cantiere 34): mette nella pagina l'elenco dei disegni -->
+<script src="coda.js?v=202612231149"></script>
+<script src="lista.js?v=202612231149"></script>
+<script src="esporta.js?v=202612231149"></script>   <!-- Lista Nomi → file Excel per l'altro programma (MB Project → Lista Nomi): funzioni pure -->
+<script src="scarica-lista.js?v=202612231149"></script>   <!-- «Scarica la mia lista» (nota Admin 008): solo definizioni -->
+<script src="rubrica.js?v=202612231149"></script>   <!-- lettore della rubrica del telefono (cantiere 30): funzioni pure -->
+<script src="dashboard.js?v=202612231149"></script>
+<script src="perche.js?v=202612231149"></script>   <!-- «Perché?» (nota Pagine 048): l'elenco unico dei motivi brevi, funzioni pure; prima di agenda.js che lo usa -->
+<script src="agenda.js?v=202612231149"></script>
+<script src="segnala.js?v=202612231149"></script>   <!-- «Segnala» (nota Pagine 009): le regole pure del foglio delle segnalazioni -->
+<script src="spazi.js?v=202612231149"></script>   <!-- MB Plan, «Modello appuntamenti settimanale» (27/09): funzioni pure -->
+<script src="coach.js?v=202612231149"></script>   <!-- il coach che parla (cantiere 42): monta e recita la chat dopo un esito; i messaggi sono nell'archivio privato -->
+<script src="training.js?v=202612231149"></script>   <!-- la pagina Training (cantiere 42): le carte, la ricerca, «Per te», gli allenamenti; i testi sono nell'archivio privato -->
+<script src="report.js?v=202612231149"></script>
+<script src="check.js?v=202612231149"></script>
+<script src="mappa.js?v=202612231149"></script>
+<script src="pagina-coach.js?v=202612231149"></script>   <!-- il coach dopo l'esito (cantiere 42): la chat e il promemoria «Ti eri detto…»: solo definizioni -->
+<script src="pagina-training.js?v=202612231149"></script>   <!-- la pagina Training (cantiere 42): per ora solo nell'anteprima; solo definizioni -->
+<script src="pagina-materiale.js?v=202612231149"></script>   <!-- la pagina «Materiale BSM» (Ignazio 23/12/2026): solo definizioni -->
+<script src="pagina-dashboard.js?v=202612231149"></script>   <!-- pagina Dashboard: solo definizioni -->
+<script src="pagina-oggi.js?v=202612231149"></script>   <!-- v5: le pagine «Oggi» ed «Esplora» (nota 095): solo definizioni -->
+<script src="pagina-lista.js?v=202612231149"></script>   <!-- pagina Lista Nomi: solo definizioni -->
+<script src="pagina-rubrica.js?v=202612231149"></script>   <!-- «Importa dalla rubrica» dal «+» della Lista (cantiere 30): solo definizioni -->
+<script src="pagina-vendite.js?v=202612231149"></script>   <!-- Vendite nella scheda contatto (cantiere 26): solo definizioni -->
+<script src="sharing.js?v=202612231149"></script>   <!-- Sharing (cantiere 40): il consiglio della prossima traccia, funzioni pure -->
+<script src="pagina-sharing.js?v=202612231149"></script>   <!-- Sharing nella scheda contatto (cantiere 40): solo definizioni -->
+<script src="libri.js?v=202612231149"></script>   <!-- I miei libri (cantiere 40): il diario di lettura dai Check, funzioni pure -->
+<script src="core.js?v=202612231149"></script>   <!-- Modulo Core N21 (cantiere 41): il foglio del mese, funzioni pure -->
+<script src="core-pdf.js?v=202612231149"></script>   <!-- Modulo Core in PDF (cantiere 41): il foglio A4 da stampare o condividere -->
+<script src="pagina-core.js?v=202612231149"></script>   <!-- pagina «Modulo Core» (cantiere 41): solo definizioni -->
+<script src="pagina-agenda.js?v=202612231149"></script>   <!-- MB Plan, l'Agenda (cantiere 41): solo definizioni e ascolti -->
+<script src="pagina-libri.js?v=202612231149"></script>   <!-- pagina «I miei libri» (cantiere 40): solo definizioni -->
+<script src="pagina-mappa.js?v=202612231149"></script>   <!-- pagina Mappa: solo definizioni -->
+<script src="admin.js?v=202612231149"></script>   <!-- pagina Admin: solo definizioni, partono quando l'Admin apre la tab -->
+<script src="avvisi.js?v=202612231149"></script>   <!-- avvisi push (cantiere 24): solo definizioni -->
+<script src="pagina-profilo.js?v=202612231149"></script>   <!-- pagina Profilo (cantiere 25): solo definizioni -->
+<script src="novita.js?v=202612231149"></script>   <!-- la versione dell'app (cantiere 28, nota 252): calcoli, solo definizioni -->
+<script src="pagina-novita.js?v=202612231149"></script>
+<script src="pagina-messaggi.js?v=202612231149"></script>   <!-- Messaggi dalla squadra (nota Admin 014): solo definizioni -->
+<script src="pagina-segnalazioni.js?v=202612231149"></script>   <!-- Admin › Segnalazioni (nota Admin 005): solo definizioni -->
+<script src="privacy.js?v=202612231149"></script>   <!-- informativa privacy (Partner 005): il testo e le funzioni pure -->
+<script src="pagina-privacy.js?v=202612231149"></script>   <!-- privacy: il foglio e la casella «accetto» -->
+<script src="benvenuto.js?v=202612231149"></script>   <!-- benvenuto per chi entra la prima volta (cantiere 32): testi, elenchi e funzioni pure -->
+<script src="pagina-benvenuto.js?v=202612231149"></script>   <!-- benvenuto (cantiere 32): le schermate, la cerchia ristretta e la riga «📲» in Dashboard -->   <!-- riga «Versione …» in fondo alle pagine e avviso di versione più recente (cantiere 28, nota 252) -->
 <script>
-const APP_VERSION = '2026.12.21 · 12:22';
+const APP_VERSION = '2026.12.23 · 11:49';
 
 // Mai togliere dalla pagina un campo con la tastiera aperta (21/09, iPad di Fiammetta e di Ignazio: scelto il nome nel «Nuovo appuntamento»
 // il foglio si ridisegnava buttando via il campo, la tastiera si chiudeva male e la barra in basso restava a metà schermo fino allo standby).
@@ -3785,7 +3802,7 @@ function accendiTab() {
 // più veloce): ricaricando (⌘R sul Mac, «Aggiorna ora») si riapre la stessa pagina invece della Dashboard.
 // Si ricorda solo in questa finestra (sessionStorage): aprendo l'app da capo si parte dalla Dashboard. La scrive accendiTab, la legge dopoAccesso.
 const CHIAVE_PAGINA = 'mb21-pagina-admin';
-const PAGINE = ['oggi', 'lista', 'agenda', 'report', 'mappa', 'check', 'admin', 'profilo', 'training', 'esplora'];
+const PAGINE = ['oggi', 'lista', 'agenda', 'report', 'mappa', 'check', 'admin', 'profilo', 'training', 'materiale', 'esplora'];
 function ricordaPagina(pagina) {
   if (eAdmin()) try { sessionStorage.setItem(CHIAVE_PAGINA, pagina); } catch (e) {}
 }
@@ -3858,6 +3875,7 @@ function mostraTab() {
   if (ST.tab === 'admin') return apriAdmin();
   if (ST.tab === 'profilo') return apriProfilo();   // cantiere 25: dal cerchietto in Dashboard
   if (ST.tab === 'training') return apriTraining();   // cantiere 42: pagina-training.js
+  if (ST.tab === 'materiale') return apriMateriale();   // Ignazio 23/12/2026: da Esplora, pagina-materiale.js
   if (ST.tab === 'esplora') return apriEsplora();   // v5: pagina-oggi.js
 }
 

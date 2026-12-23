@@ -387,6 +387,7 @@ const ZONE_V5 = [
   { k: 'mappa', nome: 'Mappa', icona: 'mappa', colore: 'var(--z-mappa)' },
   { k: 'segni', nome: 'Segni Vitali', icona: 'segnivitali', colore: 'var(--z-segni)' },
   { k: 'training', nome: 'Training', icona: 'crescita', colore: 'var(--z-training)' },
+  { k: 'materiale', nome: 'Materiale BSM', icona: 'libro', colore: 'var(--z-materiale)' },   // Ignazio 23/12/2026: tracce BSM e libri elaborati, per tutti (pagina-materiale.js)
   { k: 'check', nome: 'Check e traguardi', icona: 'traguardo', colore: 'var(--z-check)' },
   { k: 'vendite', nome: 'Vendite', icona: 'vendite', colore: 'var(--z-clienti)' },   // nota 098 (Ignazio 27/10): le provvigioni escono dal Report
   { k: 'report', nome: 'Report', icona: 'report', colore: 'var(--z-report)' },
