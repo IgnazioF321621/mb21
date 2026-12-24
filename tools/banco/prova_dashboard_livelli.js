@@ -373,14 +373,14 @@ prova('«Non ora» → «Salta»: la persona esce dalla coda di oggi e torna tra
 prova('«Da catalogare» è del partner visto (nota 019): manca o è di un altro → si rifà; già suo e di oggi → niente. Lista Nomi L5: i senza categoria dalla Lista già letta, nessuna seconda lettura', async () => {
   const supaPrima = P.stub.supa, dbqPrima = P.stub.dbq;
   let letture = 0, stati = 0;
-  const righe = [{ id: 'z1', nome: 'Zeta Uno', categoria: null, user_id: 'io' }, { id: 'z2', nome: 'Zeta Due', categoria: 'Prospect', user_id: 'io' }, { id: 'o1', nome: 'Di Ornella', categoria: null, user_id: 'ornella' }];
+  const righe = [{ id: 'z1', nome: 'Zeta Uno', categoria: null, user_id: 'io' }, { id: 'z2', nome: 'Zeta Due', categoria: 'Prospect', user_id: 'io' }, { id: 'o1', nome: 'Di Orsola', categoria: null, user_id: 'orsola' }];
   P.stub.supa = { rpc: () => { stati++; return Promise.resolve({ data: { contatti_al_giorno: 5, fatti_oggi: 0, catalogati_oggi: 1 }, error: null }); },
     from: () => { letture++; const q = { select: () => q, eq: () => q, is: () => q, order: () => q, range: () => Promise.resolve({ data: [], error: null }) }; return q; } };
   P.stub.dbq = (_, p) => p;
   try {
     const { m } = P.vista('oggi');
     m.LS.righe = righe;
-    m.ST.catalogo = { righe: [{ id: 'altrui', nome: 'Di Ornella' }], totale: 1 }; m.ST.catalogoDi = 'ornella'; m.ST.catalogoGiorno = P.OGGI;
+    m.ST.catalogo = { righe: [{ id: 'altrui', nome: 'Di Orsola' }], totale: 1 }; m.ST.catalogoDi = 'orsola'; m.ST.catalogoGiorno = P.OGGI;
     await m.caricaCatalogo();
     assert.equal(stati, 1); assert.equal(letture, 0);   // solo lo stato di oggi: i nomi sono quelli della Lista
     assert.deepEqual(m.ST.catalogo.righe.map(x => x.nome), ['Zeta Uno']); assert.equal(m.ST.catalogo.totale, 1); assert.equal(m.ST.catalogoDi, 'io'); assert.equal(m.ST.stato.catalogati_oggi, 1);

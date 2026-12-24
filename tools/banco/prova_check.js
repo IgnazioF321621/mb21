@@ -136,7 +136,7 @@ prova('Segni Vitali a 12 mesi: settembre come in Glide (BBS 5 · WES 10 · CEP 6
 });
 
 // ── Lo storico linea per linea (Ignazio 25/09): una riga per partner, 12 mesi, i cambiamenti
-const persone = [{ id: 'A', nome: 'Ignazio' }, { id: 'B', nome: 'Ornella' }];
+const persone = [{ id: 'A', nome: 'Ignazio' }, { id: 'B', nome: 'Orsola' }];
 const giorniL = [
   { user_id: 'A', data: '2026-07-05', bbs: 0, wes: 1, cep: 0 },
   { user_id: 'A', data: '2026-08-20', bbs: 0, wes: 2, cep: 0 },
@@ -155,10 +155,10 @@ prova('Storico linee: 12 mesi da ottobre, righe nell\'ordine ricevuto (la Mappa 
   assert.equal(sl.mesi.length, 12);
   assert.deepEqual([sl.mesi[0].etichetta, sl.mesi[0].anno], ['Ott', '25']);
   assert.deepEqual([sl.mesi[11].etichetta, sl.mesi[11].anno], ['Set', '26']);
-  assert.deepEqual(sl.righe.map(r => r.nome), ['Ignazio', 'Ornella']);
+  assert.deepEqual(sl.righe.map(r => r.nome), ['Ignazio', 'Orsola']);
   assert.deepEqual([sl.righe[0].peso, sl.righe[1].peso], [61, 12]);
   const girate = C.storicoLinee({ giorni: giorniL, obiettivi: obL, persone: [...persone].reverse(), oggi: '2026-09-15' });
-  assert.deepEqual(girate.righe.map(r => r.nome), ['Ornella', 'Ignazio']);   // non riordina per numero di biglietti
+  assert.deepEqual(girate.righe.map(r => r.nome), ['Orsola', 'Ignazio']);   // non riordina per numero di biglietti
 });
 
 prova('Storico linee: i numeri sono quelli del Check (partenza + giorni)', () => {

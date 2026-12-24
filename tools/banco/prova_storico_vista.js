@@ -44,9 +44,9 @@ const velo = {
 };
 
 // ── i dati finti: l'albero vero in piccolo. Ignazio in cima, Fiammetta sotto di lui, Nuovo sotto Fiammetta;
-// Ornella è una squadra PARALLELA (sponsor fuori dall'app): guardando Ignazio non deve comparire (crossline).
+// Orsola è una squadra PARALLELA (sponsor fuori dall'app): guardando Ignazio non deve comparire (crossline).
 const persone = [{ id: 'A', nome: 'Ignazio', partner_id: 'IG' }, { id: 'B', nome: 'Fiammetta', partner_id: 'IS' },
-  { id: 'C', nome: 'Nuovo', partner_id: 'SA' }, { id: 'D', nome: 'Ornella', partner_id: 'OR' }];
+  { id: 'C', nome: 'Nuovo', partner_id: 'SA' }, { id: 'D', nome: 'Orsola', partner_id: 'OR' }];
 const squadra = [{ partner_id: 'IG', sponsor_id: 'X' }, { partner_id: 'IS', sponsor_id: 'IG' },
   { partner_id: 'SA', sponsor_id: 'IS' }, { partner_id: 'OR', sponsor_id: 'Y' }];
 const giorni = [
@@ -138,7 +138,7 @@ prova('I tre bottoni cambiano tipo: BBS, WES e CEP con il loro colore', () => {
 prova('La riga del gruppo somma le linee e ha la sua freccia', () => {
   const h = disegna();
   const g = h.slice(h.indexOf('class="sl-riga gruppo"'));
-  assert.match(g, /class="sl-n ">5</);                 // settembre: 5 (Ignazio) + 0 (Ornella)
+  assert.match(g, /class="sl-n ">5</);                 // settembre: 5 (Ignazio) + 0 (Orsola)
   assert.match(g, /class="sl-f giu">▼</);              // agosto era 7
   assert.match(g, /class="sl-riga gruppo"/);
 });
@@ -152,7 +152,7 @@ prova('Il periodo è scritto sotto la tabella, e dice come si legge', () => {
 prova('Niente crossline: la squadra parallela non si vede, nemmeno tra i nomi in fondo', () => {
   const h = disegna();
   assert.doesNotMatch(h, /data-slchi="D"/);
-  assert.doesNotMatch(h, /Ornella/);                   // non è sotto Ignazio: non esiste per questa tabella
+  assert.doesNotMatch(h, /Orsola/);                   // non è sotto Ignazio: non esiste per questa tabella
   assert.match(h, /Solo la linea di Ignazio/);
 });
 
@@ -164,9 +164,9 @@ prova('Cambiando persona cambiano anche le linee sotto', () => {
   assert.match(h, /Senza biglietti in questi 12 mesi: Nuovo/);   // Nuovo è sotto Fiammetta
   imposta('chi', 'D');
   const o = disegna();
-  assert.match(o, /GRIGLIA di Ornella/);
+  assert.match(o, /GRIGLIA di Orsola/);
   assert.doesNotMatch(o, /e le sue linee/);            // sotto di lei non c'è nessuno: niente tabella…
-  assert.match(o, /Sotto Ornella non c'è ancora nessuno che usa l'app/);   // …ma è scritto, non sparisce
+  assert.match(o, /Sotto Orsola non c'è ancora nessuno che usa l'app/);   // …ma è scritto, non sparisce
   imposta('chi', 'A');
 });
 
