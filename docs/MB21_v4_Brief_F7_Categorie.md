@@ -22,7 +22,7 @@
 | Ignazio (Admin) | 803 | 1.562 |
 | Fiammetta | 377 | 783 |
 | Carolina | 31 | 190 |
-| Ornella | 6 | 59 |
+| una partner | 6 | 59 |
 | Andrea | 1 | 76 |
 | Maria Elisa, Luca e Michaela, Tonya e Filippo, Valentina | 0 | — |
 

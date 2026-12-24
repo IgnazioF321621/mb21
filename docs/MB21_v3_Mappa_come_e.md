@@ -43,7 +43,7 @@ Toccando una riga si apre la scheda, con in alto il percorso `Mappa / Partner`:
 - **«Prime Linee»** — le linee sotto di lui (`LIV. 3`), stesso formato
 
 Entrando ancora si scende di un altro livello: il percorso diventa `Mappa / Partner / Partner` e le prime linee sono di `LIV. 4`
-(visto fino al livello 4: Ornella Marchi → Carolina Fontana e Luca Bassi). Si torna su con la freccia `‹` del percorso.
+(visto fino al livello 4: una partner → Carolina Fontana e Luca Bassi). Si torna su con la freccia `‹` del percorso.
 
 **Non c'è** (nella ripresa): nessuna ricerca, nessun filtro per mese, nessun bottone di modifica. La Mappa è **solo da guardare**.
 

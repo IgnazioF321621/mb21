@@ -75,4 +75,4 @@ Il conteggio risale a cascata: persona → partner che l'ha in lista → sponsor
 - Se la soglia dei 50 VP regge su più mesi (oggi controllata su 09/2026, pochi casi).
 - Se «VP mancanti al …%» si calcola da `ProxLevelVP_now` / `TargetVPG` di `Partners.csv` o va ricalcolato.
 - Se l'albero dell'export (13/09) è ancora aggiornato e cosa succede quando entra un partner nuovo.
-- ⚠️ **I numeri dell'export sono già vecchi:** il 16/09 la LOS di Amway dà Ornella VPG 403,56 (export: 189,46) e Carolina VPP 214,10 (export: 0). L'export è del 13/09: conferma che senza il caricamento del file Amway i volumi invecchiano in pochi giorni.
+- ⚠️ **I numeri dell'export sono già vecchi:** il 16/09 la LOS di Amway dà una partner VPG 403,56 (export: 189,46) e Carolina VPP 214,10 (export: 0). L'export è del 13/09: conferma che senza il caricamento del file Amway i volumi invecchiano in pochi giorni.

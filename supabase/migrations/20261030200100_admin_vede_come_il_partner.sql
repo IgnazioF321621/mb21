@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════
--- Nota Admin 006 (Ignazio 30/10/2026): «Quando io guardo come Isabella, mi deve aprire tutti i dati di Isabella… Qua non c'è privacy.»
+-- Nota Admin 006 (Ignazio 30/10/2026): «Quando io guardo come una partner, mi deve aprire tutti i dati di quella partner… Qua non c'è privacy.»
 -- Con il Partner Select su un altro partner, l'Admin deve vedere quello che vede quel partner. Questa migrazione SOLO AGGIUNGE:
 --  1) regole di lettura per l'Admin sulle 5 tabelle del Training (prima solo il proprietario: carte, giorni, test, fascia, prove di role play);
 --  2) quattro funzioni «gemelle» con l'utente da guardare come parametro: mio_avvio_di, mio_percorso_di, miei_segni_di, mio_sharing_di.
