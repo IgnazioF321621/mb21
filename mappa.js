@@ -347,7 +347,7 @@
   // collegato) nell'ordine dell'albero — sotto ogni persona prima i team più grandi, come in Mappa (`albero`) —,
   // poi il resto dell'albero, poi chi nell'albero non c'è, per nome. Alle persone aggiunge `livello` (passi sotto la
   // radice: 0 la radice, null fuori dalla sua squadra), `rientro` (quanti avi sono nell'elenco: serve a rientrare i nomi) e `sotto` (il nome dello sponsor, solo se non è tra le persone:
-  // spiega il rientro, es. Ornella sotto Simone Ferrara, che non usa l'app). Una coppia (stesso codice) sta insieme, per nome.
+  // spiega il rientro, es. una partner sotto Simone Ferrara, che non usa l'app). Una coppia (stesso codice) sta insieme, per nome.
   function ordinePerMappa(persone, squadra, volumi, radice) {
     const cime = albero(squadra || [], volumi || []);
     const posto = {};

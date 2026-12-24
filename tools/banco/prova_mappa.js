@@ -7,13 +7,13 @@ const M = require('../../mappa.js');
 let ok = 0;
 function prova(nome, fn) { fn(); ok++; console.log('OK  ' + nome); }
 
-// Pezzo vero dell'albero: Ignazio → Simone → Ornella → Carolina → Orazio, più Fiammetta e Luca sotto Ignazio
+// Pezzo vero dell'albero: Ignazio → Simone → Orsola → Carolina → Orazio, più Fiammetta e Luca sotto Ignazio
 const squadra = [
   { partner_id: '9020742', sponsor_id: '9010380', nome: 'FIORITO, IGNAZIO', livello: 1 },
   { partner_id: '9035440', sponsor_id: '9020742', nome: 'FERRARA, SIMONE', livello: 2 },
   { partner_id: '9108317', sponsor_id: '9020742', nome: 'MORETTI, FIAMMETTA', livello: 2 },
   { partner_id: '9026000974', sponsor_id: '9020742', nome: 'Galli, Luca', livello: 2 },
-  { partner_id: '9040685', sponsor_id: '9035440', nome: 'MARCHI, ORNELLA', livello: 3 },
+  { partner_id: '9040685', sponsor_id: '9035440', nome: 'MARCHI, ORSOLA', livello: 3 },
   { partner_id: '9061757', sponsor_id: '9040685', nome: 'FONTANA, CAROLINA', livello: 4 },
   { partner_id: '9044865', sponsor_id: '9061757', nome: 'TESTA, ORAZIO', livello: 5 },
 ];
@@ -75,21 +75,21 @@ prova('righe: aperta la cima si vedono le 3 prime linee, rientrate di uno', () =
 prova('righe: aperto tutto, l’ordine è quello dell’albero, team più grandi prima (come Amway)', () => {
   const r = M.righe(cime, { aperti: new Set(M.tuttiGliId(cime)) });
   assert.deepEqual(r.map(x => x.nome), [
-    'Ignazio Fiorito', 'Simone Ferrara', 'Ornella Marchi', 'Carolina Fontana', 'Orazio Testa',
+    'Ignazio Fiorito', 'Simone Ferrara', 'Orsola Marchi', 'Carolina Fontana', 'Orazio Testa',
     'Fiammetta Moretti', 'Luca Galli',
   ]);
 });
 
 prova('filtro attivi: restano gli attivi e chi sta sopra, spento', () => {
   const r = M.righe(cime, { aperti: new Set(M.tuttiGliId(cime)), filtro: 'attivo' });
-  assert.deepEqual(r.map(x => x.nome), ['Ignazio Fiorito', 'Simone Ferrara', 'Ornella Marchi', 'Carolina Fontana']);
+  assert.deepEqual(r.map(x => x.nome), ['Ignazio Fiorito', 'Simone Ferrara', 'Orsola Marchi', 'Carolina Fontana']);
   assert.equal(r[0].spento, true);            // Ignazio ha VPP 0: c'è solo per far vedere da dove scende
   assert.equal(r[1].spento, false);
 });
 
 prova('cerca: per nome e per codice', () => {
-  const perNome = M.righe(cime, { aperti: new Set(M.tuttiGliId(cime)), cerca: 'ornella' });
-  assert.deepEqual(perNome.map(x => x.nome), ['Ignazio Fiorito', 'Simone Ferrara', 'Ornella Marchi']);
+  const perNome = M.righe(cime, { aperti: new Set(M.tuttiGliId(cime)), cerca: 'orsola' });
+  assert.deepEqual(perNome.map(x => x.nome), ['Ignazio Fiorito', 'Simone Ferrara', 'Orsola Marchi']);
   const perCodice = M.righe(cime, { aperti: new Set(M.tuttiGliId(cime)), cerca: '9044865' });
   assert.equal(perCodice[perCodice.length - 1].nome, 'Orazio Testa');
 });
@@ -282,7 +282,7 @@ prova('file Amway: VPP e VPG vanno agli utenti dell\'app col loro codice', () =>
 
 prova('ramoDi: la linea di un partner, niente squadre parallele (Ignazio 25/09, no crossline)', () => {
   // l'albero vero in piccolo: Ignazio in cima con Fiammetta (e Sandra sotto) e Luca (con Filippo e Valentina);
-  // Ornella è un'altra squadra, il suo sponsor non è nell'app
+  // Orsola è un'altra squadra, il suo sponsor non è nell'app
   const sq = [{ partner_id: 'IG', sponsor_id: 'X' }, { partner_id: 'IS', sponsor_id: 'IG' }, { partner_id: 'SA', sponsor_id: 'IS' },
     { partner_id: 'LU', sponsor_id: 'IG' }, { partner_id: 'FI', sponsor_id: 'LU' }, { partner_id: 'VA', sponsor_id: 'FI' },
     { partner_id: 'OR', sponsor_id: 'Y' }, { partner_id: 'CA', sponsor_id: 'OR' }];
@@ -303,18 +303,18 @@ prova('ramoDi: un albero con un anello non gira a vuoto', () => {
 prova('ordinePerMappa: i nomi come in Mappa, prima la propria squadra, con livello e «sotto» (Ignazio 25/09)', () => {
   // il caso vero in piccolo: sotto Ignazio il ramo di Simone (che non usa l'app) è il più grande, poi Fiammetta, poi Luca
   const sq = [{ partner_id: 'IG', sponsor_id: 'X', nome: 'FIORITO, IGNAZIO' }, { partner_id: 'SI', sponsor_id: 'IG', nome: 'FERRARA, SIMONE' },
-    { partner_id: 'OR', sponsor_id: 'SI', nome: 'MARCHI, ORNELLA' }, { partner_id: 'CA', sponsor_id: 'OR', nome: 'FONTANA, CAROLINA' },
+    { partner_id: 'OR', sponsor_id: 'SI', nome: 'MARCHI, ORSOLA' }, { partner_id: 'CA', sponsor_id: 'OR', nome: 'FONTANA, CAROLINA' },
     { partner_id: 'IS', sponsor_id: 'IG', nome: 'MORETTI, FIAMMETTA' }, { partner_id: 'LU', sponsor_id: 'IG', nome: 'GALLI, LUCA' },
     { partner_id: 'ZZ', sponsor_id: 'Y', nome: 'ALTRA, SQUADRA' }];
   const vol = [{ partner_id: 'SI', dimensioni_gruppo: 10 }, { partner_id: 'IS', dimensioni_gruppo: 7 }, { partner_id: 'LU', dimensioni_gruppo: 3 }];
   const persone = [{ id: 1, nome: 'Andrea', partner_id: null }, { id: 2, nome: 'Fiammetta', partner_id: 'IS' }, { id: 3, nome: 'Carolina', partner_id: 'CA' },
-    { id: 4, nome: 'Michaela', partner_id: 'LU' }, { id: 5, nome: 'Luca', partner_id: 'LU' }, { id: 6, nome: 'Ornella', partner_id: 'OR' },
+    { id: 4, nome: 'Michaela', partner_id: 'LU' }, { id: 5, nome: 'Luca', partner_id: 'LU' }, { id: 6, nome: 'Orsola', partner_id: 'OR' },
     { id: 7, nome: 'Ignazio', partner_id: 'IG' }, { id: 8, nome: 'Zeta', partner_id: 'ZZ' }];
   const o = M.ordinePerMappa(persone, sq, vol, 'IG');
-  assert.deepEqual(o.map(p => p.nome), ['Ignazio', 'Ornella', 'Carolina', 'Fiammetta', 'Luca', 'Michaela', 'Zeta', 'Andrea']);
+  assert.deepEqual(o.map(p => p.nome), ['Ignazio', 'Orsola', 'Carolina', 'Fiammetta', 'Luca', 'Michaela', 'Zeta', 'Andrea']);
   assert.deepEqual(o.map(p => p.livello), [0, 2, 3, 1, 1, 1, null, null]);   // Zeta è un'altra squadra, Andrea senza codice
   assert.equal(o[1].sotto, 'Simone Ferrara');   // lo sponsor non usa l'app: si dice sotto chi sta
-  assert.equal(o[2].sotto, null);                // Ornella c'è già nell'elenco: basta il rientro
+  assert.equal(o[2].sotto, null);                // Orsola c'è già nell'elenco: basta il rientro
   assert.equal(o[3].sotto, null);                // sotto Ignazio, che c'è
   assert.equal(persone[0].livello, undefined);   // non tocca le persone che riceve
   // da un'altra radice: prima la squadra di Fiammetta (solo lei), poi il resto dell'albero dall'alto
@@ -329,7 +329,7 @@ prova('ordinePerMappa: il rientro conta solo gli avi presenti nell\'elenco — V
   const sq = [{ partner_id: 'IG', sponsor_id: 'X', nome: 'FIORITO, IGNAZIO' }, { partner_id: 'IS', sponsor_id: 'IG', nome: 'MORETTI, FIAMMETTA' },
     { partner_id: 'LU', sponsor_id: 'IG', nome: 'GALLI, LUCA' }, { partner_id: 'AN', sponsor_id: 'LU', nome: 'RUSSO, ANTONINA' },
     { partner_id: 'VA', sponsor_id: 'AN', nome: 'PELLEGRINI, VALENTINA' }, { partner_id: 'SI', sponsor_id: 'IG', nome: 'FERRARA, SIMONE' },
-    { partner_id: 'OR', sponsor_id: 'SI', nome: 'MARCHI, ORNELLA' }, { partner_id: 'CA', sponsor_id: 'OR', nome: 'FONTANA, CAROLINA' }];
+    { partner_id: 'OR', sponsor_id: 'SI', nome: 'MARCHI, ORSOLA' }, { partner_id: 'CA', sponsor_id: 'OR', nome: 'FONTANA, CAROLINA' }];
   const vol = [{ partner_id: 'SI', dimensioni_gruppo: 10 }, { partner_id: 'IS', dimensioni_gruppo: 7 }, { partner_id: 'LU', dimensioni_gruppo: 5 }];
   const persone = ['IG', 'IS', 'VA', 'OR', 'CA'].map((c, i) => ({ id: i, nome: c, partner_id: c }));
   const o = M.ordinePerMappa(persone, sq, vol, 'IG');
