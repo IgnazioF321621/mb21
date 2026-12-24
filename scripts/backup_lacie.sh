@@ -1,13 +1,14 @@
 #!/bin/zsh
 # Copia di sicurezza di MB21 sul disco esterno «Disk Esterno LaCie» (Fondamenta 020, Ignazio 03/10/2026: lancio a mano, niente automatico).
-# Copia, in una cartella con data e ora, tre cose che esistono solo su questo Mac o che conviene avere a portata:
-#   1. ~/mb21-import   (cartella privata: carte del Training, appunti, script, CSV storici, materiale prodotti)
-#   2. ~/mb21          (il repo dell'app, con la storia dei commit)
-#   3. la memoria del progetto delle sessioni di Claude Code (~/.claude/projects/-Users-ignaziofiorito-mb21)
+# Copia, in una cartella con data e ora, le cose che esistono solo su questo Mac o che conviene avere a portata:
+#   1. ~/Progetto MB21/mb21-import   (cartella privata: carte del Training, appunti, script, CSV storici, materiale prodotti)
+#   2. ~/Progetto MB21/mb21          (il repo dell'app, con la storia dei commit)
+#   3. tutte le altre cartelle che stanno in ~/Progetto MB21 (dal 24/12/2026)
+#   4. la memoria del progetto delle sessioni di Claude Code (~/.claude/projects/-Users-ignaziofiorito-mb21)
 # Le versioni precedenti restano; i file uguali alla copia precedente non occupano spazio due volte (rsync --link-dest).
 # Niente va su internet. Se il disco non è collegato, si ferma e lo dice.
 #
-# Si lancia da Terminale:   ~/mb21/scripts/backup_lacie.sh
+# Si lancia da Terminale:   ~/"Progetto MB21"/mb21/scripts/backup_lacie.sh
 # Per tornare a una versione: le cartelle stanno in «/Volumes/Disk Esterno LaCie/MB21 Backup/AAAA-MM-GG_HHMMSS/».
 
 set -u
@@ -34,8 +35,12 @@ copia() {   # copia <cartella sorgente> <nome nella copia>
   if [ ! -d "$1" ]; then echo "⚠️  Manca $1: saltata."; return; fi
   rsync -a --delete --exclude .DS_Store "${LINK[@]/%//$2}" "$1/" "$NUOVA/$2/" || { echo "❌ Errore copiando $1"; ok=0; }
 }
-copia "$HOME/mb21-import" "mb21-import"
-copia "$HOME/mb21"        "mb21"
+copia "$HOME/Progetto MB21/mb21-import" "mb21-import"
+copia "$HOME/Progetto MB21/mb21"        "mb21"
+for c in "$HOME/Progetto MB21"/*(/); do
+  case "${c:t}" in mb21|mb21-import) continue;; esac
+  copia "$c" "${c:t}"
+done
 copia "$HOME/.claude/projects/-Users-ignaziofiorito-mb21" "memoria-sessioni"
 
 if [ $ok = 1 ]; then

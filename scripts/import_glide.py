@@ -1,6 +1,6 @@
 """Import dei dati di MB21 v3.0 (export CSV di Glide) nelle tabelle di Supabase.
 
-Legge i CSV da /Users/ignaziofiorito/mb21-import/ e scrive un unico file SQL
+Legge i CSV da ~/Progetto MB21/mb21-import/ e scrive un unico file SQL
 (una transazione) nel percorso passato come argomento. Il file SQL contiene
 dati personali: va generato FUORI dal repo.
 
@@ -10,12 +10,13 @@ Uso:
   python3 scripts/import_glide.py /percorso/fuori/dal/repo/import.sql
   supabase db query --linked -f /percorso/fuori/dal/repo/import.sql
 """
+import os
 import csv
 import sys
 import unicodedata
 from datetime import datetime
 
-CARTELLA = '/Users/ignaziofiorito/mb21-import/'
+CARTELLA = os.path.expanduser('~/Progetto MB21/mb21-import/')
 CATEGORIE = {'Ex Partner': 'Ex Partner/Cliente', 'Ex P/C': 'Ex Partner/Cliente'}
 
 

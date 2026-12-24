@@ -7,10 +7,11 @@ Uso:
   python3 scripts/import_onboarding.py /percorso/fuori/dal/repo/onboarding.sql
   supabase db query --linked -f /percorso/fuori/dal/repo/onboarding.sql
 """
+import os
 import csv
 import sys
 
-CARTELLA = '/Users/ignaziofiorito/mb21-import/'
+CARTELLA = os.path.expanduser('~/Progetto MB21/mb21-import/')
 # colonna Glide → colonna contatti, nell'ordine della sezione Onboarding
 PASSI = [
     ('Amway_onb', 'onb_amway'), ('Ordine_onb', 'onb_ordine'), ('N21_onb', 'onb_n21'),

@@ -10,10 +10,11 @@ Uso:
   python3 scripts/import_mappa.py ~/Downloads/16092026_202609.csv /percorso/fuori/dal/repo/mappa.sql
   supabase db query --linked -f /percorso/fuori/dal/repo/mappa.sql
 """
+import os
 import csv
 import sys
 
-LOS = '/Users/ignaziofiorito/mb21-import/LOS.csv'
+LOS = os.path.expanduser('~/Progetto MB21/mb21-import/LOS.csv')
 MESI = {'gennaio': 1, 'febbraio': 2, 'marzo': 3, 'aprile': 4, 'maggio': 5, 'giugno': 6,
         'luglio': 7, 'agosto': 8, 'settembre': 9, 'ottobre': 10, 'novembre': 11, 'dicembre': 12}
 

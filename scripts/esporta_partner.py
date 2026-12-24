@@ -10,7 +10,7 @@ Uso (dalla cartella mb21, con il collegamento a Supabase già fatto):
 Legge soltanto (supabase db query --linked, nessun segreto nel file). Un foglio per ogni tabella che ha
 righe di quel partner (tutte quelle con una chiave verso `utenti`, trovate dal database, più la sua riga di `utenti`).
 Il file va, nell'ordine: nella cartella indicata con --dest · sul disco LaCie in «MB21 Backup/Partner esportati» ·
-altrimenti in ~/mb21-import/esportazioni. Mai su internet.
+altrimenti in ~/Progetto MB21/mb21-import/esportazioni. Mai su internet.
 Il .xlsx è scritto senza librerie esterne (è uno zip di XML): si apre con Excel, Numbers e Fogli Google.
 """
 import json, os, re, subprocess, sys, zipfile
@@ -82,7 +82,7 @@ def cartella_destinazione(dest):
     if dest: return dest
     lacie = '/Volumes/Disk Esterno LaCie/MB21 Backup/Partner esportati'
     if os.path.isdir('/Volumes/Disk Esterno LaCie'): return lacie
-    return os.path.expanduser('~/mb21-import/esportazioni')
+    return os.path.expanduser('~/Progetto MB21/mb21-import/esportazioni')
 
 def main():
     args = sys.argv[1:]

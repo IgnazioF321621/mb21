@@ -15,13 +15,14 @@ Uso:
   python3 scripts/import_condivisioni.py /percorso/fuori/dal/repo/condivisioni.sql prova    → si prova e si annulla (rollback)
   supabase db query --linked -f /percorso/fuori/dal/repo/condivisioni.sql
 """
+import os
 import csv
 import re
 import sys
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-CARTELLA = '/Users/ignaziofiorito/mb21-import/'
+CARTELLA = os.path.expanduser('~/Progetto MB21/mb21-import/')
 ROMA = ZoneInfo('Europe/Rome')
 # Tracce della vecchia versione del Media Sharing, non più sul sito né nel PDF: entrano in biblioteca fuori catalogo
 VECCHIE = [('Maturare una consapevolezza fondata', 'Maria Grazia Pizzocri'),

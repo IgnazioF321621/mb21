@@ -11,11 +11,12 @@ Uso:
   python3 scripts/import_dashboard.py /percorso/fuori/dal/repo/dashboard.sql
   supabase db query --linked -f /percorso/fuori/dal/repo/dashboard.sql
 """
+import os
 import csv
 import sys
 from datetime import datetime, timedelta
 
-CARTELLA = '/Users/ignaziofiorito/mb21-import/'
+CARTELLA = os.path.expanduser('~/Progetto MB21/mb21-import/')
 
 
 def leggi(nome):

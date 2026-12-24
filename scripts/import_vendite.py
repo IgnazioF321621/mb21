@@ -9,11 +9,12 @@ Uso:
   python3 scripts/import_vendite.py /percorso/fuori/dal/repo/vendite.sql
   supabase db query --linked -f /percorso/fuori/dal/repo/vendite.sql
 """
+import os
 import csv
 import sys
 from datetime import datetime
 
-CARTELLA = '/Users/ignaziofiorito/mb21-import/'
+CARTELLA = os.path.expanduser('~/Progetto MB21/mb21-import/')
 BRAND = {'Nutrilite': 'Nutrilite/XS'}  # due scritture dello stesso brand: nel modulo c'è solo «Nutrilite/XS»
 
 
