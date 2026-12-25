@@ -1497,10 +1497,14 @@
      colore del richiamo, come le righe grandi della Dashboard */
   .ag-rich { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   /* Lista Nomi L10: chi compie gli anni oggi, una card per persona con i bottoni per scrivere */
-  .ag-compleanno { background: var(--superficie); border-radius: 14px; box-shadow: var(--ombra-card); padding: 10px 12px; margin-bottom: 10px; }
-  .ag-comp-nome { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 0 0 8px; text-align: left; font-size: 15px; color: var(--testo); }
-  .ag-comp-nome svg.ic { width: 16px; height: 16px; vertical-align: -2px; }
-  .contatta.tre { grid-template-columns: repeat(3, 1fr); }
+  .ag-compleanno { display: flex; align-items: center; gap: 8px; background: var(--superficie); border-radius: 14px; box-shadow: var(--ombra-card); padding: 6px 8px 6px 12px; margin-bottom: 8px; }
+  .ag-comp-nome { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: 15px; line-height: 1.2; color: var(--testo); }
+  .ag-comp-nome > span:last-child { min-width: 0; } .ag-comp-nome b { overflow-wrap: anywhere; } .ag-comp-nome small { display: block; font-size: 13px; color: var(--testo-soft); }
+  .ag-comp-segno { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--cat, var(--testo-tenue)); color: #fff; } .ag-comp-segno svg.ic { width: 19px; height: 19px; }
+  .ag-compleanno .contatta { flex: none; display: flex; gap: 4px; margin: 0; } .ag-compleanno .contatta a { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .ag-compleanno .contatta a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* solo il segno; la parola resta per chi usa la voce */
+  @media (max-width: 360px) { .ag-comp-segno { display: none; } }
+  .ag-compleanno.chiusa { background: none; box-shadow: none; padding: 0 12px; margin-bottom: 0; } .ag-compleanno.chiusa svg.ic { flex: none; width: 18px; height: 18px; color: var(--testo-soft); }
   .ag-rich button { flex: none; display: inline-flex; align-items: center; gap: 7px; border: 0; background: var(--superficie); box-shadow: var(--ombra-card);
     border-radius: var(--raggio-pill); min-height: 38px; padding: 5px 13px 5px 5px; font-family: inherit; font-size: 13px; color: var(--testo);
     --richiamo: var(--testo-soft); --richiamo-tinta: var(--sfondo); }
@@ -3369,7 +3373,7 @@
 
   .ra-giorno { display: flex; flex-direction: column; gap: 12px; } .ra-a, .ra-b { display: contents; } .ra-giorno > * > * { order: 6; }
   .ra-giorno .ra-cielo { order: 1; } .ra-giorno .rt-azione { order: 2; } .ra-giorno .ag-rich { order: 3; } .ra-giorno .ag-compleanni, .ra-giorno .ag-so-giorno { order: 4; } .ra-giorno .a5-programma { order: 5; }
-  .rt-ag .ra-giorno > * > * { margin-bottom: 0; }
+  .rt-ag .ra-giorno > * > * { margin-bottom: 0; } .rt-ag .ag-compleanno { border-radius: 18px; } .rt-ag .ag-compleanno:last-child { margin-bottom: 0; } .rt-ag.scuro .ag-comp-segno { color: #0C1430; }
   .rt-ag .a5-gr { border-left: 0; border-radius: 20px; padding: 4px 16px 10px; } .rt-ag .a5-gr-apri { color: var(--rt-testo); } .rt-ag .a5-gr-apri span { color: var(--rt-tenue); }
   .rt-ag .a5-gr-apri b { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; }
   .rt-ag :is(.a5-modo, .gg-quanti, .pn-passi) { background: var(--rt-tasto); } .rt-ag :is(.a5-modo, .gg-quanti) button { color: var(--rt-tenue); }

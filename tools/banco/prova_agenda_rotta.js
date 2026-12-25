@@ -58,6 +58,19 @@ prova('un appuntamento detto al telefono (dalla coda) non è «fatto» finché n
 prova('i compleanni e gli altri riquadri del Giorno hanno un posto scritto per la classe che esce davvero', () => {
   assert.match(PA, /<div class="ag-compleanni">/); assert.match(IDX, /\.ra-giorno \.ag-compleanni, \.ra-giorno \.ag-so-giorno \{ order: 4; \}/);
 });
+prova('compleanni: card stretta con i tre tasti; dopo il messaggio resta solo il nome, per oggi e senza nomi in memoria', () => {
+  const mem = {}, c = { AG: { giorno: OGGI }, vediTutti: () => false, visto: () => ({ id: 'io' }), JSON, Set, Array, classeCat: () => 'cat-prospect', ic: n => `[${n}]`, esc: s => String(s).replace(/</g, '&lt;'),
+    contattaHtml: (t, solo) => `<div class="contatta">${t}|${solo}</div>`, localStorage: { getItem: k => mem[k] || null, setItem: (k, v) => { mem[k] = v; } } };
+  c.AG.compleanni = { chiave: `io|${OGGI}`, righe: [{ id: 'c1', nome: 'Nora <Bellini', telefono: '+39' }, { id: 'c2', nome: 'Davide Corsi', telefono: '+39' }] };
+  vm.createContext(c);
+  vm.runInContext(PA.slice(PA.indexOf('const chiaveCompleanni ='), PA.indexOf('async function caricaCompleanni')) + PA.slice(PA.indexOf('function compleanniHtml('), PA.indexOf('// Chi torna in coda in un giorno')), c);
+  assert.equal((c.compleanniHtml(OGGI).match(/class="contatta">\+39\|true/g) || []).length, 2);
+  c.segnaCompleannoScritto('c1', OGGI); c.segnaCompleannoScritto('c1', OGGI);
+  const h = c.compleanniHtml(OGGI);
+  assert.equal((h.match(/class="contatta"/g) || []).length, 1); assert.match(h, /ag-compleanno chiusa"><button[^>]*data-compleanno="c1">\[compleanno\]<b>Nora &lt;Bellini<\/b><\/button><\/div>/);
+  assert.deepEqual(JSON.parse(mem.mb21_compleanni_scritti), { giorno: OGGI, id: ['c1'] });
+  assert.equal(c.compleanniScritti('2026-12-26').length, 0);   // domani si riparte
+});
 prova('la cosa che conta adesso: prima gli esiti mancanti, poi le conferme di oggi, poi niente se il prossimo è già nel cielo', () => {
   const a = { id: 'z1', tipo_azione: 'Piano Marketing', modalita: 'PM 1a1', inizio: '2026-12-24T17:00:00Z', contatti: { nome: 'Davide Corsi' } }, v = [voce('15:20')], ora = q('13:00');
   const p = W.raProposta(v, [a], OGGI, ora, []);
