@@ -90,6 +90,14 @@ prova('ogni stella è una persona: tutte fino a 400, la più vicina è la più r
   assert.equal(chi(104, 98), 'a'); assert.equal(chi(118, 100), 'b'); assert.equal(chi(112, 100), 'b'); assert.equal(chi(112, 100, 'mesi'), 'a'); assert.equal(chi(119, 100, 'mesi'), 'b'); assert.equal(chi(200, 100), null);
   assert.match(IDX, /\.rl-scelta > \.rl-riprendi, \.rt \.rl-scelta > \.rl-duo \{ display: none/);
 });
+prova('cambiata la misura (telefono girato) il cielo si ridisegna e le stelle da toccare seguono; «Vedi tutti» toglie la fascia', () => {
+  const eventi = {}, scena = { clientWidth: 390, clientHeight: 172, setAttribute() {}, innerHTML: '', parentElement: { querySelectorAll: () => [], classList: { toggle() {} } } };
+  const m = mondo({ window: { addEventListener: (k, f) => { eventi[k] = f; } }, app: { querySelector: q => (q === '.rl-scena' ? scena : null), querySelectorAll: () => [] } });
+  m.LS.righe = [r('a', 3), r('b', 90), r('c', null)]; m.pagina(); m.rlDipingi(); const prima = m.RL.punti.map(p => p.x);
+  scena.clientWidth = 844; scena.clientHeight = 230; eventi.resize();
+  assert.deepEqual(m.RL.punti.map(p => p.x), m.rlPunti(m.RL.conti, 844, 230).map(p => p.x)); assert.notDeepEqual(m.RL.punti.map(p => p.x), prima);
+  assert.match(PL, /id="rl-tutti">Vedi tutti</); assert.match(PL, /getElementById\('rl-tutti'\)\.onclick = \(\) => rlScegliFascia\(LS\.fascia\)/);
+});
 prova('agganci: interruttore, script, nessuna lettura o scrittura sua, «Riduci movimento»', () => {
   assert.match(LR, /^const LISTA_ROTTA = true;/m); assert.doesNotMatch(LR, /supa\b|dbq\(/);
   const p = IDX.indexOf('src="pagina-lista-rotta.js?v='); assert.ok(p > IDX.indexOf('src="pagina-lista.js?v=') && p > IDX.indexOf('src="pagina-rotta.js?v='));

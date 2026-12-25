@@ -135,7 +135,7 @@ function rlVicina(punti, x, y, fascia) {
   return meglio;
 }
 // Il nome della stella toccata prende il posto della scritta (a sinistra, o sotto il cielo sul computer), con un filo che lo lega alla stella: così non copre le
-// altre stelle, e si può passare da una all'altra. Un tocco sul nome apre la scheda; un tocco dove non ci sono stelle rimette la scritta
+// altre stelle, e si può passare da una all'altra. Un tocco sul nome apre la scheda; un secondo tocco sulla stella, o dove non ce ne sono, rimette la scritta
 function rlNome() {
   const s = app.querySelector('.rl-scena'), casa = s && s.parentElement, p = RL.stella && RL.punti.find(x => x.riga && x.riga.id === RL.stella);
   if (!s) return;
@@ -149,6 +149,7 @@ function rlNome() {
   if (!alto) b.style.width = vuoto - 22 + 'px';
   b.onclick = () => apriScheda(p.riga.id);
 }
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', rlDipingi);   // telefono girato, finestra cambiata: stelle e tocchi con le misure nuove
 
 // ── I tocchi ──
 // Con «1-6 mesi», «6-12 mesi» e «Oltre 12 mesi» l'elenco parte da chi è fermo da più tempo; tolta la fascia torna l'ordine di prima (se nel frattempo non è stato cambiato a mano)
@@ -178,7 +179,7 @@ function rlCollega() {
   app.querySelectorAll('[data-rl]').forEach(b => { b.onclick = () => vai[b.dataset.rl](); });
   app.querySelectorAll('[data-rl-fascia]').forEach(b => { b.onclick = () => rlScegliFascia(b.dataset.rlFascia); });
   const cielo = app.querySelector('.rl-scena');
-  if (cielo) cielo.onclick = ev => { const q = cielo.getBoundingClientRect(), p = rlVicina(RL.punti, ev.clientX - q.left, ev.clientY - q.top, LS.fascia); RL.stella = p ? p.riga.id : null; rlNome(); };
+  if (cielo) cielo.onclick = ev => { const q = cielo.getBoundingClientRect(), p = rlVicina(RL.punti, ev.clientX - q.left, ev.clientY - q.top, LS.fascia); RL.stella = p && p.riga.id !== RL.stella ? p.riga.id : null; rlNome(); };
   rlDipingi();
   if (!RL.mossa && RL.conti && RL.conti.totale) { RL.mossa = true; const s = app.querySelector('.rl-scena'); if (s) { s.classList.add('entra'); s.addEventListener('animationend', () => s.classList.remove('entra')); } }   // una volta sola: rlDipingi ridisegna a ogni cambio di misura
 }
