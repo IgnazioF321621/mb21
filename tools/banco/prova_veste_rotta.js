@@ -32,7 +32,9 @@ prova('spenta (o senza v5) niente cambia', () => {
 });
 prova('gli agganci: ordine degli script, barra del telefono, colori solo sotto la veste', () => {
   const p = IDX.indexOf('src="pagina-veste-rotta.js?v='); assert.ok(p > IDX.indexOf('src="pagina-rotta.js?v='));
-  assert.ok(RT.includes("qui = app.querySelector('.rt') || (String(app.className).split(' ').includes('rt') ? app : null)"));
+  assert.match(RT, /function paginaRotta\(\) \{ return app\.querySelector\('\.rt'\) \|\| \(String\(app\.className\)\.split\(' '\)\.includes\('rt'\) \? app : null\); \}/);
+  assert.equal(RT.split('paginaRotta()').length, 4);   // la barra del telefono e le finestre seguono anche #app vestito
+  assert.match(IDX, /html:has\(:where\(main\) \.rt\.scuro, :where\(main\)\.rt\.scuro\) body/);
   const css = IDX.slice(IDX.indexOf('/* ── Tutte le altre pagine con la veste'), IDX.indexOf('/* ── La Lista Nomi con la veste')).replace(/\/\*[\s\S]*?\*\//g, '');
   const regole = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].map(m => m[1].trim()).filter(s => s && !s.startsWith('@'));
   assert.ok(regole.length > 60);
