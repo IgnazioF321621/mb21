@@ -22,13 +22,13 @@ const pezzo = (src, da, a) => {
 const memoria = { dati: {}, rotta: false,
   getItem(k) { if (this.rotta) throw new Error('bloccata'); return this.dati[k] || null; },
   setItem(k, v) { if (this.rotta) throw new Error('bloccata'); this.dati[k] = v; } };
-const ctx = { localStorage: memoria, JSON, Number, ricariche: 0, giorno: '2026-11-03', altro: false,
+const ctx = { localStorage: memoria, JSON, Number, Date, Object, Math, Promise, ricariche: 0, giorno: '2026-11-03', altro: false,
   ST: { utente: { id: 'io' }, risultato: null, stato: { contatti_al_giorno: 5 }, offline: false, dashLetta: 123 } };
 ctx.MB21Coda = { oggiRoma: () => ctx.giorno };
 ctx.guardoAltri = () => ctx.altro;
 ctx.caricaOggi = () => { ctx.ricariche++; };
 vm.createContext(ctx);
-vm.runInContext(pezzo(DASH, "const CHIAVE_ALTRI_CODA", 'async function caricaOggi()') + '\nthis.altriCoda = altriCoda; this.caricaAltriCoda = caricaAltriCoda; this.altriCodaHtml = altriCodaHtml;', ctx);
+vm.runInContext(require('./finti_segni.js').SEGNI + pezzo(DASH, "const ALTRI_CODA", '// `quieta` === true') + '\nthis.altriCoda = altriCoda; this.caricaAltriCoda = caricaAltriCoda; this.altriCodaHtml = altriCodaHtml;', ctx);
 
 prova('«Carica altri 5»: 5 posti in più per oggi a ogni tocco, la coda si rifà; un altro giorno o un altro utente ripartono da 0', () => {
   assert.equal(ctx.altriCoda('2026-11-03'), 0);
@@ -39,9 +39,11 @@ prova('«Carica altri 5»: 5 posti in più per oggi a ogni tocco, la coda si rif
   assert.equal(ctx.altriCoda('2026-11-03'), 10);
   assert.equal(ctx.altriCoda('2026-11-04'), 0);   // domani di nuovo 5
   ctx.ST.utente.id = 'altro'; assert.equal(ctx.altriCoda('2026-11-03'), 0); ctx.ST.utente.id = 'io';
-  memoria.rotta = true;   // memoria del telefono bloccata: niente errori, si resta a 5
+  memoria.rotta = true;   // memoria del telefono bloccata: niente errori, vale finché l'app è aperta
+  vm.runInContext('AL.memoria = null', ctx);
   assert.equal(ctx.altriCoda('2026-11-03'), 0);
   assert.doesNotThrow(() => ctx.caricaAltriCoda());
+  assert.equal(ctx.altriCoda('2026-11-03'), 5);
   memoria.rotta = false;
 });
 
