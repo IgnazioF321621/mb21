@@ -405,11 +405,14 @@ function disegnaElenco() {
   // Lista Nomi L2 (Ignazio 23/10): niente più lettere A-Z (per un nome c'è Cerca); il file per l'altro programma, «Scarica nomi e numeri», solo per l'Admin
   // L7 (Ignazio 23/10): «Aggiorna i nomi» in alto, accanto al conto (prima in fondo all'elenco: con tanti nomi non ci si arrivava)
   const aggiorna = '<button class="link ls-aggiorna" id="ls-aggiorna">Aggiorna i nomi</button>';
-  const ordina = `<div class="ls-ordina"><span>${trovati.length.toLocaleString('it-IT')} ${trovati.length === 1 ? 'nome' : 'nomi'} · ${aggiorna}</span>
+  // con una fascia di tempo scelta (pagina-lista-rotta.js) si torna a tutti i nomi anche da qui, non solo ritoccando il suo tasto
+  const tutti = LS.fascia && !LS.testo.trim() && !LS.esporta ? '<button class="link" id="rl-tutti">Vedi tutti</button>' : '';
+  const ordina = `<div class="ls-ordina"><span>${trovati.length.toLocaleString('it-IT')} ${trovati.length === 1 ? 'nome' : 'nomi'} · ${tutti ? tutti + ' · ' : ''}${aggiorna}</span>
     <span>${LS.esporta || !eAdmin() ? '' : `<button id="esporta">${ic('file')} Scarica nomi e numeri</button> · `}<button id="ordina">Ordina: ${MB21Lista.ORDINI[LS.ordine]} ▾</button></span></div>`;
   elenco.innerHTML = trovati.length
     ? ordina + trovati.slice(0, LS.mostrate).map(cardNome).join('')
-    : `<div class="vuoto">${LS.testo ? 'Nessun nome trovato.' : 'Nessun nome qui.'}${LS.testo.trim() && !soloGuardo() ? `<button class="link ls-aggiungi-cercato" id="aggiungi-cercato">${ic('piu')} Aggiungi «${esc(LS.testo.trim())}» alla Lista</button>` : ''}${aggiorna}</div>`;
+    : `<div class="vuoto">${LS.testo ? 'Nessun nome trovato.' : 'Nessun nome qui.'}${LS.testo.trim() && !soloGuardo() ? `<button class="link ls-aggiungi-cercato" id="aggiungi-cercato">${ic('piu')} Aggiungi «${esc(LS.testo.trim())}» alla Lista</button>` : ''}${tutti}${aggiorna}</div>`;
+  if (tutti) document.getElementById('rl-tutti').onclick = () => rlScegliFascia(LS.fascia);
   // «Aggiorna i nomi»: rilegge tutta la Lista (e «Da catalogare», L5)
   document.getElementById('ls-aggiorna').onclick = () => { LS.righe = []; LS.letta = 0; ST.catalogo = null; ST.completa = null; apriLista(); };
   // Lista Nomi L1 (Ignazio 23/10): Cerca senza risultati → un tocco apre il modulo del nuovo contatto con il nome già scritto
