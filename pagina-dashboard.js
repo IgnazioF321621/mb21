@@ -2563,7 +2563,10 @@ function apriCheck(opz = {}) {
   });
   note.oninput = () => contaLettere(note, velo.querySelector('#ck-conta'));   // Lista Nomi L1: il conto solo nelle ultime 10 lettere
   // Check già salvato nel giorno scelto: si carica nei campi (esistente = riga più recente, null = Check nuovo)
-  let esistente = null, giro = 0, letto = null;   // `letto` = il giorno di cui si sa se è già scritto
+  let esistente = null, giro = 0, letto = null, coreLetto = null, legge = false, coreGuasto = false;   // `letto` = il giorno di cui si sa se è già scritto; `coreLetto` = quello di cui è arrivato anche il file Amway
+  const diErrore = t => { const e = velo.querySelector('#ck-errore'); e.textContent = t; if (rotta) e.scrollIntoView({ block: 'center' }); };   // sul telefono «Salva» è sempre in vista, il messaggio no
+  const attesa = 'Sto ancora leggendo questo giorno: aspetta un attimo e tocca di nuovo «Salva il giorno».';
+  const fineLettura = () => { const e = velo.querySelector('#ck-errore'); if (letto === campoData.value && coreLetto === letto && e.textContent === attesa) e.textContent = ''; };
   const campoData = velo.querySelector('#ck-data');
   const caricaGiorno = async () => {
     const mio = ++giro, data = campoData.value;
@@ -2571,7 +2574,10 @@ function apriCheck(opz = {}) {
     if (rotta) {   // il giorno cambia: le stelle che arrivano dai dati si rileggono, non restano quelle di prima
       rgGiorno(velo, data, null); velo.querySelector('#ck-errore').textContent = '';
       for (const k of ['pm', 'vp_clienti']) velo.querySelector('#ck-campo-' + k).classList.remove('fatta');
-      rgAggiorna(velo);
+      Object.assign(CK_CORE, { vp: null, percorso: 0, bbs: null, wes: null, gruppoOggi: null, gruppoMese: 0 });   // niente iscritti, consumo e biglietti del giorno di prima
+      letto = coreLetto = null; legge = true; coreGuasto = false;
+      velo.querySelector('.rg-due').inert = true;   // finché il giorno non è arrivato i campi non si toccano: si perderebbe quello che si scrive
+      aggiornaCore();
     }
     venditeDelGiorno(data, () => mio === giro);
     azioniDelGiorno(data, () => mio === giro);
@@ -2580,6 +2586,7 @@ function apriCheck(opz = {}) {
     const { data: righe, error } = data ? await dbq('check del giorno', supa.from('check_giorno').select('*')
       .eq('user_id', visto().id).eq('data', data).order('creato_il', { ascending: false })) : { data: [] };
     if (mio !== giro) return;   // nel frattempo è cambiata la data
+    if (rotta) { legge = false; velo.querySelector('.rg-due').inert = false; }
     if (error) { avviso.style.display = 'block'; avviso.textContent = 'Non riesco a controllare se questo giorno è già scritto: riprova.'; return; }
     esistente = righe[0] || null; letto = data;
     for (const [k] of MB21Dashboard.CAMPI_CHECK) velo.querySelector('#ck-' + k).value = esistente ? String(esistente[k] ?? '') : '';
@@ -2595,7 +2602,7 @@ function apriCheck(opz = {}) {
     for (const k of ['counseling', 'edificazione', 'no_crossline']) velo.querySelector('#ck-' + k).checked = !!(esistente && esistente[k]);
     aggiornaCore();
     avviso.style.display = esistente && !(rotta && righe.length === 1) ? 'block' : 'none';   // nella veste nuova «già scritto» sta accanto al giorno
-    if (rotta) rgGiorno(velo, data, !!esistente);
+    if (rotta) { rgGiorno(velo, data, !!esistente); fineLettura(); }
     avviso.innerHTML = !esistente ? '' : ic('modifica') + esc(` Stai modificando il ${dataBreve(data)}` +
       (righe.length > 1 ? ` · questo giorno ha ${righe.length} schede da Glide: si modifica la più recente` : ''));
   };
@@ -2608,7 +2615,7 @@ function apriCheck(opz = {}) {
     riga6.querySelector(':scope > .ck-corpo > .vn-aiuto').style.display = dalle ? 'none' : '';   // una frase sola, in alto (Ignazio 22/09)
     campo.style.display = dalle ? 'none' : '';
     box.style.display = dalle ? '' : 'none';
-    if (!dalle) return;
+    if (!dalle) { box.innerHTML = ''; return; }   // le vendite del giorno guardato prima non restano sotto
     box.innerHTML = '<div class="ck-valore">…</div><div class="vn-aiuto">Carico le vendite del giorno…</div>';
     const { data: righe, error } = await dbq('vendite del giorno', supa.from('vendite_conti')
       .select('id, contatto_id, prodotto, vp, contatti(nome)').eq('user_id', visto().id).eq('conta_il', data).order('creato_il'));
@@ -2690,6 +2697,7 @@ function apriCheck(opz = {}) {
       CK_CORE.gruppoOggi = linea.filter(r => r.data_ingresso === data).length;
       CK_CORE.gruppoMese = linea.filter(r => r.data_ingresso && r.data_ingresso >= mese0 && r.data_ingresso < mese1).length;
     } else CK_CORE.gruppoOggi = null;
+    if (rotta) { coreGuasto = !!sq.error; if (!coreGuasto) coreLetto = data; aggiornaCore(); fineLettura(); }   // gli iscritti del gruppo sono arrivati (o non c'è il file): si può salvare
     const big = await bigliettiDiChiGuardo(io, mese0);   // 24/09: dalla propria scheda, ovunque sia
     if (!ancoraValido()) return;
     CK_CORE.bbs = big && big.some(b => b.tipo === 'BBS' && b.contatto);
@@ -2735,12 +2743,12 @@ function apriCheck(opz = {}) {
       edificazione: velo.querySelector('#ck-edificazione').checked, no_crossline: velo.querySelector('#ck-no_crossline').checked };
     for (const [k] of MB21Dashboard.CAMPI_CHECK) v[k] = velo.querySelector('#ck-' + k).value;
     // senza sapere se il giorno è già scritto non si salva: con gli zeri messi da soli si rischierebbe un doppione o di scrivere sopra un altro giorno
-    if (rotta && v.data && letto !== v.data) { velo.querySelector('#ck-errore').textContent = 'Questo giorno non è ancora stato letto: tocca «Annulla» per rileggerlo, poi salva.'; return; }
+    if (rotta && v.data && (letto !== v.data || coreLetto !== v.data)) return diErrore(legge || (letto === v.data && !coreGuasto) ? attesa : 'Non riesco a leggere questo giorno: controlla la connessione, tocca «Annulla» e riapri «Il mio giorno».');
     if (rotta) for (const [k] of MB21Dashboard.CAMPI_CHECK) if (String(v[k]).trim() === '') v[k] = '0';   // lì il campo vuoto mostra 0 tra − e +: si salva quello che si vede
     if (MB21Dashboard.contattiDalleAzioni(v.data)) for (const k of ['contatti', 'pm']) if (String(v[k]).trim() === '') v[k] = '0';   // dal 14/09 li danno le azioni (un Check vecchio tiene i suoi numeri, che non contano)
     if (MB21Dashboard.vpDalleVendite(v.data)) v.vp_clienti = '0';   // dal 18/09 i VP Clienti li danno le vendite: nel Check resta 0
     const errore = MB21Dashboard.validaCheck(v);
-    if (errore) { velo.querySelector('#ck-errore').textContent = errore; return; }
+    if (errore) return diErrore(errore);
     for (const [k] of MB21Dashboard.CAMPI_CHECK) v[k] = Number(String(v[k]).trim().replace(',', '.'));
     const btn = velo.querySelector('#ck-si');
     btn.disabled = true; btn.textContent = 'Salvo…';
@@ -2750,8 +2758,7 @@ function apriCheck(opz = {}) {
       : await dbq('salva check', supa.from('check_giorno').insert(v).select('id').single());
     if (error) {
       btn.disabled = false; btn.textContent = rotta ? 'Salva il giorno' : 'Salva';
-      velo.querySelector('#ck-errore').textContent = 'Non salvato: controlla la connessione e riprova.';
-      return;
+      return diErrore('Non salvato: controlla la connessione e riprova.');
     }
     chiudi();
     // nota Pagine 240 (Ignazio 06/12: «dopo salva dovrebbe scomparire»): nella pagina «Il mio giorno» (v5) il salvataggio chiude la pagina e torna a Oggi

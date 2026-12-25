@@ -59,6 +59,10 @@ prova('gli agganci: solo nella pagina, il vuoto vale 0, un giorno non letto non 
   assert.match(PD, /const rotta = pagina && typeof giornoRotta === 'function' && giornoRotta\(\);/);
   const salva = PD.slice(PD.indexOf("velo.querySelector('#ck-si').onclick"), PD.indexOf('MB21Dashboard.validaCheck(v)'));
   assert.ok(salva.indexOf('letto !== v.data') > 0 && salva.indexOf('letto !== v.data') < salva.indexOf("v[k] = '0';   // lì il campo vuoto"));
+  assert.ok(salva.includes('coreLetto !== v.data'));   // né finché non è arrivato il numero degli iscritti del gruppo
+  assert.match(PD, /if \(!dalle\) \{ box\.innerHTML = ''; return; \}/);   // le vendite del giorno di prima non coprono − e +
+  const cambio = PD.slice(PD.indexOf('const caricaGiorno'), PD.indexOf('const venditeDelGiorno'));
+  assert.ok(cambio.includes('gruppoOggi: null') && cambio.indexOf('.inert = true') < cambio.indexOf('.inert = false'));
   assert.match(GR, /^const GIORNO_ROTTA = true;/m);
   const p = IDX.indexOf('src="pagina-giorno-rotta.js?v='); assert.ok(p > IDX.indexOf('src="pagina-dashboard.js?v=') && p > IDX.indexOf('src="pagina-rotta.js?v='));
 });
