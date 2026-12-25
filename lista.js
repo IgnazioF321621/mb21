@@ -118,7 +118,7 @@
     const viaArchiviati = senzaArchiviati && !piega(testo) && (f === FILTRI.lista || f === FILTRI.all);
     const dopo = confrontoPer(ordine, oggi);
     return righe
-      .filter(r => (tutti || diChi(r, utenteId)) && f.prova(r, codici) && !(viaArchiviati && eArchiviato(r)) && corrisponde(r, testo) && (!fascia || fasciaOrbita(r, oggi, orbite) === fascia))
+      .filter(r => (tutti || diChi(r, utenteId)) && f.prova(r, codici) && !(viaArchiviati && eArchiviato(r)) && corrisponde(r, testo) && (!fascia || (!eArchiviato(r) && fasciaOrbita(r, oggi, orbite) === fascia)))
       .sort(dopo);
   }
 
@@ -254,13 +254,14 @@
     return [...viste].map(([lettera, posto]) => ({ lettera, posto }));
   }
 
-  // Quanti nomi per fascia, con un filtro e senza il testo di Cerca (come contaFiltri); `futuri` = quelli di 'vicini' con qualcosa in programma;
+  // Quanti nomi per fascia, con un filtro e senza il testo di Cerca (come contaFiltri); `futuri` = quelli di 'vicini' con qualcosa in programma; `archiviati` = quelli lasciati fuori;
   // `nomi` = le persone di ogni fascia, dal contatto più lontano nel tempo (tra i «mai», dal nome aggiunto per primo): sono le stelle del cielo, dal centro in fuori
   function contaFasce(righe, { filtro = 'lista', utenteId, admin = false, codici, oggi, orbite } = {}) {
     const f = FILTRI[filtro] || FILTRI.lista, prossima = orbite === 'prossima', chiavi = prossima ? ['senza', 'scadute', 'sette', 'trenta', 'dopo'] : ['mai', 'oltre', 'anno', 'mesi', 'vicini'];
-    const conti = { totale: 0, futuri: 0, ...Object.fromEntries(chiavi.map(k => [k, 0])) }, nomi = Object.fromEntries(chiavi.map(k => [k, []]));
+    const conti = { totale: 0, futuri: 0, archiviati: 0, ...Object.fromEntries(chiavi.map(k => [k, 0])) }, nomi = Object.fromEntries(chiavi.map(k => [k, []]));
     for (const r of righe) {
       if (!((f.tutti && admin) || diChi(r, utenteId)) || !f.prova(r, codici)) continue;
+      if (eArchiviato(r)) { conti.archiviati++; continue; }   // gli archiviati non stanno nel cielo né nelle orbite (Ignazio 25/12/2026)
       const k = fasciaOrbita(r, oggi, orbite);
       conti.totale++; conti[k]++; nomi[k].push(r);
       if (giorniFermo(r, oggi) < 0) conti.futuri++;

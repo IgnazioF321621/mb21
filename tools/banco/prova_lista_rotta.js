@@ -22,11 +22,11 @@ prova('i conti dei tasti sono quelli dell\'elenco, con ogni filtro; la somma fa 
   for (const filtro of ['lista', 'prospect', 'clienti', 'archiviati', 'senza', 'partner']) {
     const c = L.contaFasce(righe, { filtro, utenteId: 'io', oggi: OGGI });
     assert.equal(c.vicini + c.mesi + c.anno + c.oltre + c.mai, c.totale);
-    assert.equal(c.totale, L.contaFiltri(righe, { utenteId: 'io' })[filtro]);
+    assert.equal(c.totale + c.archiviati, L.contaFiltri(righe, { utenteId: 'io' })[filtro]); assert.equal(c.archiviati, ['lista', 'archiviati'].includes(filtro) ? 14 : 0);   // gli archiviati fuori dal cielo e dalle fasce
     for (const fascia of ['vicini', 'mesi', 'anno', 'oltre', 'mai']) assert.deepEqual(L.filtraContatti(righe, { filtro, utenteId: 'io', oggi: OGGI, fascia }).map(x => x.id).sort(), c.nomi[fascia].map(x => x.id).sort());
     assert.equal(c.nomi.mesi.length, c.mesi); for (const k of ['vicini', 'mesi', 'anno', 'oltre']) c.nomi[k].forEach((x, i, v) => assert.ok(!i || v[i - 1].ultima_il <= x.ultima_il));   // dal più lontano nel tempo
   }
-  assert.equal(L.contaFasce(righe, { utenteId: 'io', oggi: OGGI }).futuri, 4);
+  assert.equal(L.contaFasce(righe, { utenteId: 'io', oggi: OGGI }).futuri, 3);
 });
 prova('«Da riprendere adesso»: prima chi ha visto un Piano, mai dopo un no, mai senza numero, già in programma o messo da parte', () => {
   const chi = (righe, via) => { const x = L.daRiprendere(righe, { utenteId: 'io', oggi: OGGI, via }); return x && [x.riga.id, x.perche]; };
@@ -42,7 +42,7 @@ prova('«Da riprendere adesso»: prima chi ha visto un Piano, mai dopo un no, ma
 
 function mondo(x = {}) {
   const ctx = { console, document: { getElementById: () => null }, Math, Number, String, Object, Array, Set, MB21Lista: L, MB21Coda: { oggiRoma: () => OGGI }, OGGI_V5: true, BLOCCO: 40, ST: { tab: 'lista', catalogo: null }, LS: { righe: [], filtro: 'lista', ordine: 'az', testo: '', fascia: null, ordinePrima: null },
-    vediTutti: () => false, visto: () => ({ id: 'io' }), eAdmin: () => false, utentiLista: () => 'io', codiciQui: () => null, codaCompleta: () => [], saltateAdesso: () => [], aspettoAdesso: () => 'scuro', chipPartnerSelect: () => '', versione: () => '', ic: n => `[${n}]`,
+    vediTutti: () => false, visto: () => ({ id: 'io' }), iniziali: n => String(n).slice(0, 2).toUpperCase(), eAdmin: () => false, utentiLista: () => 'io', codiciQui: () => null, codaCompleta: () => [], saltateAdesso: () => [], aspettoAdesso: () => 'scuro', chipPartnerSelect: () => '', versione: () => '', ic: n => `[${n}]`,
     testataV5: o => o.sinistra + o.titolo + o.comandi, numeroDaChiamare: t => (t && t.startsWith('+') ? t : null), soloGuardo: () => { throw new Error('soloGuardo mostra un messaggio: non si chiama mentre si disegna'); },
     esc: s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'), app: { querySelector: () => null, querySelectorAll: () => [] }, disegnata: 0, ...x };
   ctx.disegnaLista = () => { ctx.disegnata++; };
@@ -81,12 +81,15 @@ prova('il cielo: mai NaN, dentro i bordi, al massimo 400 stelle, almeno una per 
     assert.equal(stelle.some(x => x[3] === '#FFC94A'), !!f && c[f] > 0);
   }
 });
-prova('ogni stella è una persona: tutte fino a 400, la più vicina è quella ferma da più tempo; il tocco prende la più vicina al dito, entro 40 px', () => {
+prova('ogni stella è una persona, con le iniziali finché ci stanno: la più vicina è quella ferma da più tempo; il tocco prende la più vicina al dito, entro 40 px', () => {
   const m = mondo(); m.LS.righe = Array.from({ length: 300 }, (_, i) => r('p' + i, i % 5 === 4 ? null : i * 2, { nome: 'Persona ' + i }));
   m.pagina(); const P = m.rlPunti(m.RL.conti, 390, 172), cx = 164 + (390 - 164) * .53, d = p => Math.hypot(p.x - cx, (p.y - 86) / .8);
-  assert.equal(P.length, 300); assert.equal(new Set(P.map(p => p.riga.id)).size, 300);
+  assert.ok(P.length > 230, P.length); assert.equal(new Set(P.map(p => p.riga.id)).size, P.length);
+  const cerchi = P.filter(p => p.sigla); assert.ok(cerchi.length >= 25, cerchi.length); for (const a of cerchi) for (const b of P) assert.ok(a === b || Math.hypot(a.x - b.x, a.y - b.y) > a.g + b.g);   // niente sopra le iniziali
+  for (const f of ['mai', 'oltre', 'anno', 'mesi', 'vicini']) assert.ok(cerchi.some(p => p.f === f && p.riga === m.RL.conti.nomi[f][0]), f);
+  const soli = m.rlPunti(m.RL.conti, 390, 172, 'vicini').filter(p => p.sigla); assert.ok(soli.length >= 10, soli.length + ' ' + m.RL.conti.vicini); assert.ok( soli.every(p => p.f === 'vicini'));
   for (const p of P) assert.equal(p.f, L.fasciaDi(p.riga, OGGI));
-  const v = P.filter(p => p.f === 'mesi'); v.forEach((p, i) => assert.ok(!i || (d(v[i - 1]) <= d(p) + 1e-6 && v[i - 1].riga.ultima_il <= p.riga.ultima_il)));
+  for (const v of [P.filter(p => p.f === 'mesi' && p.sigla), P.filter(p => p.f === 'mesi' && !p.sigla)]) v.forEach((p, i) => assert.ok(!i || (d(v[i - 1]) <= d(p) + 1e-6 && v[i - 1].riga.ultima_il <= p.riga.ultima_il)));
   const media = f => { const q = P.filter(p => p.f === f); return q.reduce((s, p) => s + d(p), 0) / q.length; }; ['mai', 'oltre', 'anno', 'mesi', 'vicini'].forEach((f, i, v) => assert.ok(!i || media(v[i - 1]) < media(f), f));
   const due = [{ f: 'mesi', x: 100, y: 100, riga: { id: 'a' } }, { f: 'mai', x: 120, y: 100, riga: { id: 'b' } }], chi = (x, y, f) => { const p = m.rlVicina(due, x, y, f); return p && p.riga.id; };
   assert.equal(chi(104, 98), 'a'); assert.equal(chi(118, 100), 'b'); assert.equal(chi(112, 100), 'b'); assert.equal(chi(112, 100, 'mesi'), 'a'); assert.equal(chi(119, 100, 'mesi'), 'b'); assert.equal(chi(200, 100), null);
@@ -130,7 +133,7 @@ prova('la scelta delle orbite: resta sul dispositivo, toglie la fascia, cambia t
   await m.rlScegliOrbite(); assert.deepEqual([m.LS.fascia, m.LS.ordine, memoria.mb21_orbite], [null, 'az', 'prossima']);
   const h = m.pagina(); assert.match(h, /Orbite: prossima azione/); assert.match(h, /data-rl-fascia="scadute"/); assert.doesNotMatch(h, /data-rl-fascia="mai"|undefined|NaN/); assert.match(h, /con un'azione nei prossimi 7 giorni/);
   assert.equal(m.rlFrase(m.LS.righe[1]).testo, 'Domani');
-  for (const [w, hh] of [[358, 172], [288, 172], [728, 230], [420, 330]]) { const P = m.rlPunti(m.RL.conti, w, hh); assert.ok(P.length >= 365, `${w}: ${P.length}`); assert.ok(P.some(x => x.f === 'senza')); for (const x of P) assert.equal(x.f, L.fasciaProssima(x.riga, OGGI)); assert.doesNotMatch(m.rlScena(m.RL.conti, 'scadute', w, hh), /NaN|undefined/); }
+  for (const [w, hh] of [[358, 172], [288, 172], [728, 230], [420, 330]]) { const P = m.rlPunti(m.RL.conti, w, hh); assert.ok(P.length >= 200, `${w}: ${P.length}`); assert.ok(P.some(x => x.f === 'senza')); for (const x of P) assert.equal(x.f, L.fasciaProssima(x.riga, OGGI)); assert.doesNotMatch(m.rlScena(m.RL.conti, 'scadute', w, hh), /NaN|undefined/); }
   m.rlScegliFascia('scadute'); assert.equal(m.LS.ordine, 'prossima'); m.rlScegliFascia('senza'); assert.equal(m.LS.ordine, 'az');
   assert.equal(mondo({ localStorage }).rlOrbite(), 'prossima'); assert.equal(mondo({ localStorage, OGGI_V5: false }).rlOrbite(), 'ultima'); memoria.mb21_orbite = 'boh'; assert.equal(mondo({ localStorage }).rlOrbite(), 'ultima');
 });

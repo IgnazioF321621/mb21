@@ -1,5 +1,5 @@
 // MB21 · la Lista Nomi con la veste de «La rotta» (Ignazio 25/12/2026: «una singola pagina per volta», poi «si costruisci» al disegno della Lista Nomi).
-// Il cielo dei nomi: ogni stella è un nome, la cometa al centro è chi guarda; più la stella è vicina e luminosa, più tempo è passato
+// Il cielo dei nomi: ogni stella è un nome (le iniziali in un cerchio finché c'è posto, poi un puntino), senza gli archiviati; la cometa al centro è chi guarda; più la stella è vicina e luminosa, più tempo è passato
 // dall'ultimo contatto, e vicino al centro c'è chi non è mai stato contattato (Ignazio 25/12/2026 sera; prima era il contrario). Toccando una stella
 // compare il nome, e dal nome si apre la scheda. Cinque tasti per il tempo passato (30 giorni, 1-6 mesi, 6-12 mesi, Oltre 12 mesi, Mai) lasciano nell'elenco solo
 // quei nomi; «Da riprendere adesso» propone una persona sola, con il perché. Mentre si cerca restano solo la ricerca e i nomi trovati.
@@ -44,7 +44,7 @@ const rlPrima = () => (rlOrbite() === 'prossima' ? 'sette' : 'vicini');   // la 
 function rlScritta(conti, fascia) {
   const cosa = { vicini: 'contattati negli ultimi 30 giorni', mesi: 'contattati da 1 a 6 mesi fa', anno: 'fermi da 6 a 12 mesi', oltre: 'fermi da oltre 12 mesi', mai: 'mai contattati',
     sette: 'con un\'azione nei prossimi 7 giorni', trenta: 'con un\'azione tra 8 e 30 giorni', dopo: 'con un\'azione tra più di 30 giorni', scadute: 'con l\'azione scaduta', senza: 'senza una prossima azione' }, k = fascia || rlPrima(), tot = conti.totale;
-  return { n: conti[k], cosa: cosa[k], sotto: `${k === 'vicini' && conti.futuri ? 'o già in programma, ' : ''}su ${rlNumero(tot)} ${tot === 1 ? 'nome' : 'nomi'}${tot > 1 && tot <= RL_STELLE ? ', una stella ciascuno' : ''}` };
+  return { n: conti[k], cosa: cosa[k], sotto: `${k === 'vicini' && conti.futuri ? 'o già in programma, ' : ''}su ${rlNumero(tot)} ${tot === 1 ? 'nome' : 'nomi'}${conti.archiviati ? ', archiviati esclusi' : ''}` };
 }
 function rlFasce(conti, fascia) {
   return `<div class="rl-fasce" role="group" aria-label="${rlOrbite() === 'prossima' ? 'Quanto manca alla prossima azione' : 'Da quanto tempo non vi sentite'}">${Object.entries(rlNomiFasce()).map(([k, nome]) =>
@@ -87,48 +87,66 @@ function rlPagina(filtri) {
 // ── Il cielo dei nomi ──
 // Cinque fasce attorno alla cometa, dalla più vicina. Sul telefono e sull'iPad a sinistra c'è la scritta (`vuoto`), sul computer la scritta è sotto e il cielo è tutto per le stelle.
 // Ogni orbita è larga secondo quanti nomi ha (`conti`), mai meno di 11 px: così le stelle non si ammassano, nemmeno vicino alla cometa.
-function rlMisure(W, H, conti) {
+function rlMisure(W, H, conti, fascia) {
   const alto = H > 300, medio = !alto && W > 500, vuoto = alto ? 0 : medio ? 280 : Math.min(164, W * .47), m = alto ? W / 420 : medio ? H / 172 : 1, el = alto ? .86 : .8;
   const cx = alto ? W / 2 : vuoto + (W - vuoto) * .53, cy = alto ? H * .53 : H / 2, r = (alto ? [38, 62, 90, 122, 158, 206] : [29, 44, 59, 75, 92, 150]).map(x => x * m);
   if (conti && conti.totale) {
     const fine = Math.min(r[5], Math.hypot(W - cx, H / 2 / el) * .9), min = 11 * m, area = fine ** 2 - r[0] ** 2, larghe = [];
     let da = r[0];
-    for (const f of Object.keys(rlNomiFasce())) { const a = Math.sqrt(da ** 2 + area * conti[f] / conti.totale); larghe.push(a - da); da = a; }
+    const quota = f => { const q = conti[f] / conti.totale, s = fascia ? Math.max(.75, conti[fascia] / conti.totale) : 0; return !fascia ? q : f === fascia ? s : conti[fascia] === conti.totale ? 0 : q * (1 - s) / (1 - conti[fascia] / conti.totale); };   // quella scelta si allarga
+    for (const f of Object.keys(rlNomiFasce())) { const a = Math.sqrt(da ** 2 + area * quota(f)); larghe.push(a - da); da = a; }
     for (let i = 0; i < 4; i++) r[i + 1] = r[i] + min + (fine - r[0] - 5 * min) * larghe[i] / (fine - r[0]);
   }
   return { alto, vuoto, el, k: alto ? 1.25 : medio ? 1.3 : 1, cx, cy, r };
 }
 // Le stelle: { f, x, y, g, riga }. `conti` dice quante ne ha ogni fascia, `conti.nomi` di chi sono: nella stessa fascia, la più vicina è il contatto più lontano nel tempo.
 // Stanno sempre nello stesso posto (caso con il seme) e, finché c'è spazio, staccate tra loro per poterle toccare.
-function rlPunti(conti, W, H) {
-  const { vuoto, el, k, cx, cy, r } = rlMisure(W, H, conti), quota = Math.min(1, RL_STELLE / Math.max(1, conti.totale)), raggio = [2.7, 2.2, 1.8, 1.5, 1.2], punti = [], messe = [];
+// Chi ci sta ha le iniziali in un cerchio (Ignazio 25/12/2026: «invece di mettere solo i puntini, mettere le iniziali dentro un cerchio»), in ogni orbita a
+// cominciare da chi è ora di sentire (`p.sigla`); gli altri restano puntini. Con una fascia scelta i cerchi sono tutti per lei, che si allarga.
+function rlPunti(conti, W, H, fascia) {
+  const { alto, vuoto, el, k, cx, cy, r } = rlMisure(W, H, conti, fascia), quota = Math.min(1, RL_STELLE / Math.max(1, conti.totale)), raggio = [2.7, 2.2, 1.8, 1.5, 1.2], punti = [], messe = [];
+  const R = alto ? 11.5 : k > 1 ? 11 : 9;   // il cerchio con le iniziali
   let seme = 7;
   const caso = () => { seme = (seme + 0x6D2B79F5) | 0; let t = Math.imul(seme ^ (seme >>> 15), 1 | seme); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  Object.keys(rlNomiFasce()).forEach((f, i) => {
-    const n = conti[f] ? Math.max(1, Math.round(conti[f] * quota)) : 0, qui = [];
-    for (let j = 0; j < n; j++) {
-      const g = (raggio[i] + caso() * .6) * k;
-      for (let giri = 0; giri < 200; giri++) {
-        const a = caso() * Math.PI * 2, d = r[i] + 4 + (r[i + 1] - r[i] - 8) * Math.sqrt(caso()), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * el, largo = giri < 12 ? 11 * k : giri < 40 ? 6 * k : 0;
-        if (!(x > vuoto + 5 && x < W - 5 && y > 6 && y < H - 6) || (largo && messe.some(p => Math.hypot(p.x - x, p.y - y) < largo))) continue;
-        const p = { f, x, y, g, d }; qui.push(p); messe.push(p);
-        break;
-      }
+  // un posto libero nell'orbita i: `g` il raggio, `largo(giri)` lo spazio dagli altri; null se non si trova
+  const posto = (i, g, bordo, largo, prove) => {
+    const m = Math.min(bordo, (r[i + 1] - r[i]) / 2);
+    for (let giri = 0; giri < prove; giri++) {
+      const a = caso() * Math.PI * 2, d = r[i] + m + (r[i + 1] - r[i] - 2 * m) * Math.sqrt(caso()), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * el, l = largo(giri), b = Math.max(5, g + 2);
+      if (x > vuoto + b && x < W - b && y > b && y < H - b && !messe.some(p => Math.hypot(p.x - x, p.y - y) < Math.max(l, p.sigla || g > 5 ? p.g + g + 1.5 : 0))) return { x, y, g, d };
     }
-    qui.sort((a, b) => a.d - b.d).forEach((p, j) => { p.riga = conti.nomi ? conti.nomi[f][j] : null; punti.push(p); });
-  });
+    return null;
+  };
+  const gruppi = Object.keys(rlNomiFasce()).map((f, i) => ({ f, i, n: conti[f] ? Math.max(1, Math.round(conti[f] * quota)) : 0, nomi: conti.nomi ? conti.nomi[f] : null, cerchi: [], resto: [] }));
+  for (const u of gruppi) {
+    if (!u.nomi || (fascia && u.f !== fascia)) continue;
+    // al massimo metà dell'orbita ai cerchi, se non ci stanno tutti: l'altra metà serve ai puntini
+    const area = Math.PI * el * (r[u.i + 1] ** 2 - r[u.i] ** 2), entrano = Math.floor(area * .5 / (Math.PI * (R + 1) ** 2)), max = u.n <= entrano * 1.4 ? u.n : Math.max(1, entrano);
+    while (u.cerchi.length < max) { const p = posto(u.i, R, R, () => 0, 300); if (!p) break; p.sigla = true; p.f = u.f; u.cerchi.push(p); messe.push(p); }
+  }
+  const folla = fascia || gruppi.some(u => u.cerchi.length && u.cerchi.length < u.n) ? .62 : 1;   // accanto ai cerchi i puntini si fanno piccoli, e chi non ha posto non si disegna
+  for (const u of gruppi) {
+    for (let j = u.cerchi.length; j < u.n; j++) {
+      const g = (raggio[u.i] + caso() * .6) * k * folla, p = posto(u.i, g, 4, giri => (giri < 12 ? 11 * k : giri < 40 ? 6 * k : folla < 1 ? 2 * g + 1.2 : 0), 200);
+      if (p) { p.f = u.f; u.resto.push(p); messe.push(p); }
+    }
+    const vicini = (a, b) => a.d - b.d;
+    [...u.cerchi.sort(vicini), ...u.resto.sort(vicini)].forEach((p, j) => { p.riga = u.nomi ? u.nomi[j] : null; if (p.sigla) p.sigla = iniziali(p.riga.nome); punti.push(p); });
+  }
   return punti;
 }
-function rlScena(conti, fascia, W, H, punti = rlPunti(conti, W, H)) {
-  const { alto, el, k, cx, cy, r } = rlMisure(W, H, conti), z = x => x.toFixed(1), chiavi = Object.keys(rlNomiFasce()), scelta = chiavi.indexOf(fascia), luce = [1, .9, .7, .5, .38];
+function rlScena(conti, fascia, W, H, punti = rlPunti(conti, W, H, fascia)) {
+  const { alto, el, k, cx, cy, r } = rlMisure(W, H, conti, fascia), z = x => x.toFixed(1), chiavi = Object.keys(rlNomiFasce()), scelta = chiavi.indexOf(fascia), luce = [1, .9, .7, .5, .38];
   let u = '';
   for (let i = 0; i < 4; i++) {
     const su = scelta >= 0 && (i === scelta || i === scelta - 1);
     u += `<ellipse cx="${z(cx)}" cy="${z(cy)}" rx="${z(r[i + 1])}" ry="${z(r[i + 1] * el)}" fill="none" stroke="${su ? '#FFC94A' : '#3A4888'}" stroke-width="${su ? 2 : 1.3}"${su ? '' : ' stroke-dasharray="1 7" stroke-linecap="round"'}/>`;
   }
+  const chiaro = ['#FFFFFF', '#DDE3FA', '#BDC7EE', '#A1ADDE', '#8C99D0'], misto = punti.some(p => p.sigla);
   for (const p of punti) {
     const qui = p.f === fascia;
-    u += `<circle cx="${z(p.x)}" cy="${z(p.y)}" r="${z(p.g + (qui ? .8 * k : 0))}" fill="${qui ? '#FFC94A' : '#fff'}" opacity="${qui ? 1 : scelta >= 0 ? .22 : luce[chiavi.indexOf(p.f)]}"/>`;
+    if (p.sigla) { u += rlSigla(p, qui ? '#FFC94A' : chiaro[chiavi.indexOf(p.f)]); continue; }
+    u += `<circle cx="${z(p.x)}" cy="${z(p.y)}" r="${z(p.g + (qui ? .8 * k : 0))}" fill="${qui ? '#FFC94A' : '#fff'}" opacity="${qui ? 1 : scelta >= 0 ? .22 : luce[chiavi.indexOf(p.f)] * (misto ? .7 : 1)}"/>`;
   }
   const w = 10 * (alto ? 1.3 : k), R = r[0] * .62, P = a => [cx + Math.cos(a) * R, cy + Math.sin(a) * R * el], da = 2.4, fin = 6.1, su = [], giu = [];
   for (let i = 0; i <= 80; i++) {
@@ -140,19 +158,20 @@ function rlScena(conti, fascia, W, H, punti = rlPunti(conti, W, H)) {
     <radialGradient id="rl-alone"><stop stop-color="#FFC94A" stop-opacity=".5"/><stop offset="1" stop-color="#FFC94A" stop-opacity="0"/></radialGradient></defs>
     <g class="rl-cometa" style="transform-origin:${z(cx)}px ${z(cy)}px"><circle cx="${z(t[0])}" cy="${z(t[1])}" r="${z(w * 3.2)}" fill="url(#rl-alone)"/><polygon points="${su.concat(giu).map(p => p.map(z).join()).join(' ')}" fill="url(#rl-scia)"/><circle cx="${z(t[0])}" cy="${z(t[1])}" r="${z(w)}" fill="#FFC94A"/></g>`;
 }
+const rlSigla = (p, colore) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.g}" fill="${colore}" opacity="1"/><text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" dy=".36em" text-anchor="middle" font-size="${(p.g * .92).toFixed(1)}" font-weight="800" fill="#16204B">${esc(p.sigla)}</text>`;
 function rlDipingi() {
   const s = app.querySelector('.rl-scena');
   if (!s || !RL.conti || !s.clientWidth) return;   // nascosto (si sta cercando): si disegna quando torna
   const W = s.clientWidth, H = s.clientHeight;
   s.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  RL.punti = rlPunti(RL.conti, W, H);
+  RL.punti = rlPunti(RL.conti, W, H, LS.fascia);
   s.innerHTML = rlScena(RL.conti, LS.fascia, W, H, RL.punti);
   rlNome();
 }
 // La stella più vicina al dito, entro 40 px: le stelle sono piccole, il dito no. Con una fascia scelta le sue hanno la precedenza su quelle spente
 function rlVicina(punti, x, y, fascia) {
   let meglio = null, min = 40;
-  for (const p of punti) { const d = Math.hypot(p.x - x, p.y - y) * (fascia && p.f !== fascia ? 2 : 1); if (p.riga && d < min) { min = d; meglio = p; } }
+  for (const p of punti) { const d = Math.max(0, Math.hypot(p.x - x, p.y - y) - (p.sigla ? p.g : 0)) * (fascia && p.f !== fascia ? 2 : 1); if (p.riga && d < min) { min = d; meglio = p; } }
   return meglio;
 }
 // Il nome della stella toccata prende il posto della scritta (a sinistra, o sotto il cielo sul computer), con un filo che lo lega alla stella: così non copre le
@@ -163,8 +182,8 @@ function rlNome() {
   casa.querySelectorAll('.rl-nome, .rl-filo').forEach(x => x.remove());
   casa.classList.toggle('rl-scelto', !!p);
   if (!p) return;
-  const W = s.clientWidth, H = s.clientHeight, { alto, vuoto } = rlMisure(W, H), a = alto ? [p.x, H] : [vuoto - 6, H / 2], d = Math.hypot(a[0] - p.x, a[1] - p.y) || 1, o = p.g + 6;
-  s.insertAdjacentHTML('beforeend', `<g class="rl-filo" stroke="#FFC94A" stroke-width="2" fill="none"><circle cx="${p.x}" cy="${p.y}" r="${p.g + .5}" fill="#FFC94A" stroke="none"/><circle cx="${p.x}" cy="${p.y}" r="${o}"/><path d="M${p.x + (a[0] - p.x) * o / d} ${p.y + (a[1] - p.y) * o / d}L${a[0]} ${a[1]}"/></g>`);
+  const W = s.clientWidth, H = s.clientHeight, { alto, vuoto } = rlMisure(W, H), a = alto ? [p.x, H] : [vuoto - 6, H / 2], d = Math.hypot(a[0] - p.x, a[1] - p.y) || 1, o = p.g + (p.sigla ? 3 : 6);
+  s.insertAdjacentHTML('beforeend', `<g class="rl-filo" stroke="#FFC94A" stroke-width="2" fill="none">${p.sigla ? `<g stroke="none">${rlSigla(p, '#FFC94A')}</g>` : `<circle cx="${p.x}" cy="${p.y}" r="${p.g + .5}" fill="#FFC94A" stroke="none"/>`}<circle cx="${p.x}" cy="${p.y}" r="${o}"/><path d="M${p.x + (a[0] - p.x) * o / d} ${p.y + (a[1] - p.y) * o / d}L${a[0]} ${a[1]}"/></g>`);
   casa.insertAdjacentHTML('beforeend', `<button class="rl-nome" title="Apri la scheda"><b>${esc(p.riga.nome)}&nbsp;<em>›</em></b><small>${esc(rlFrase(p.riga).testo)}</small></button>`);
   const b = casa.querySelector('.rl-nome');
   if (!alto) b.style.width = vuoto - 22 + 'px';
