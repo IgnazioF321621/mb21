@@ -343,6 +343,9 @@ const indietroLV = () => rigaSuHtml(`<button class="indietro" id="lv-indietro">�
 const testaLV = (titolo, sotto = '', colore = '') => (typeof OGGI_V5 !== 'undefined' && OGGI_V5 && typeof testaCheckV5 === 'function'
   ? testaCheckV5(titolo, sotto)
   : indietroLV() + `<h1${colore ? ` style="color:${colore}"` : ''}>${esc(titolo)}</h1>` + (sotto ? `<div class="sotto">${esc(sotto)}</div>` : ''));
+// Il Check con la veste de «La rotta» (Ignazio 25/12/2026, pagina-check-rotta.js): senza quel file, o con CHECK_ROTTA = false, tutto resta com'era
+const rottaCk = () => typeof checkRotta === 'function' && checkRotta();
+const vesteCk = (html, tipo) => (rottaCk() ? vesteCheck(html, tipo) : html);
 const attaccaIndietroLV = () => {
   const b = document.getElementById('lv-indietro'); if (b) b.onclick = () => vaiLV(padreLV());
   const fb = document.getElementById('o5-feedback'); if (fb && !fb.onclick) fb.onclick = () => foglioSegnala();   // v5: il feedback nella testata
@@ -592,7 +595,7 @@ function cardArea(x) {
 const bottoneStorico = () => `<button class="rp-apri scura" id="ds-storico"><span>${ic('segnivitali')} Gli ultimi 12 mesi<small>il flusso dei Segni Vitali, linea per linea</small></span><span>›</span></button>`;
 function disegnaMeseLV() {
   const d = DS.dati, D = MB21Dashboard;
-  if (!d) { app.innerHTML = testaLV(checkV5() ? 'Check' : 'Come sto andando questo mese?') + `<div class="avviso">I numeri non si leggono ora: riprova più tardi.</div>` + versione(); return attaccaIndietroLV(); }
+  if (!d) { app.innerHTML = vesteCk(testaLV(checkV5() ? 'Check' : 'Come sto andando questo mese?') + `<div class="avviso">I numeri non si leggono ora: riprova più tardi.</div>`) + versione(); return attaccaIndietroLV(); }
   if (checkV5()) return disegnaMeseV5(d);
   const mese = D.nomeMese(d.mese);
   let html = testaLV('Come sto andando questo mese?', `${mese} · ${d.giorni === 1 ? 'resta 1 giorno' : `restano ${d.giorni} giorni`}`) + `
@@ -614,14 +617,15 @@ function disegnaMeseV5(d) {
   const D = MB21Dashboard, mese = D.nomeMese(d.mese), prima = DS.confronto ? D.nomeMese(DS.confronto.mese) : null;
   const righeConf = DS.confronto ? DS.confronto.gruppi.flatMap(g => g.righe) : [];
   const gruppi = GRUPPI_MESE_V5.map(([k, nome]) => [d.schede.find(s => s.chiave === k), nome]).filter(([x]) => x).map(([x, nome]) =>
-    `<button class="ck5-gruppo" data-lv-area="${x.chiave}">${esc(nome)} <span>›</span></button><div class="riquadro mese-card dm-corpo ck5-voci">${x.riquadri.map(r => voceAreaHtml(x, r, righeConf, prima)).join('')}</div>`).join('');
+    `<section><button class="ck5-gruppo" data-lv-area="${x.chiave}">${esc(nome)} <span>›</span></button><div class="riquadro mese-card dm-corpo ck5-voci">${x.riquadri.map(r => voceAreaHtml(x, r, righeConf, prima)).join('')}</div></section>`).join('');
   const oggi = ST.oggi || MB21Coda.oggiRoma(), primo = d.mese.slice(0, 8) + '01';
   const giorni = [];
   for (let g = primo; g <= oggi && g.slice(0, 7) === primo.slice(0, 7); g = MB21Agenda.spostaGiorno(g, 1)) giorni.push(g);
-  const fila = giorni.length ? `<div class="ck5-gruppo">Apri un giorno</div><div class="ck5-giorni">${giorni.map(g => `<button data-ck-giorno="${g}"${g === oggi ? ' class="oggi"' : ''}>${Number(g.slice(8))}</button>`).join('')}</div>` : '';
+  const fila = giorni.length ? `<section><div class="ck5-gruppo">Apri un giorno</div><div class="ck5-giorni">${giorni.map(g => `<button data-ck-giorno="${g}"${g === oggi ? ' class="oggi"' : ''}>${Number(g.slice(8))}</button>`).join('')}</div></section>` : '';
   const rigaOb = d.obiettiviMancanti ? '' : `<button class="mese-riga" id="ds-obiettivi-mod" ${ST.offline ? 'disabled' : ''}>${ic('obiettivi')}<span><b>Obiettivi di ${esc(mese)}</b><small>i traguardi che ti sei dato</small></span><em>›</em></button>`;
-  app.innerHTML = testaLV('Check', `${mese.toLowerCase()} · ${d.giorni === 1 ? 'resta 1 giorno' : `restano ${d.giorni} giorni`}`) + `<div class="ck5-corpo">${gruppi}${fila}
-    ${bottoneStorico()}${rigaOb ? `<div class="zona-oggi">Obiettivi</div><div class="riquadro mese-card dm-liste">${rigaOb}</div>` : ''}</div>` + versione();
+  const cielo = rottaCk() ? ckCielo(ckObiettivi(d.schede.flatMap(s => s.riquadri)), 'obiettivi raggiunti') : '';
+  app.innerHTML = vesteCk(testaLV('Check', `${mese.toLowerCase()} · ${d.giorni === 1 ? 'resta 1 giorno' : `restano ${d.giorni} giorni`}`) + cielo + `<div class="ck5-corpo"><div class="ck5-gruppi">${gruppi}${fila}</div>
+    ${bottoneStorico()}${rigaOb ? `<div class="zona-oggi">Obiettivi</div><div class="riquadro mese-card dm-liste">${rigaOb}</div>` : ''}</div>`, 'rk-mese') + versione();
   attaccaIndietroLV();
   app.querySelectorAll('[data-lv-area]').forEach(b => b.onclick = () => vaiLV('area', { area: b.dataset.lvArea }));
   app.querySelectorAll('[data-ck-giorno]').forEach(b => b.onclick = () => vaiLV('ckgiorno', { ckData: b.dataset.ckGiorno }));
@@ -652,10 +656,10 @@ function disegnaMeseDashboard(vai) {
   const prima = DS.confronto ? D.nomeMese(DS.confronto.mese) : null;
   const righeConf = DS.confronto ? DS.confronto.gruppi.flatMap(g => g.righe) : [];
   const voce = r => voceAreaHtml(x, r, righeConf, prima);
-  app.innerHTML = testaLV(x.etichetta, `${D.nomeMese(d.mese)}${prima ? `, con ${prima.toLowerCase()} accanto` : ''}`, x.colore) + `
+  app.innerHTML = vesteCk(testaLV(x.etichetta, `${D.nomeMese(d.mese)}${prima ? `, con ${prima.toLowerCase()} accanto` : ''}`, x.colore) + (rottaCk() ? ckCielo(ckObiettivi(x.riquadri), 'obiettivi raggiunti') : '') + `
     <div class="riquadro mese-card dm-corpo">${x.riquadri.map(voce).join('')}</div>
     <p class="sotto lv-frase-area">${esc(D.riassuntoScheda(x))}</p>
-    <button class="mese-riga" id="lv-12mesi">${ic('report')}<span><b>Vedi i 12 mesi nel Check</b><small>l'andamento mese per mese</small></span><em>›</em></button>` + versione();
+    <button class="mese-riga" id="lv-12mesi">${ic('report')}<span><b>Vedi i 12 mesi nel Check</b><small>l'andamento mese per mese</small></span><em>›</em></button>`) + versione();
   attaccaIndietroLV();
   document.getElementById('lv-12mesi').onclick = () => apriCheckDa(x.etichetta, 'oggi');   // nota 081, punto 2: la freccia del Check dice «‹ Volume» e torna qui
 }
@@ -677,11 +681,12 @@ function disegnaTraguardoLV() {
   const meseV5 = DS.dati ? MB21Dashboard.nomeMese(DS.dati.mese).toLowerCase() : '';
   let html = checkV5() ? testaLV('Check', [meseV5, guardoUnAltro() ? `i traguardi di ${nomeProprio()}` : 'i tuoi traguardi'].filter(Boolean).join(' · ')) : testaLV(titoloTraguardo());
   if (!p) {
-    app.innerHTML = html + `<div class="vuoto">Leggo il percorso…</div>` + versione();
+    app.innerHTML = vesteCk(html + `<div class="vuoto">Leggo il percorso…</div>`) + versione();
     return attaccaIndietroLV();
   }
   const { l, pc, lv } = p, vicino = MB21Check.piuVicino(pc.gradini), io = visto().id === ST.utente.id;
-  html += `<div class="sotto">${esc(fraseTraguardo(p))}</div>`;
+  if (rottaCk()) html += ckCielo(ckTraguardi(p), 'traguardi raggiunti');
+  html += `<div class="sotto">${esc(fraseTraguardo(p))}</div>${rottaCk() ? '<div class="rk-griglia">' : ''}`;
   if (checkV5()) html += percorsoV5Html(p, vicino);
   else for (const g of pc.gradini) {
     const lista = g.chiave === 'leader1' ? (l.luci || []).map(x => ({ testo: PUNTI_LC1[x.chiave] || x.titolo, fatto: x.ok })) : (g.voci || []);
@@ -693,7 +698,7 @@ function disegnaTraguardoLV() {
     html += `<div class="zona-oggi">I livelli${lv.doveSei ? ` · ${esc(lv.doveSei)}` : ' · ancora nessuno raggiunto'}</div>`;
     for (const r of lv.righe) { const [f, t] = conteggioVoci(r.voci); html += rigaGradino(r.chiave, r.titolo, r.sotto, f, t, false); }   // nota 092: con il Platino (prima solo nel Check)
   } else html += `<div class="zona-oggi">I livelli</div><div class="sotto">Leggo il file Amway…</div>`;
-  app.innerHTML = html + versione();
+  app.innerHTML = vesteCk(html + (rottaCk() ? '</div>' : ''), 'rk-percorso') + versione();
   attaccaIndietroLV();
   app.querySelectorAll('[data-lv-grad]').forEach(b => b.onclick = () => vaiLV('gradino', { gradino: b.dataset.lvGrad }));
 }
@@ -724,18 +729,21 @@ function disegnaGradinoLV() {
   })();
   const g = pc.gradini.find(x => x.chiave === LV.gradino), r = !g && lv && lv.righe.find(x => x.chiave === LV.gradino);
   if (!g && !r) return vaiLV('traguardo');
-  let titolo, sotto, corpo;
+  let titolo, sotto, corpo, stelle;
   if (g) {
     titolo = nomeGradino(g);
     sotto = g.fatto ? 'Raggiunto' : g.chiave === 'core' ? `${g.fatti} abitudini su 7` : `Fatti ${g.fatti} passi su ${g.totale}`;
     const lista = g.chiave === 'leader1' ? (l.luci || []).map(x => ({ testo: PUNTI_LC1[x.chiave] || x.titolo, fatto: x.ok, stato: MB21Check.statoLuce(x) })) : g.pronto ? (g.voci || []) : vociInAttesa();   // nota 138
+    stelle = g.chiave === 'core' ? [] : lista.map(v => [v.testo, v.fatto]);   // il Core ha la sua costellazione, qui sotto
     corpo = (g.pronto ? '' : '<div class="in-attesa">') + vociHtml(lista, null) + (g.pronto ? '' : '</div>') + consiglio(g.consiglio) + (g.chiave === 'core' ? `<button class="ck-modulo" data-vai="core">${ic('crescita')} Modulo del mese<span>›</span></button>` : '');
   } else {
     const [f, t] = conteggioVoci(r.voci);
     titolo = r.titolo; sotto = r.fatto ? 'Raggiunto' : f === 0 ? `Ancora nessun passo su ${t}` : `${f === 1 ? 'Fatto 1 passo' : `Fatti ${f} passi`} su ${t}`;
+    stelle = r.voci.filter(v => !v.sotto).map(v => [v.testo, v.fatto]);
     corpo = `<div class="sv-t">Segni Vitali</div>${vociHtml(r.voci, lv)}${passiHtml(r, lv.mese)}<p class="sotto">Il livello si accende quando tutta la lista è fatta.</p>`;
   }
-  app.innerHTML = testaLV(titolo, sotto) + `<div class="riquadro lv-lista"><div class="ck-lc1">${corpo}</div></div>` + versione();
+  const cielo = !rottaCk() ? '' : g && g.chiave === 'core' ? ckCielo(ckAbitudini((g.pronto ? g.voci : vociInAttesa()).map(v => v.fatto)), 'abitudini nel mese', true) : ckCielo(stelle, 'passi fatti');
+  app.innerHTML = vesteCk(testaLV(titolo, cielo ? '' : sotto) + cielo + `<div class="riquadro lv-lista"><div class="ck-lc1">${corpo}</div></div>`) + versione();
   attaccaIndietroLV();
 }
 
@@ -1558,13 +1566,17 @@ function disegnaConfronto() {
   const riga = r => `<div class="dm-riga"><span class="n">${esc(r.etichetta)}</span><span class="g"><b class="lv-${r.livello}">${esc(r.parola)}</b></span>
     <small>${centesimi(f(r.fatto))} su ${esc(f(r.obiettivo))}</small><small class="r">${r.perc}%</small>
     <div class="dm-barra"><div style="width:${Math.min(100, r.perc)}%;background:${r.raggiunto ? 'var(--ok)' : 'var(--accento)'}"></div></div></div>`;
-  app.innerHTML = `${rigaSuHtml(`<button class="indietro" id="indietro">‹ Come sto andando questo mese?</button>`)}
-    <h1>${ic('obiettivi')} Com'è andato ${esc(nome)}</h1>
+  const rotta = rottaCk(), stelle = c.gruppi.flatMap(g => g.righe).map(r => [r.etichetta, r.raggiunto]);
+  const testa = rotta ? ckTesta({ id: 'indietro', torna: 'Il mese', titolo: `Com'è andato ${nome}` }) + ckCielo(stelle, 'obiettivi raggiunti')
+    : `${rigaSuHtml(`<button class="indietro" id="indietro">‹ Come sto andando questo mese?</button>`)}
+    <h1>${ic('obiettivi')} Com'è andato ${esc(nome)}</h1>`;
+  app.innerHTML = vesteCk(`${testa}
     <div class="sotto" style="margin-bottom:8px">Gli obiettivi che ti eri dato e quello che è risultato (Check, file Amway e persone).</div>
     <div class="riquadro mese-card"><div class="mese-t">${c.raggiunti} ${c.raggiunti === 1 ? 'obiettivo raggiunto' : 'obiettivi raggiunti'} su ${c.totali}</div>
       ${c.gruppi.map(g => `<div class="dm-sez"><div class="dm-testa" style="cursor:default"><b>${escIcone(g.pallino)} ${esc(g.nome)}</b></div><div class="dm-corpo">${g.righe.map(riga).join('')}</div></div>`).join('')}
-    </div>${versione()}`;
+    </div>`, 'rk-andato') + versione();
   document.getElementById('indietro').onclick = () => { window.scrollTo(0, 0); vaiLV('mese'); };
+  if (rotta) { attaccaIndietroLV(); collegaPartnerSelect(); }
 }
 
 // ── Obiettivi mensili dei partner (Ignazio 01/10): per chi sta sopra, gli obiettivi del mese di chi gli sta sotto, SOLO IN LETTURA ──
