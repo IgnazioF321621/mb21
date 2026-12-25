@@ -238,7 +238,7 @@ function collegaCompleanni() {
   app.querySelectorAll('.ag-compleanno').forEach(card => {
     const nome = card.querySelector('[data-compleanno]'), id = nome.dataset.compleanno, giorno = AG.giorno;
     nome.onclick = () => apriContattoDa(id, 'agenda');   // L10: il nome apre la scheda
-    card.querySelectorAll('.contatta a').forEach(a => { a.onclick = () => {
+    card.querySelectorAll('.contatta a:not(.spento)').forEach(a => { a.onclick = () => {
       segnaCompleannoScritto(id, giorno);
       const r = ((AG.compleanni && AG.compleanni.righe) || []).find(x => x.id === id);
       if (r) setTimeout(() => { if (card.isConnected) { card.outerHTML = compleannoHtml(r, true); collegaCompleanni(); } }, 400);   // dopo che il telefono ha aperto il messaggio
