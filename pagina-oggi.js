@@ -53,8 +53,10 @@ async function caricaOggiV5(oggi) {
   const incontriOggi = app1.error ? null : A.incontri(A.eventiDelGiorno(A.azioniAgenda(app1.data || []), oggi));
   const appuntamenti = incontriOggi && { totale: incontriOggi.length,
     fatti: incontriOggi.filter(e => (e._persone || [e]).every(p => !!p.esito && !A.esitoDaDare(p, fattoAperto(p.id)))).length };
+  // «La rotta» (25/12/2026): ora e tipo degli incontri di oggi, dalla stessa lettura (il prossimo in «La tua giornata», i Piani ancora da fare)
+  const incontri = incontriOggi && incontriOggi.map(e => ({ ora: e.senza_ora ? '' : A.partiRoma(e.inizio).ora, tipo: e.tipo_azione, chiuso: !!e.esito }));
   const settimana = sett.error ? null : contattiSettimana((sett.data || []).map(r => r.giorno), oggi);
-  Object.assign(O5, { di: io, giorno: oggi, richiami, training: trn, aperti, appuntamenti, settimana, ricevutiOggi });
+  Object.assign(O5, { di: io, giorno: oggi, richiami, training: trn, aperti, appuntamenti, incontri, settimana, ricevutiOggi });
   if (typeof aggiornaNumeroApp === 'function') aggiornaNumeroApp();
 }
 // Nota 195 (Ignazio 19/11, «A»): gli appuntamenti di «La tua giornata» = i propri (O5.appuntamenti) + gli impegni ricevuti di oggi con «Partecipo» o senza risposta;
@@ -326,6 +328,7 @@ function testataV5({ sinistra = '', titolo = '', sotto = '', comandi = '', destr
 
 // ── La pagina ──
 function disegnaOggiV5() {
+  if (typeof ROTTA !== 'undefined' && ROTTA) return disegnaRotta();   // «La rotta» (Ignazio 25/12/2026, pagina-rotta.js): con ROTTA = false torna questa pagina
   const altro = guardoAltri(), d = DS.dati, fattoGiorno = !!d && d.ultimoCheck === ST.oggi;
   const sera = !altro && !ST.offline && oraRoma() >= ORA_CHECK, daScrivere = sera && !fattoGiorno;   // nota 240: a giorno scritto il riquadro sparisce
   const ora = sera ? ` · ${new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).format(new Date())}` : '';

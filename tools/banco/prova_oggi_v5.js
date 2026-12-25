@@ -199,7 +199,7 @@ prova('095 (correzione 25/10, «tasto piccolo»): il Partner Select è un chip n
   assert.match(T.app.innerHTML, />Tutti ▾<\/button>/);
   const P = mondo(); P.ctx.disegna();
   assert.doesNotMatch(P.app.innerHTML, /ps-scegli/);
-  assert.match(DASH, /function dashboardTesta\(senzaPS\) \{[^\n]*\n  const d = DS\.dati;\n  let html = senzaPS \? '' : partnerSelect\(\);/);
+  assert.match(DASH, /function dashboardTesta\(senzaPS, senzaObiettivi\) \{[^\n]*\n  const d = DS\.dati;\n  let html = senzaPS \? '' : partnerSelect\(\);/);
 });
 
 // ── Seconda pagina: «Contatti del giorno» e la scheda della persona (solo la veste: elenco, tasti e salvataggi di adesso) ──
