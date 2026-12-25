@@ -13,6 +13,7 @@ function listaRotta() { return LISTA_ROTTA && typeof OGGI_V5 !== 'undefined' && 
 const RL = { conti: null, proposta: null, mossa: false };
 const RL_FASCE = { vicini: '30 giorni', mesi: '1-6 mesi', oltre: 'Oltre 6 mesi', mai: 'Mai' };
 const RL_ALTRI = ['ex', 'unlinked', 'archiviati'];   // «Senza categoria» no: la strada è una sola, «Da catalogare» (Lista Nomi L5)
+const RL_ICONE = { lista: 'lista', prospect: 'prospect', partner: 'partner', clienti: 'cliente', ex: 'ex', unlinked: 'unlinked', archiviati: 'archiviato' };   // solo nella colonna del computer
 const RL_STELLE = 400;   // le stelle disegnate, al massimo: con più nomi le proporzioni restano quelle vere
 const vesteLista = html => (listaRotta() ? `<div class="rt rt-ag rt-ls ${aspettoAdesso()}">${html}</div>` : html);
 const rlNumero = n => Number(n).toLocaleString('it-IT', { useGrouping: 'always' });
@@ -20,7 +21,7 @@ const rlNumero = n => Number(n).toLocaleString('it-IT', { useGrouping: 'always' 
 // ── I pezzi della pagina ──
 function rlFiltri(conti) {
   const F = MB21Lista.FILTRI, scelto = k => LS.filtro === k;
-  const tasto = (k, classe = '') => `<button data-filtro="${k}" class="${classe}${scelto(k) ? ' scelto' : ''}" aria-pressed="${scelto(k)}"><b class="rt-num">${rlNumero(conti[k])}</b>${esc(F[k].etichetta)}</button>`;
+  const tasto = (k, classe = '') => `<button data-filtro="${k}" class="${classe}${scelto(k) ? ' scelto' : ''}" aria-pressed="${scelto(k)}"><b class="rt-num">${rlNumero(conti[k])}</b><span>${ic(RL_ICONE[k])}${esc(F[k].etichetta)}</span></button>`;
   const altro = RL_ALTRI.find(scelto), corto = { ex: 'Ex', unlinked: 'Non coll.', archiviati: 'Archiviati' };
   return `<div class="chips">${['lista', 'prospect', 'partner', 'clienti'].map(k => tasto(k)).join('')}${RL_ALTRI.map(k => tasto(k, 'rl-altro')).join('')}
     <button id="altri" class="${altro ? 'scelto' : ''}"><b class="rt-num">${rlNumero(altro ? conti[altro] : RL_ALTRI.reduce((s, k) => s + conti[k], 0))}</b>${altro ? corto[altro] : 'Altri'} ▾</button></div>`;
@@ -55,14 +56,14 @@ function rlDaSistemare() {
 }
 function rlPagina(filtri) {
   const conti = RL.conti = MB21Lista.contaFasce(LS.righe, { filtro: LS.filtro, utenteId: utentiLista(), admin: eAdmin(), codici: codiciQui(), oggi: MB21Coda.oggiRoma() });
-  if (!conti.totale) LS.fascia = null;   // un filtro vuoto non ha i tasti del tempo
+  if (!conti.totale && LS.fascia) { LS.fascia = null; rlOrdine(); }   // un filtro vuoto non ha i tasti del tempo
   RL.proposta = rlTrova();
   const s = rlScritta(conti, LS.fascia), vuota = !filtri.lista && !vediTutti();
   const primo = `<div class="rt-azione"><small>Il primo passo</small><h2>Un nome nella Lista</h2><p>Basta il nome di una persona che conosci: il resto si aggiunge quando vuoi.</p><div class="rt-tasti"><button class="rt-si" data-rl="nuovo">Aggiungi un nome</button></div></div>`;
   const cielo = conti.totale ? `<div class="rt-cielo rl-cielo"><svg class="rl-scena" aria-hidden="true"></svg><div class="rl-scritta"><b class="rt-num${conti[LS.fascia || 'vicini'] > 999 ? ' l' : ''}">${rlNumero(s.n)}</b><span><strong>${s.cosa}</strong><small>${s.sotto}</small></span></div></div>${rlFasce(conti, LS.fascia)}` : '';
   return vesteLista(`<div class="ls-testa v5-testa">${testataV5({ sinistra: '<button class="v5-indietro" id="v5-indietro">‹ Oggi</button>', titolo: 'Lista Nomi',
     comandi: `${chipPartnerSelect()}<button class="v5-piu" id="nuovo" aria-label="Nuovo contatto">${ic('piu')}</button>` })}
-    <div class="rl-lato"><div class="cerca"><input id="cerca" type="search" placeholder="Nome, numero, professione o località" aria-label="Cerca nella Lista" value="${esc(LS.testo)}" autocomplete="off">
+    <div class="rl-lato"><div class="cerca">${ic('cerca')}<input id="cerca" type="search" placeholder="Nome, numero, professione o località" aria-label="Cerca nella Lista" value="${esc(LS.testo)}" autocomplete="off">
       <button id="svuota" ${LS.testo ? '' : 'hidden'} aria-label="Svuota">${ic('chiudi')}</button></div>${rlFiltri(filtri)}</div></div>
     <div class="rl-su"${rlSoloElenco() ? ' hidden' : ''}>${cielo}${vuota ? primo : rlPropostaHtml(RL.proposta)}${rlDaSistemare()}</div>
     <div class="rl-centro"><div id="elenco"></div><div id="fondo"></div></div>`) + versione();
@@ -117,11 +118,14 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
 
 // ── I tocchi ──
 // Con «1-6 mesi» e «Oltre 6 mesi» l'elenco parte da chi è fermo da più tempo; tolta la fascia torna l'ordine di prima (se nel frattempo non è stato cambiato a mano)
-function rlScegliFascia(k) {
-  LS.fascia = LS.fascia === k ? null : k;
+function rlOrdine() {
   const fermi = LS.fascia === 'mesi' || LS.fascia === 'oltre';
   if (fermi && LS.ordinePrima == null && LS.ordine !== 'fermi') { LS.ordinePrima = LS.ordine; LS.ordine = 'fermi'; }
   else if (!fermi && LS.ordinePrima != null) { if (LS.ordine === 'fermi') LS.ordine = LS.ordinePrima; LS.ordinePrima = null; }
+}
+function rlScegliFascia(k) {
+  LS.fascia = LS.fascia === k ? null : k;
+  rlOrdine();
   LS.mostrate = BLOCCO;
   disegnaLista();
   const b = app.querySelector(`[data-rl-fascia="${k}"]`);
@@ -137,7 +141,7 @@ function rlCollega() {
   app.querySelectorAll('[data-rl]').forEach(b => { b.onclick = () => vai[b.dataset.rl](); });
   app.querySelectorAll('[data-rl-fascia]').forEach(b => { b.onclick = () => rlScegliFascia(b.dataset.rlFascia); });
   rlDipingi();
-  if (!RL.mossa && RL.conti && RL.conti.totale) { RL.mossa = true; const s = app.querySelector('.rl-scena'); if (s) s.classList.add('entra'); }
+  if (!RL.mossa && RL.conti && RL.conti.totale) { RL.mossa = true; const s = app.querySelector('.rl-scena'); if (s) { s.classList.add('entra'); s.addEventListener('animationend', () => s.classList.remove('entra')); } }   // una volta sola: rlDipingi ridisegna a ogni cambio di misura
 }
 // dopo «Più tardi», «Ignora» e la loro freccia: solo se si è ancora sull'elenco
 function rlRidisegna() { if (ST.tab === 'lista' && !LS.contatto && document.getElementById('elenco')) disegnaLista(); }

@@ -67,6 +67,7 @@ prova('la fascia: un tocco la mette, il secondo la toglie; l\'ordine torna com\'
   m.rlScegliFascia('mesi'); assert.deepEqual([m.LS.fascia, m.LS.ordine], ['mesi', 'fermi']);
   m.rlScegliFascia('mesi'); assert.deepEqual([m.LS.fascia, m.LS.ordine], [null, 'nuovi']);
   m.rlScegliFascia('oltre'); m.LS.ordine = 'az'; m.LS.ordinePrima = null; m.rlScegliFascia('oltre'); assert.equal(m.LS.ordine, 'az');
+  const v = mondo(); v.LS.righe = [r('a', 400)]; v.LS.ordine = 'az'; v.rlScegliFascia('oltre'); v.LS.filtro = 'clienti'; v.pagina(); assert.deepEqual([v.LS.fascia, v.LS.ordine], [null, 'az']);   // filtro vuoto: via la fascia e il suo ordine
   assert.equal(m.disegnata, 5); assert.match(PL, /LS\.ordine = v\.k; LS\.ordinePrima = null;/); assert.match(PL, /fascia: LS\.testo\.trim\(\) \? null : LS\.fascia/);
 });
 prova('il cielo: mai NaN, dentro i bordi, al massimo 400 stelle, almeno una per fascia non vuota, gialle solo quelle scelte', () => {
