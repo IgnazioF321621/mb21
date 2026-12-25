@@ -9,6 +9,7 @@ const nuovo = ({ v5 = true, testo = VR } = {}) => {
   const classi = new Set(), ctx = { OGGI_V5: v5, aspetto: 'scuro', barra: 0, dentro: null, figli: 1, Node: class {} };
   ctx.app = { classList: { contains: k => classi.has(k), toggle: k => (classi.has(k) ? classi.delete(k) : classi.add(k)) }, querySelector: () => ctx.dentro, get childElementCount() { return ctx.figli; } };
   ctx.aspettoAdesso = () => ctx.aspetto; ctx.coloreBarra = () => ctx.barra++;
+  ctx.finestre = []; ctx.document = { querySelectorAll: () => ctx.finestre }; ctx.vestite = []; ctx.vestiFinestra = f => ctx.vestite.push(f);
   vm.createContext(ctx); vm.runInContext(testo, ctx);
   return { ctx, vesti: () => { ctx.vestiPagina(); return [...classi].sort().join(' '); } };
 };
@@ -18,6 +19,7 @@ prova('una pagina senza disegno suo prende la veste, nell\'aspetto scelto', () =
   assert.equal(vesti(), 'rt rt-ag rt-ve scuro');
   assert.equal(vesti(), 'rt rt-ag rt-ve scuro');   // ridisegnata: uguale
   ctx.aspetto = 'chiaro'; assert.equal(vesti(), 'chiaro rt rt-ag rt-ve');
+  ctx.finestre = ['f']; vesti(); assert.deepEqual([...ctx.vestite], ['f']); ctx.barra--;   // la finestra aperta insieme alla pagina
   assert.equal(ctx.barra, 3);   // il colore della barra del telefono la segue
 });
 prova('una pagina con il disegno suo resta com\'è, e la veste si toglie quando ci si arriva', () => {
