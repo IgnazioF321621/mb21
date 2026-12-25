@@ -13,7 +13,7 @@ function vestiPagina() {
   const propria = !!app.querySelector('.rt');
   const vuole = vesteRotta() && !propria && app.childElementCount ? ['rt', 'rt-ag', 'rt-ve', aspettoAdesso()] : [];
   VE_CLASSI.forEach(k => { if (app.classList.contains(k) !== vuole.includes(k)) app.classList.toggle(k); });
-  if (vuole.length) document.querySelectorAll('.velo:not(.rt)').forEach(vestiFinestra);   // una finestra aperta nello stesso istante della pagina
+  if (vuole.length) document.querySelectorAll('.velo:not(.rt), .toast:not(.rt), .avviso-ricevuto:not(.rt)').forEach(vestiFinestra);   // una finestra aperta nello stesso istante della pagina
   coloreBarra();
 }
 if (typeof MutationObserver === 'function' && typeof app !== 'undefined' && app instanceof Node) { new MutationObserver(vestiPagina).observe(app, { childList: true }); vestiPagina(); }
