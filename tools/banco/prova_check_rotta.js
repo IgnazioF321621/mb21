@@ -50,6 +50,7 @@ prova('gli agganci: ogni pagina passa dalla veste, anche mentre legge e se non l
   }
   const core = PC.slice(PC.indexOf('async function apriCoreMese'), PC.indexOf('function moduloCoreHtml')); assert.equal((core.match(/app\.innerHTML = veste\(/g) || []).length, 3); assert.equal((core.match(/app\.innerHTML =/g) || []).length, 3);
   const num = IDX.slice(IDX.indexOf('async function apriPaginaCheck'), IDX.indexOf('function rigaPercorsoCheck')); assert.equal((num.match(/app\.innerHTML = vesteNumeri\(/g) || []).length, 3); assert.equal((num.match(/app\.innerHTML =/g) || []).length, 3);
+  assert.equal((num.match(/collegaTesta\(\);/g) || []).length, 2);   // ritorno e feedback anche mentre carica e se non si carica
   assert.match(PD, /const vesteCk = \(html, tipo\) => \(rottaCk\(\) \? vesteCheck\(html, tipo\) : html\);/);
   assert.match(CR, /^const CHECK_ROTTA = true;/m);
   const p = IDX.indexOf('src="pagina-check-rotta.js?v='); assert.ok(p > IDX.indexOf('src="pagina-giorno-rotta.js?v='));
