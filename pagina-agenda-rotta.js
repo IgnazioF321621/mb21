@@ -20,9 +20,11 @@ function raVoci(eventi, opz) {
   const ore = x => { const [ora, fine] = A.orario(x).split('–'); return { ora: ora.replace(/^0/, ''), fine: fine || '' }; };
   const fino = o => (o.fine ? `fino alle ${o.fine.replace(/^0/, '')}` : '');
   const eventiV = eventi.map(e => {
-    const o = ore(e), cat = (e.contatti && e.contatti.categoria) || e.categoria, chiuso = !!e.completata;
-    const stato = chiuso ? e.esito || 'fatto' : e.confermato_il ? 'confermato 👍' : (e._persone || [e]).some(p => conf.has(p.id)) ? 'da confermare' : '';
-    return { t: Date.parse(e.quando || e.inizio), f: o.fine && e.fine ? Date.parse(e.fine) : null, ...o, titolo: A.riga(e, opz).titolo, fatto: chiuso, conta: true, attr: `data-evento="${esc(e.id)}"`, classe: classeCat(cat),
+    // un appuntamento detto al telefono («dalla coda»: esito della telefonata + data scelta): `completata` e `fine` sono della telefonata, non dell'incontro
+    const coda = e.tipo_azione === 'Contatto' && !!e.data_scelta;
+    const o = ore(coda ? { ...e, fine: null } : e), cat = (e.contatti && e.contatti.categoria) || e.categoria, chiuso = !!e.completata && !coda;
+    const stato = chiuso ? e.esito || 'fatto' : e.confermato_il ? 'confermato 👍' : (e._persone || [e]).some(p => conf.has(p.id)) ? 'da confermare' : coda ? e.esito || '' : '';
+    return { t: Date.parse(e.quando || e.inizio), f: o.fine ? Date.parse(e.fine) : null, ...o, titolo: A.riga(e, opz).titolo, fatto: chiuso, conta: !coda, attr: `data-evento="${esc(e.id)}"`, classe: classeCat(cat),
       extra: (e.tipo_azione === 'Contatto' && !chiuso ? segnoCoach(e.contatto_id, (e.contatti || {}).nome) : '') + (e.portatoNome ? `<small>${rigaPortato(e.portatoNome)}</small>` : ''), sotto: [fino(o), stato].filter(Boolean).join(' · ') };
   });
   const spazi = spaziDelGiorno(AG.giorno).map(s => { const o = MB21Spazi.orario(s), x = { ora: o.ora.replace(/^0/, ''), fine: o.fine }, t = Date.parse(s.inizio);
@@ -72,7 +74,7 @@ function raScena(voci, giorno, ora, W, H, adesso) {
   for (let h = ora == null ? da : Math.max(da, ora); h <= a + .01; h += .1) strada.push(P(h).map(z).join());
   u += `<path d="M${largo ? 20 : 8} ${giu}H${W - (largo ? 20 : 8)}" stroke="#2C3870" stroke-width="1.5"/>${strada.length > 1 ? `<polyline points="${strada.join(' ')}" fill="none" stroke="#6F80CC" stroke-width="2.5" stroke-dasharray="1 9" stroke-linecap="round"/>` : ''}`;
   const mezzo = largo ? 150 : 88;
-  const presi = [[W / 2 - mezzo, giu - (largo ? 130 : 100), W / 2 + mezzo, giu]], libero = b => !presi.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]);
+  const presi = [[W / 2 - mezzo, giu - (largo ? 130 : 100), W / 2 + mezzo, giu], [W * .255, giu - 44, W * .745, giu], ...[da, a].map(h => [P(h)[0] - 10, giu + 6, P(h)[0] + 10, giu + 22])], libero = b => !presi.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]);
   const w = largo ? 15 : 12;
   let testa = '', cometa = null;
   if (ora != null) {

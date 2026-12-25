@@ -14,7 +14,7 @@ function mondo({ tutti = false, v5 = true, tre = false } = {}) {
     esc: s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
     vociSezioni: () => [['oggi', 'Oggi', 'a', ''], ['prossimi', 'Prossimi 7 giorni', 'b', ''], ['calendario', 'Calendario', 'c', ''], ['compiti', 'Compiti', 'd', 7], ['abitudini', 'Abitudini', 'e', ''], ['feedback', 'Feedback', 'f', ''], ['chiudere', 'Da chiudere', 'g', '100+'], ['tag', 'Tag', 'h', '']] };
   vm.createContext(ctx);
-  vm.runInContext(AR + ';this.RA = RA; this.raCentroHtml = raCentroHtml;', ctx);
+  vm.runInContext(AR + ';this.RA = RA; this.raCentroHtml = raCentroHtml; this.raVoci = raVoci;', ctx);
   return ctx;
 }
 const voce = (ora, x) => ({ t: q(ora), f: q(ora) + 3600000, ora: ora.replace(/^0/, ''), titolo: 'PM · Persona <b>', conta: true, attr: 'data-evento="x"', ...x });
@@ -47,6 +47,16 @@ prova('il cielo: la cometa solo oggi, una stella per impegno, si allarga se serv
   assert.deepEqual({ ...W.raFascia(v, OGGI) }, { da: 7, a: 23 });
   assert.deepEqual({ ...W.raFascia([voce('05:30'), voce('23:30')], OGGI) }, { da: 5, a: 24 });
   assert.match(W.raCentroHtml(W.raCentro(v, OGGI, OGGI, q('13:00'))), /&lt;b&gt;/);
+});
+prova('un appuntamento detto al telefono (dalla coda) non è «fatto» finché non è passato, e non prende la fine della telefonata', () => {
+  Object.assign(W, { classeCat: () => '', segnoCoach: () => '', spaziDelGiorno: () => [], ricevutiDelGiornoMB: () => [] });
+  const e = { id: 't1', tipo_azione: 'Contatto', modalita: 'Telefonata', esito: 'PM Fissato', completata: true, inizio: '2026-12-25T10:00:00Z', fine: '2026-12-25T10:10:00Z', data_scelta: '2026-12-25T17:00:00Z', quando: '2026-12-25T17:00:00Z', contatti: { nome: 'Nora Bellini' } };
+  const [v] = W.raVoci([e], {});
+  assert.deepEqual([v.ora, v.fatto, v.conta, v.f, v.sotto], ['18:00', false, false, null, 'PM Fissato']);
+  assert.deepEqual(centro([v], '13:00'), ['Il prossimo è tra', '5 h']);
+});
+prova('i compleanni e gli altri riquadri del Giorno hanno un posto scritto per la classe che esce davvero', () => {
+  assert.match(PA, /<div class="ag-compleanni">/); assert.match(IDX, /\.ra-giorno \.ag-compleanni, \.ra-giorno \.ag-so-giorno \{ order: 4; \}/);
 });
 prova('la cosa che conta adesso: prima gli esiti mancanti, poi le conferme di oggi, poi niente se il prossimo è già nel cielo', () => {
   const a = { id: 'z1', tipo_azione: 'Piano Marketing', modalita: 'PM 1a1', inizio: '2026-12-24T17:00:00Z', contatti: { nome: 'Davide Corsi' } }, v = [voce('15:20')], ora = q('13:00');
