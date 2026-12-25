@@ -2318,7 +2318,7 @@ function apriObiettivi() {
   const sunti = () => velo.querySelectorAll('.ob-sez').forEach(sez => { sez.querySelector('.ob-sez-sunto').innerHTML = sez.querySelector('.ob-sez-corpo').hidden ? sunto(sez.dataset.sez) : ''; });
   // Verifica della Dashboard, tappa 4 (Ignazio 22/10/2026, «semplice, intuitivo e veloce»): le sezioni si aprono UNA alla volta (aprirne una chiude
   // le altre); all'apertura del foglio è aperta solo la prima con caselle ancora da scrivere, le altre chiuse con il loro sunto. Campi e salvataggio come prima.
-  const imposta = (b, apri) => { b.nextElementSibling.hidden = !apri; b.setAttribute('aria-expanded', String(apri)); const i = b.querySelector('i'); if (i) i.textContent = apri ? '⌃' : '⌄'; };
+  const imposta = (b, apri) => { b.nextElementSibling.hidden = !apri; b.setAttribute('aria-expanded', String(apri)); const i = b.querySelector('.ob-sez-dx i'); if (i) i.textContent = apri ? '⌃' : '⌄'; };
   const testate = [...velo.querySelectorAll('.ob-sez-testa')];
   testate.forEach(b => {
     b.onclick = () => {

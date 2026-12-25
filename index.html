@@ -3416,10 +3416,10 @@
   @media (max-width: 360px) { .rt-ag .a5-gr-apri b { font-size: 15.5px; } .rt-ag .a5-programma .a5-gr-apri { gap: 4px; } .rt-ag .a5-programma .a5-modo button { padding: 6px 7px; font-size: 12.5px; } .rt-ag .a5-gr { padding-left: 13px; padding-right: 13px; } .ra-altro strong { font-size: 13.5px; } .rt .ra-altro button { padding: 10px 9px; } .ra-altro button b { font-size: 20px; } .ra-centro b { font-size: 38px; } .rt-ag h1.ag-titolo { font-size: 21px; } }
   @media (min-width: 700px) {
     html:has(.rt-ag) .rt-ag .v5-testa { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; } .rt-ag .v5-su { margin: 0; padding-left: 0; padding-right: 0; }
-    html:has(.rt-ag .pn-lay) main { max-width: none; } .rt-ag .ra-cielo, .rt-ag.chiaro .ra-cielo { height: 330px; } .ra-centro b { font-size: 66px; } .ra-centro small, .ra-centro span { font-size: 17px; }
+    html:has(main .rt-ag .pn-lay) main { max-width: none; } .rt-ag .ra-cielo, .rt-ag.chiaro .ra-cielo { height: 330px; } .ra-centro b { font-size: 66px; } .ra-centro small, .ra-centro span { font-size: 17px; }
   }
   @media (min-width: 1000px) {
-    html:has(.rt-ag) main, html:has(.rt-ag) main:has(.wd-lay) { max-width: 1360px; } .rt-ag .wd-lay { margin-top: 0; gap: 26px; }
+    html:has(main .rt-ag) main, html:has(main .rt-ag) main:has(.wd-lay) { max-width: 1360px; } .rt-ag .wd-lay { margin-top: 0; gap: 26px; }
     .rt-ag .wd-centro > .a5-scale { max-width: 560px; margin-bottom: 12px; } .rt-ag .wd-centro > .ag-settimana { margin-bottom: 14px; } .rt-ag .wd-centro > .ag-settimana .freccia { color: var(--rt-tenue); }
     .ra-giorno { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 22px; align-items: start; } .ra-a, .ra-b { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   }
@@ -3526,6 +3526,46 @@
     .rl-scelto .rl-scritta { display: none; } .rt .rl-nome { position: static; transform: none; display: block; width: 100%; min-height: 64px; margin: 4px 0 12px; } .rt-ls.chiaro .rl-nome { width: calc(100% - 28px); margin: 4px 14px 0; }
     .rt .rl-riprendi { display: block; padding: 18px; } .rl-riprendi h2 { font-size: 24px; margin: 3px 0 6px; } .rl-riprendi .rt-tasti { display: flex; } .rt .rl-riprendi .rt-tasti > button { margin: 0; padding: 0 14px; min-height: 48px; background: var(--rt-az-tasto); font-size: 15px; } .rt .rl-riprendi .rt-si { min-height: 48px; }
   }
+
+  /* ── Le finestre sopra le pagine con la veste de «La rotta» (Ignazio 25/12/2026). `.rf` la mette vestiFinestra (pagina-rotta.js) su ogni `.velo`, insieme a
+     `.rt .rt-ag`, che danno colori e caratteri: qui solo la cornice e ciò che nelle finestre ha un colore suo. Giallo: il tasto che conferma. ── */
+  .velo.rf { background: rgba(5,9,28,.72); } .velo.rf.chiaro { background: rgba(12,20,48,.5); }
+  .rf > .foglio, .rf > .riquadro-ob { background: var(--rt-pan); color: var(--rt-testo); box-shadow: 0 24px 60px rgba(5,9,28,.4); } .rf.scuro > .foglio, .rf.scuro > .riquadro-ob { box-shadow: 0 0 0 1px #3A4888, 0 24px 60px rgba(0,0,0,.5); }
+  .rf > .foglio.mc { background: #F1F4FC; } .rf.scuro > .foglio.mc { background: #141C46; } .rf.scuro > .foglio.mc.rifl { background: color-mix(in srgb, var(--tipo) 12%, #141C46); }
+  .rf .foglio h3, .rf .mc-testa b, .rf .an-testa h3 { font-family: var(--rt-titoli); font-weight: 800; letter-spacing: -.02em; color: var(--rt-testo); } .rf .foglio h3 { font-size: 22px; line-height: 1.15; } .rf .mc-testa b { font-size: 20px; }
+  .rf .mc-t, .rf .fi-tit { font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--rt-tenue); }
+  .rf .primario { background: #FFC94A; color: #16204B; font-weight: 700; } .rf .primario:disabled { opacity: 1; background: var(--rt-tasto); color: var(--rt-tenue); }
+  .rf .mc-fondo { background: var(--rt-pan); box-shadow: 0 -1px 0 var(--rt-linea); } .rf.scuro .mc-fondo { background: #0C1430; }
+  .rf :is(input, select, textarea) { color: var(--rt-testo); } .rf :is(input, textarea)::placeholder { color: var(--rt-tenue); opacity: .8; } .rf.scuro :is(select, option) { background-color: var(--rt-pan); }
+  /* dove lo scelto è «fondo del testo, scritta bianca» la scritta segue: di notte il fondo è bianco */
+  .rf :is(.numeri button.scelto, .vn-quando button.scelto, .vn-mesi button.scelto, .pf-scelte button.scelto, .rp-periodi button.scelto, .gp-obiettivi button.scelto, .cn.spuntata .cn-spunta, label.rb-file, .sv-ico, .nuovo-wes button) { background: var(--rt-az); border-color: var(--rt-az); color: var(--rt-az-testo); }
+  .rf.scuro :is(.ts-pastiglia, .cn-pastiglia, .rc-pastiglia) { color: #0C1430; }
+  .rf.toast, .rf.avviso-ricevuto { background: var(--rt-az); color: var(--rt-az-testo); } .rf.toast button { color: inherit; }
+  html:has(.velo.rf.scuro) .segnala-bottone.in-foglio { background: #26326A; color: #fff; border-color: transparent; }
+  /* colori che fuori dalle finestre non servono ancora: i quattro gruppi dei numeri, le zone, i brand, i Segni Vitali */
+  .rf.scuro { --gr-crescita: #C3A8FF; --gr-crescita-tinta: #342F72; --gr-segni: #6FD39A; --gr-segni-tinta: #1D4640; --gr-volume-tinta: #2B3C82; --gr-azione-tinta: #4A3346; --az-appuntamento: #C3A8FF;
+    --z-training: #C3A8FF; --z-materiale: #A9B0FF; --z-check: #5FD0D8; --z-clienti: #E8B33A; --z-contatti: #FF9A5C; --z-segni: #FF8FA6; --z-mappa: #7C9DFF; --z-report: #A3ACC0; --bbs: #9DBBFF; --bbs-tinta: #2A3D83; --wes: #FF9A93; --cep: #6FD39A; }
+  .rf .foglio :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea, select) { background-color: var(--sfondo); border-color: var(--rt-linea); font-family: inherit; }
+  .rf .foglio textarea { border-width: 1px; border-style: solid; border-radius: var(--raggio-bottone); padding: 12px; } .rf :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: #FFC94A; }
+  .rf .foglio :is(input, textarea, select, button, a, [tabindex]):focus-visible { outline: 2px solid #8FA2F0; outline-offset: 1px; }
+  .rf .trn-ses-fondo button.primario { background: #FFC94A; } .rf .trn-risposte button small { display: block; font-size: 13px; color: var(--rt-tenue); }
+  .rf.scuro :is(.trn-icona, .trn-foglio .trn-pastiglia, .an-tondo) { background: color-mix(in srgb, var(--col, var(--gr-crescita)) 65%, #fff); color: #0C1430; } .rf.scuro .foglio.trn-foglio { border-top-color: color-mix(in srgb, var(--col) 65%, #fff); }
+  .rf.scuro :is(.cch-av, .strada .st-tondo, .na5-chi .ts-pastiglia, .fi-persona .ts-pastiglia, .sv-targa.on, .sv-chip.on, .mp-sv span.on, .rifl .cch-mio .cch-bolla, .cch-risposte button.cch-on, .ckr.fatta .ck-n, .ck-core.fatta > b, .sh-ok.si, .na-albero button.lei, .na-albero button.lei :is(small, i)) { color: #0C1430; }
+  .rf.scuro .vn-brand-scelta button:not(.scelto) { color: #fff; } .rf.scuro .vn-brand-scelta button { border-color: color-mix(in srgb, var(--col) 70%, #fff); }
+  .rf.scuro :is(.na5-nuova, .vn5-sconti) { background: #443E4B; color: #E8B33A; } .rf.scuro .vn5-apri { color: #E8B33A; } .rf.scuro .mt-testo mark { background: #6B5A1E; }
+  .rf .sv { background: #0C1430; margin-top: 14px; --testo: #fff; --testo-soft: #B4BEE4; --testo-tenue: #B4BEE4; --grigio: #B4BEE4; --bbs: #9DBBFF; --wes: #FF9A93; --cep: #6FD39A; --gr-azione: #FF9A5C; }
+  .rf .foglio .sv h3 { color: #fff; } .rf .na-albero button.spento, .rf .na-albero button.spento small { color: var(--rt-tenue); }
+  .rf.chiaro #cf-si[style] { color: #fff; } .rf .ob-riepilogo { background: #F1F4FC; } .rf.scuro .ob-riepilogo { background: #141C46; } .rf .ob-livelli .traguardo small { opacity: 1; }
+  .rf .na5-piu { flex-wrap: wrap; } .rf .na5-piu small { flex-basis: 100%; }
+  /* il menu e il mese dell'Agenda, che entrano di lato */
+  .rf > :is(.ag-lato, .mb-pannello) { background: #F1F4FC; color: var(--rt-testo); } .rf.scuro > :is(.ag-lato, .mb-pannello) { background: #141C46; }
+  .rf .ag-lato :is(button.si, button[data-scala].si) { background: #26326A; color: #fff; box-shadow: inset 0 0 0 2px #FFC94A; } .rf .ag-lato button.si small { color: #C6CFF3; } .rf .ag-lato button[data-scala] > svg.ic { background: var(--rt-tasto); color: var(--rt-testo); }
+  .rf .ag-lato :is(.mb-programma, button.mb-core) { background: var(--rt-pan); border-color: var(--rt-linea); color: var(--rt-testo); } .rf .ag-lato :is(.mb-programma, button.mb-core) svg.ic { color: var(--rt-tenue); } .rf .mb-prog-fatti i { background: var(--rt-az); color: var(--rt-az-testo); }
+  .rf .ag-lato .mb-programma button.mb-prog-bottone, .rf .ag-lato .mb-programma button.mb-prog-bottone svg.ic { background: #FFC94A; color: #16204B; }
+  .rf .sp-comandi button { background: var(--sfondo); color: var(--rt-testo); } .rf.scuro .trn-dove { color: color-mix(in srgb, var(--col) 45%, #fff); } .rf .foglio p a, .rf .pv-foglio a { color: var(--blu); }
+  .rf .sp-comandi button { border: 0; border-radius: 12px; min-height: 44px; padding: 0 14px; } .rf .foglio textarea { width: 100%; } .rf .mc-testa { margin-bottom: 8px; } .rf .trn-corr .trn-chiede { margin-top: 4px; }
+  .rf.pn-fantasma { background: var(--rt-pan); color: var(--rt-testo); border-color: #FFC94A; }   /* il nome che si trascina nell'Agenda */
+  @media (max-width: 360px) { .rf .foglio h3 { font-size: 20px; } .rf .mc-testa b { font-size: 18px; } }
 </style>
 </head>
 <body>
