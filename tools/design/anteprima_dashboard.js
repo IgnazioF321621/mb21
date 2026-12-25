@@ -82,6 +82,7 @@ const stato = {
 };
 // il codice: la pagina intera + i pezzi di index.html che usa
 const pezzi = [
+  require(path.join(BASE, 'tools/banco/finti_segni.js')).SEGNI,   // i segni che valgono su tutti i dispositivi (pagina-allinea.js), senza la rete
   fra('const CLASSI_CAT = {', '\nfunction classeCat'), riga('function classeCat'), riga('function ic('), riga('function escIcone'), funzione('esc'),
   riga('function iniziali('), funzione('tendina5Html'), funzione('collegaTendine5'), riga('const titoloEsito'), riga('const etichettaEsito'), funzione('tendinaEsitiHtml'), funzione('centesimi'), funzione('dataEstesa'), riga('const nomeDi'),
   riga('function percheHtml(codice, valori)'),   // il «Perché?» della nota 048 (dalla nota 076 il solo percheHtml: i «Perché iniziare» sono percheIniziareHtml)

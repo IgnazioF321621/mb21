@@ -32,18 +32,14 @@ function coloreBarra() {
 }
 if (typeof MutationObserver === 'function' && typeof app !== 'undefined' && app instanceof Node) new MutationObserver(coloreBarra).observe(app, { childList: true });
 
-// ── «Più tardi» (torna fra 2 ore) e «Ignora» (per oggi): solo su questo dispositivo e solo per la proposta in primo piano; nel database non si scrive
+// ── «Più tardi» (torna fra 2 ore) e «Ignora» (per oggi): solo per la proposta in primo piano, su tutti i dispositivi (segni, pagina-allinea.js, Ignazio 25/12/2026). Nella scheda non si scrive
 // niente e la persona resta nei Contatti del giorno (per rimandarla a un altro giorno c'è «Non ora», lì). Si tengono solo i codici, mai i nomi. ──
-const CHIAVE_SALTATE = 'mb21_rotta_saltate', PIU_TARDI_MS = 2 * 3600000;
-function leggiSaltate() {
-  try { const x = JSON.parse(localStorage.getItem(CHIAVE_SALTATE)); return x && x.giorno === ST.oggi && x.di === visto().id ? x.voci : {}; } catch (e) { return {}; }
-}
-const saltateAdesso = () => Object.entries(leggiSaltate()).filter(([, fino]) => !fino || fino > Date.now()).map(([k]) => k);
+const PIU_TARDI_MS = 2 * 3600000;
+const inizioSaltate = () => `salta|${visto().id || chiSegna()}|`;
+const saltateAdesso = () => Object.entries(segniDi(inizioSaltate(), MB21Coda.oggiRoma())).filter(([, fino]) => !fino || fino > Date.now()).map(([k]) => k);
 function saltaProposta(chiave, perOggi, ridisegna = disegnaOggi) {   // l'Agenda passa il suo disegno
   const metti = si => {
-    const voci = { ...leggiSaltate() };
-    if (si) voci[chiave] = perOggi ? 0 : Date.now() + PIU_TARDI_MS; else delete voci[chiave];
-    try { localStorage.setItem(CHIAVE_SALTATE, JSON.stringify({ giorno: ST.oggi, di: visto().id, voci })); } catch (e) { /* vale fino al prossimo disegno */ }
+    mettiSegni([inizioSaltate() + chiave], !si ? null : perOggi ? 0 : Date.now() + PIU_TARDI_MS, MB21Coda.oggiRoma());
     ridisegna();
   };
   metti(true);
