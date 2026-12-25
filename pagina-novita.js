@@ -10,7 +10,7 @@ function versione() {
 
 // ── «C'È UNA VERSIONE PIÙ RECENTE» (cantiere 28 lavoro 4, Ignazio 18/09) ──
 // All'apertura la pagina è già l'ultima (sw.js: prima la rete). Chi la tiene aperta per giorni resta indietro: quando l'app
-// torna in primo piano (al massimo ogni 30 minuti) si rilegge la pagina pubblicata e si confronta la sua APP_VERSION con
+// torna in primo piano, e finché resta in vista, si rilegge la pagina pubblicata e si confronta la sua APP_VERSION con
 // quella del dispositivo; se è più nuova si apre il foglio per aggiornare. Offline o errore: non succede niente.
 
 async function ultimaVersione() {
@@ -32,9 +32,28 @@ function foglioVersione(ultima) {
   velo.querySelector('#vr-si').onclick = () => location.reload();
 }
 
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !ST.utente || Date.now() - VER.controllata < 30 * 60000) return;
+// Sul Mac (Ignazio 25/12/2026: «nella pagina Mac non spunta») la finestra resta aperta e in vista tutto il giorno: non «torna in primo piano» e il
+// controllo non partiva mai. Ora si guarda anche quando si clicca di nuovo sulla finestra e, finché è in vista, da sola; al massimo ogni 5 minuti
+// (prima 30: un'uscita appena pubblicata restava nascosta). Se il file non è cambiato GitHub risponde «uguale» senza rimandarlo; Supabase non c'entra.
+const VER_OGNI = 5 * 60000;
+
+// Si sta scrivendo (cursore in un campo con del testo) o c'è un foglio aperto: l'avviso partito da solo aspetta il giro dopo.
+// Un campo vuoto non conta: l'Agenda ci rimette il cursore da sola e l'avviso resterebbe fermo per ore.
+const CAMPI_TESTO = 'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="tel"], input[type="email"], input[type="url"]';
+function occupato() {
+  if (document.querySelector('.velo')) return true;
+  const f = document.activeElement;
+  return !!f && (f.isContentEditable ? !!f.textContent.trim() : f.matches(CAMPI_TESTO) && !!f.value);
+}
+
+async function controllaVersione(daSolo) {
+  if (document.visibilityState !== 'visible' || !ST.utente || Date.now() - VER.controllata < VER_OGNI || (daSolo && occupato())) return;
   VER.controllata = Date.now();
   const ultima = await ultimaVersione();
-  if (MB21Novita.piuRecente(ultima, APP_VERSION) && ultima !== VER.rimandata) foglioVersione(ultima);
-});
+  if (!MB21Novita.piuRecente(ultima, APP_VERSION) || ultima === VER.rimandata) return;
+  if (daSolo && occupato()) { VER.controllata = 0; return; }   // ha cominciato a scrivere intanto: si riprova al giro dopo
+  foglioVersione(ultima);
+}
+document.addEventListener('visibilitychange', () => controllaVersione(false));
+window.addEventListener('focus', () => controllaVersione(true));
+setInterval(() => controllaVersione(true), 60000);
