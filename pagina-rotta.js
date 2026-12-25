@@ -27,7 +27,7 @@ async function scegliAspetto() {
 }
 // Il colore della barra del telefono segue la pagina: blu notte qui, quello di sempre nelle altre
 function coloreBarra() {
-  const m = document.querySelector('meta[name="theme-color"]'), qui = app.querySelector('.rt');
+  const m = document.querySelector('meta[name="theme-color"]'), qui = paginaRotta();
   if (m) m.setAttribute('content', !qui ? '#EFF1F5' : qui.classList.contains('chiaro') ? '#F1F4FC' : '#0C1430');
 }
 if (typeof MutationObserver === 'function' && typeof app !== 'undefined' && app instanceof Node) new MutationObserver(coloreBarra).observe(app, { childList: true });
@@ -36,8 +36,10 @@ if (typeof MutationObserver === 'function' && typeof app !== 'undefined' && app 
 // prende la veste della pagina che ha sotto: sopra una pagina con la grafica nuova è scura o chiara come lei, sopra una ancora vecchia resta bianca. Si fa qui, in un
 // punto solo, quando la finestra entra nella pagina (prima che si veda): chi le apre non cambia. Lo stile è `.rf` in index.html. ──
 const FINESTRE_ROTTA = true;
+// Chi porta la veste nella pagina: un `.rt` dentro #app o, nelle pagine senza un disegno loro, #app stesso (pagina-veste-rotta.js)
+function paginaRotta() { return app.querySelector('.rt') || (String(app.className).split(' ').includes('rt') ? app : null); }
 function vestiFinestra(el) {
-  const qui = FINESTRE_ROTTA && el.nodeType === 1 && el.matches('.velo, .toast, .avviso-ricevuto, .pn-fantasma') && app.querySelector('.rt');
+  const qui = FINESTRE_ROTTA && el.nodeType === 1 && el.matches('.velo, .toast, .avviso-ricevuto, .pn-fantasma') && paginaRotta();
   if (qui) el.classList.add('rt', 'rt-ag', 'rf', qui.classList.contains('chiaro') ? 'chiaro' : 'scuro');
 }
 if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && typeof Node === 'function' && document.body instanceof Node) new MutationObserver(m => m.forEach(x => x.addedNodes.forEach(vestiFinestra))).observe(document.body, { childList: true });
