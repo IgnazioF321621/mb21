@@ -17,7 +17,7 @@ function prova(nome, fn) { coda.push([nome, fn]); }
 
 prova('092: nel Check niente più card del percorso (né il suo mese ‹ ›): in cima la riga «Il percorso ›»; con «Tutti» niente', () => {
   const check = pezzo(IDX, 'function disegnaCheck()');
-  assert.match(check, /<h1>Check<\/h1>\$\{partnerSelect\(\)\}\$\{rigaPercorsoCheck\(\)\}/);
+  assert.match(check, /`\$\{testaNumeri\(true\)\}\$\{rigaPercorsoCheck\(\)\}/);
   assert.doesNotMatch(IDX, /function lc1Html|lc1Html\(|ck-mese-prima|ck-mese-dopo|meseCard|CK\.aperti/);
   const riga = pezzo(IDX, 'function rigaPercorsoCheck()');
   assert.match(riga, /if \(vediTutti\(\)\) return '';/);

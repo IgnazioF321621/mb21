@@ -122,7 +122,8 @@ prova('081 (2): la freccia del Check dice da dove si arriva («‹ Volume» dall
   delete ctx.ST.tab;   // la pagina resta il Check per le prove dopo (con «oggi» il Modulo Core letto ridisegnerebbe la Dashboard)
   assert.match(disegna(), /‹ Oggi</);   // v5: «Oggi» al posto della Dashboard
   // la stessa freccia anche mentre carica e se non si carica
-  assert.equal((SORGENTE.match(/\$\{indietroCheck\(\)\}<h1>Check<\/h1>/g) || []).length, 3);
+  assert.equal((SORGENTE.match(/\$\{indietroCheck\(\)\}<h1>Check<\/h1>/g) || []).length, 1);   // dal 25/12 in testaNumeri, usata tre volte (pagina-check-rotta.js)
+  assert.equal((SORGENTE.match(/\$\{testaNumeri\((true)?\)\}/g) || []).length, 3);
   assert.doesNotMatch(SORGENTE, /id="ck-indietro">‹ Dashboard/);
 });
 
