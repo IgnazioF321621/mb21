@@ -39,12 +39,12 @@ function leggiSaltate() {
   try { const x = JSON.parse(localStorage.getItem(CHIAVE_SALTATE)); return x && x.giorno === ST.oggi && x.di === visto().id ? x.voci : {}; } catch (e) { return {}; }
 }
 const saltateAdesso = () => Object.entries(leggiSaltate()).filter(([, fino]) => !fino || fino > Date.now()).map(([k]) => k);
-function saltaProposta(chiave, perOggi) {
+function saltaProposta(chiave, perOggi, ridisegna = disegnaOggi) {   // l'Agenda passa il suo disegno
   const metti = si => {
     const voci = { ...leggiSaltate() };
     if (si) voci[chiave] = perOggi ? 0 : Date.now() + PIU_TARDI_MS; else delete voci[chiave];
     try { localStorage.setItem(CHIAVE_SALTATE, JSON.stringify({ giorno: ST.oggi, di: visto().id, voci })); } catch (e) { /* vale fino al prossimo disegno */ }
-    disegnaOggi();
+    ridisegna();
   };
   metti(true);
   mostraToast(perOggi ? 'Messa da parte per oggi' : 'Torna fra 2 ore', () => metti(false), () => metti(true));

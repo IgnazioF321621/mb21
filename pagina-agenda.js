@@ -12,6 +12,8 @@ const LIMITE_SENZA_ESITO = 50;   // quanti «senza esito» si leggono; se sono t
 const AG = { telAperti: new Set(), giorno: null, settimana: [], azioni: [], passati: [], aperta: null, telefonate: null, vista: null, portato: null, cose: [], legame: null, filtro: '' };
 
 
+// Attesa ed errori con gli stessi colori della pagina («La rotta»), senza il lampo bianco
+const vesteAgenda = html => (typeof agRotta === 'function' && agRotta() ? `<div class="rt rt-ag ${aspettoAdesso()}">${html}</div>` : html);
 async function apriAgenda(giorno) {
   // nota Pagine 215 (Ignazio 29/11: dai Giorni il tocco «mi riporta nella schermata giorno»): nella vista Giorni un giorno già tra le colonne non le sposta
   // (dopo un foglio, un esito o uno spostamento nello stesso tratto si resta con le stesse colonne); un giorno fuori le fa partire da lì, come prima
@@ -23,11 +25,11 @@ async function apriAgenda(giorno) {
   if (vistaSezione()) AG.giorno = AG.oggiVisto;   // nota 218: Prossimi, Compiti e Da chiudere partono sempre da oggi
   // nota Pagine 215: «Carico l'Agenda…» solo se MB Plan non è già sullo schermo (qualsiasi vista: il titolo .sc-titolo c'è in tutte). Prima guardava solo la
   // striscia della settimana del Giorno: nei Giorni e nella Settimana, dopo ogni trascinamento, la pagina (con le frecce ↶ ↷) spariva per la rilettura
-  if (!app.querySelector('.ag-settimana, .sc-titolo')) app.innerHTML = `<h1>Agenda</h1><div class="vuoto">Carico l'Agenda…</div>`;
+  if (!app.querySelector('.ag-settimana, .sc-titolo')) app.innerHTML = vesteAgenda(`<h1>Agenda</h1><div class="vuoto">Carico l'Agenda…</div>`);
   try { await caricaAgenda(); }
   catch (e) {
     console.error('[MB21] MB Plan', e);
-    app.innerHTML = `<h1>Agenda</h1><div class="avviso">Non riesco a caricare l'Agenda. Controlla la connessione e riprova.<br><small>${esc(String(e && e.message || e))}</small></div>${versione()}`;
+    app.innerHTML = vesteAgenda(`<h1>Agenda</h1><div class="avviso">Non riesco a caricare l'Agenda. Controlla la connessione e riprova.<br><small>${esc(String(e && e.message || e))}</small></div>${versione()}`);
     return;
   }
   if (mia !== AG.richiesta) return;
@@ -35,7 +37,7 @@ async function apriAgenda(giorno) {
   try { disegnaAgenda(); }
   catch (e) {
     console.error('[MB21] MB Plan disegno', e);
-    app.innerHTML = `<h1>Agenda</h1><div class="avviso">L'Agenda non riesce a disegnare la pagina.<br><small>${esc(String(e && e.message || e))}</small></div>${versione()}`;
+    app.innerHTML = vesteAgenda(`<h1>Agenda</h1><div class="avviso">L'Agenda non riesce a disegnare la pagina.<br><small>${esc(String(e && e.message || e))}</small></div>${versione()}`);
   }
 }
 
@@ -171,6 +173,8 @@ function cambiaVista(v) {
 // Verifica Agenda P2 (Ignazio 23/10): oggi UNA pastiglia «Chi sento oggi? N» al posto di contatti, riordini e conferme: porta all'elenco
 // unico della Dashboard («Chi sento oggi?», tappe 5-8). N = le righe ancora aperte di `elencoDiOggi()` (lo stesso conto della Dashboard);
 // se la Dashboard non è ancora stata letta oggi il numero non c'è. Un giorno che deve venire: «N in coda» com'era (apre i nomi).
+// La veste de «La rotta» (Ignazio 25/12/2026): pagina-agenda-rotta.js, se c'è ed è accesa
+const inRotta = () => typeof agRotta === 'function' && agRotta();
 function richiamiAgenda(oggi) {
   const voci = [];
   const t = AG.telefonate;
@@ -181,6 +185,7 @@ function richiamiAgenda(oggi) {
   } else if (t && t.inCoda && t.inCoda.length) voci.push(['ag-in-coda', 'telefonate', 'telefonate', `<b>${t.inCoda.length}</b> in coda`]);
   // P3 (Ignazio 23/10): «N senza esito» non sta più qui: gli appuntamenti senza esito sono in «Da chiudere» del Programma della settimana
   if (!voci.length) return '';
+  if (typeof agRotta === 'function' && agRotta()) return raRichiami(voci);
   return `<div class="ag-rich">${voci.map(([id, tinta, icona, testo]) =>
     `<button id="${id}" class="${tinta}">${ic(icona)}<span>${testo}</span></button>`).join('')}</div>`;
 }
@@ -687,17 +692,22 @@ function giornoV5Html(eventi, opz, oggi) {
   const modo = tre ? 'elenco' : modoProgramma();   // sul computer la Timeline sta già nella colonna destra
   const interruttore = tre ? '' : interruttoreProgramma(modo);
   h += gruppoV5('programma', 'var(--z-agenda)', 'In programma', quanti, modo === 'timeline' ? `<div class="a5-crono">${grigliaGiorno(eventi, opz)}</div>` : impegniHtml(elenco, opz), interruttore);
+  return h + compitiV5(oggi) + daSeguireV5(oggi);
+}
+function compitiV5(oggi) {
+  const A = MB21Agenda;
   // Da fare: solo le cose del giorno (MB21Agenda.coseDelGiorno, come prima) e «+ Una cosa da fare» che apre il campo di sempre. Niente settimana
   // ripiegata in cima (Ignazio 26/10: «dove c'è il giorno compaiono i da fare del giorno»): quelle della settimana stanno nella Settimana
   const cose = A.coseDelGiorno(AG.cose, AG.giorno, oggi), restano = cose.filter(c => !c.fatto_il).length;
   const gg = g => `${Number(g.slice(8))}/${Number(g.slice(5, 7))}`;
   const piu = AG.cosaAperta === AG.giorno ? nuovaCosaHtml('giorno', MB21Agenda.SEGNAPOSTO_COMPITO) : '<button class="link a5-cosa-piu" id="a5-cosa-piu">+ Un compito</button>';
-  h += gruppoV5('fare', '#1F7A30', 'Compiti', restano, `<div class="ag-foglio">${righeCoseHtml(cose, c => (c.riportata ? `da ${gg(c.riportata)}` : ''), 'giorno')}${piu}
+  return gruppoV5('fare', '#1F7A30', 'Compiti', restano, `<div class="ag-foglio">${righeCoseHtml(cose, c => (c.riportata ? `da ${gg(c.riportata)}` : ''), 'giorno')}${piu}
     ${AG.cosePiuVecchie && !AG.tutteLeCose ? '<button class="link" id="ag-vedi-tutto">Ci sono compiti più vecchi di un anno · Vedi tutto</button>' : ''}</div>`);
+}
+function daSeguireV5(oggi) {
   // Da seguire (oggi): le tracce condivise e il mio percorso, gli stessi pezzi e tasti di prima (pagina-sharing.js)
   const tracce = AG.giorno === oggi && typeof tracceHtml === 'function' ? tracceHtml() : '', percorso = AG.giorno === oggi && typeof mioPercorsoHtml === 'function' ? mioPercorsoHtml() : '';
-  if (tracce || percorso) h += gruppoV5('seguire', '#7C3AED', 'Da seguire', TRC.righe.length + (MIO.righe || []).filter(r => !r.ascoltata).length, `<div class="da-seguire">${tracce}${percorso}</div>`);
-  return h;
+  return !tracce && !percorso ? '' : gruppoV5('seguire', '#7C3AED', 'Da seguire', TRC.righe.length + (MIO.righe || []).filter(r => !r.ascoltata).length, `<div class="da-seguire">${tracce}${percorso}</div>`);
 }
 function collegaGiornoV5(eventi) {
   app.querySelectorAll('[data-chiudere]').forEach(b => { b.onclick = () => {
@@ -744,10 +754,14 @@ function disegnaAgenda() {
     ${testaScala(AG.giorno !== oggi, striscia)}
     <h1 class="ag-titolo sc-giorno sc-titolo">${ic('scala-giorno')}<button class="ag-mese ag-titolo-giorno">${esc(titoloG)} ▾<input type="date" id="ag-scegli" value="${AG.giorno}"></button></h1>
     ${partnerSelectAgenda()}`;
-  html += richiamiAgenda(oggi) + compleanniHtml(oggi);   // L10: chi compie gli anni oggi
-  html += senzaOraGiornoHtml();   // Ignazio 28/11/2026: le telefonate senza orario del giorno
+  const rotta = inRotta();   // «La rotta»: il cielo della giornata, la cosa che conta adesso e poi gli stessi gruppi (giornoRottaHtml)
+  if (!rotta) html += richiamiAgenda(oggi) + compleanniHtml(oggi);   // L10: chi compie gli anni oggi
+  if (!rotta) html += senzaOraGiornoHtml();   // Ignazio 28/11/2026: le telefonate senza orario del giorno
   const tre = largo();   // l'Agenda a tre colonne (schermo largo); la Settimana è già uscita sopra (disegnaSettimana)
-  if (giornoV5()) html += giornoV5Html(eventi, opz, oggi);   // v5 (nota 098): i quattro gruppi; la Timeline è nel gruppo «In programma», niente cassetto
+  if (rotta) {
+    const corpo = giornoRottaHtml(eventi, opz, oggi);
+    html = html.replace(/<h1 class="ag-titolo[\s\S]*?<\/h1>/, x => `<div class="ra-testa">${x}${RA.conto ? `<span class="ra-conto">${RA.conto}</span>` : ''}</div>`) + corpo;
+  } else if (giornoV5()) html += giornoV5Html(eventi, opz, oggi);   // v5 (nota 098): i quattro gruppi; la Timeline è nel gruppo «In programma», niente cassetto
   else {
     // la pagina formato NotePlan (cantiere 41): gli impegni in una card, sotto il foglio del giorno, in fondo il cassetto «Timeline»
     html += impegniHtml(eventi, opz);
@@ -768,6 +782,7 @@ function disegnaAgenda() {
   collegaCose(oggi);
   collegaDaSeguireAgenda();
   if (giornoV5()) collegaGiornoV5(eventi);
+  if (rotta) { raCollega(); raMuovi(); }
   if (!tre) {
     const sx = document.getElementById('mb-ling-sx'), dx = document.getElementById('mb-ling-dx');
     if (sx) sx.onclick = menuAgenda;
@@ -1071,7 +1086,7 @@ function vociSezioni() {
 }
 // iPhone e iPad in verticale: la fila di pastiglie nella testata (testaAgendaV5, pagina-oggi.js)
 function sezioniWdHtml() {
-  if (barraLato()) return '';
+  if (barraLato() || inRotta()) return '';   // «La rotta»: le sezioni sono le tessere in fondo (raAltro)
   const su = sezioneAttiva();
   return `<div class="wd-chips" role="tablist" aria-label="Sezioni dell'Agenda">${vociSezioni().map(([k, t, i, n]) =>
     `<button data-wd-sezione="${k}"${k === su ? ' class="scelta" aria-selected="true"' : ''}>${ic(i)}<span>${esc(k === 'prossimi' ? 'Prossimi' : t)}</span>${n ? `<b>${n}</b>` : ''}</button>`).join('')}</div>`;
@@ -1084,15 +1099,19 @@ function barraWdHtml() {
 }
 // Tutte le viste scrivono la pagina da qui: poi, se c'è posto, la barra a sinistra (i tasti li collega collegaAgenda, come quelli della testata)
 function scriviAgenda(html) {
-  app.innerHTML = html + versione();
+  const rotta = inRotta();
+  app.innerHTML = rotta ? `<div class="rt rt-ag ${aspettoAdesso()} ra-v-${AG.vista}">${html}${barraLato() ? '' : raAltro()}</div>${versione()}` : html + versione();
+  if (rotta) coloreBarra();
   if (!barraLato()) return;
-  const testa = [...app.children].find(x => x.classList.contains('v5-testa'));
+  const radice = rotta ? app.querySelector('.rt-ag') : app;
+  const testa = [...radice.children].find(x => x.classList.contains('v5-testa'));
   const lay = document.createElement('div');
   lay.className = 'wd-lay' + (vistaSezione() ? ' wd-sez' : '');
   lay.innerHTML = `<aside class="wd-barra" aria-label="Sezioni dell'Agenda">${barraWdHtml()}</aside><div class="wd-centro"></div>`;
   const centro = lay.lastElementChild;
-  [...app.children].filter(x => x !== testa && !x.classList.contains('versione')).forEach(x => centro.appendChild(x));
-  if (testa) testa.after(lay); else app.prepend(lay);
+  [...radice.children].filter(x => x !== testa && !x.classList.contains('versione')).forEach(x => centro.appendChild(x));
+  if (rotta && testa) [testa.querySelector('.ag-settimana'), testa.querySelector('.a5-scale')].forEach(x => { if (x) centro.prepend(x); });   // le scale e i giorni stanno sopra quello che comandano
+  if (testa) testa.after(lay); else radice.prepend(lay);
 }
 function vaiSezione(k) {
   const oggi = MB21Coda.oggiRoma();
@@ -3532,6 +3551,7 @@ function collegaAgenda(eventi) {
   su('ag-cerca', foglioCercaAgenda);   // v5: la lente della testata (nota 098)
   collegaSezioni(app);   // nota 218: la barra delle sezioni (o le pastiglie) e «Cerca… ⌘K»
   // v5 (testaAgendaV5): «‹ Oggi», il feedback, Giorno · Settimana · Mese · Anno (cambiaVista, come dal menu)
+  su('ag-torna', () => vaiSezione('oggi'));   // «La rotta»: da una sezione si torna al Giorno di oggi
   su('v5-indietro', () => { ST.tab = 'oggi'; LS.ritorno = null; vaiAlPrimoLivello(); mostraTab(); window.scrollTo(0, 0); });
   su('o5-feedback', () => foglioSegnala());
   app.querySelectorAll('[data-a5-modo]').forEach(b => { b.onclick = () => {   // v5: Elenco · Timeline (Giorno e Settimana)

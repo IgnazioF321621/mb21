@@ -43,7 +43,7 @@ prova('2 · La freccia ↶ è pronta prima della rilettura: spostamento (foglio 
 });
 
 prova('2 · Durante la rilettura niente «Carico l\'Agenda…» se MB Plan è già sullo schermo, in qualsiasi vista', () => {
-  assert.match(pezzo(PA, 'async function apriAgenda'), /if \(!app\.querySelector\('\.ag-settimana, \.sc-titolo'\)\) app\.innerHTML = `<h1>Agenda<\/h1><div class="vuoto">Carico l'Agenda…<\/div>`;/);
+  assert.match(pezzo(PA, 'async function apriAgenda'), /if \(!app\.querySelector\('\.ag-settimana, \.sc-titolo'\)\) app\.innerHTML = vesteAgenda\(`<h1>Agenda<\/h1><div class="vuoto">Carico l'Agenda…<\/div>`\);/);
   assert.match(PA, /<h1 class="ag-titolo sc-titolo">/);   // i Giorni hanno il titolo .sc-titolo
 });
 
