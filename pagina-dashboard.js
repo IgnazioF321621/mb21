@@ -91,7 +91,7 @@ function altriCodaHtml() {
 // com'è finché i dati non sono arrivati; se intanto si tocca qualcosa, si apre un foglio o si cambia pagina non si ridisegna (→ false: si riprova dopo).
 async function caricaOggi(quieta) {
   quieta = quieta === true;
-  const partita = Date.now(), lascia = () => quieta && (ST.tab !== 'oggi' || !['home', 'oggi'].includes(LV.vista) || allineaAspetta(partita));
+  const partita = Date.now(), avevaDati = !!DS.dati, lascia = () => quieta && (ST.tab !== 'oggi' || !['home', 'oggi'].includes(LV.vista) || allineaAspetta(partita));
   if (typeof leggiSchedeConCodice === 'function') leggiSchedeConCodice();   // nota 196: chi è «Partner ⏸ Inattivo» (una lettura per sessione)
   const oggi = MB21Coda.oggiRoma();
   if (dashFresca(oggi)) return disegnaOggi();
@@ -157,6 +157,7 @@ async function caricaOggi(quieta) {
   PRE.dati = null;   // da qui in poi ogni lettura torna alla rete (dopo un esito, una conferma, un ritorno sulla Dashboard scaduta)
   ST.teamLetto = chiaveTeam();   // Avvio e Obiettivi del Team già letti: la Mappa non li rilegge
   if (!offline) dashLetta(oggi);
+  if (quieta && (!navigator.onLine || (avevaDati && !DS.dati))) { ST.dashLetta = 1; return false; }   // la rete è caduta a metà: resta quello che si vede e si riprova
   if (lascia()) return false;
   disegnaOggi();
 }

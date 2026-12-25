@@ -24,7 +24,7 @@ function dispositivo(S, { memoria = {}, tab = 'oggi' } = {}) {
   const fatti = [], ascolti = {}, posto = { visibilityState: 'visible', activeElement: null, addEventListener: (e, f) => { ascolti[e] = f; }, getElementById: id => (c.elenco && id === 'elenco' ? {} : null) };
   const c = { console: { error() {} }, Promise, Date, JSON, Object, Math, Array, Number, setTimeout, setInterval() {}, document: posto, window: { scrollY: 120, addEventListener: (e, f) => { ascolti[e] = f; }, scrollTo: () => fatti.push('scorre') },
     localStorage: { getItem: k => memoria[k] || null, setItem: (k, v) => { memoria[k] = v; } }, supa: { rpc: S.rpc }, dbq: (_, p) => p, SCRITTURE: { ultima: 0 }, MB21Coda: { oggiRoma: () => c.oggi }, oggi: OGGI,
-    ST: { tab, utente: { id: 'io' }, risultato: {}, oggi: OGGI, dashLetta: 9 }, LV: { vista: 'home' }, AG: { giorno: OGGI, lettaAlle: 1 }, LS: { righe: [{ id: 'c1' }], letta: 5, contatto: null }, chi: 'io', scrive: false, elenco: true, rete: true, CAMPI_TESTO: 'campo',
+    ST: { tab, utente: { id: 'io' }, risultato: {}, oggi: OGGI, dashLetta: 9 }, LV: { vista: 'home' }, AG: { giorno: OGGI, lettaAlle: 1 }, LS: { righe: [{ id: 'c1' }], letta: 5, contatto: null }, chi: 'io', scrive: false, elenco: true, rete: true, davanti: true, app: { querySelector: x => (x.includes('.sc-titolo') && c.davanti ? {} : null) }, CAMPI_TESTO: 'campo',
     visto: () => ({ id: c.chi }), vediTutti: () => false, occupato: () => c.scrive, aggiornaRiga: async id => { fatti.push('riga ' + id); await attimo(); if (!c.rete) c.LS.righe = []; }, leggiTuttaLaLista: async () => { fatti.push('lista intera'); await attimo(); if (!c.rete) throw new Error('rete'); c.LS.righe = [{ id: 'c1' }]; }, disegnaOggi: () => fatti.push('disegna oggi'), caricaOggi: async q => { fatti.push('rilegge oggi ' + q); c.ST.dashLetta = Date.now() + 1; },
     disegnaAgenda: () => fatti.push('disegna agenda'), caricaAgenda: async () => { fatti.push('rilegge agenda'); c.AG.lettaAlle = 0; await attimo(); if (!c.rete) throw new Error('rete'); c.AG.lettaAlle = Date.now() + 1; }, disegnaLista: () => fatti.push('disegna lista'), caricaCatalogo: async x => { fatti.push('catalogo ' + x); }, caricaCompleta: async () => {} };
   vm.createContext(c);
@@ -78,6 +78,11 @@ function dispositivo(S, { memoria = {}, tab = 'oggi' } = {}) {
     assert.deepEqual(tel.fatti.filter(via), ['rilegge agenda', 'disegna agenda']);
     tel.c.AG.lettaAlle = 0; S.versione = 3; await tel.torna();   // la sta già rileggendo il ritorno nell'app
     tel.c.AG.lettaAlle = Date.now() + 1; await tel.torna(); assert.equal(tel.fatti.filter(via).length, 2);
+  });
+  await prova('«Tracce condivise» e «I miei libri», aperte dall\'Agenda, restano aperte', async () => {
+    const S = server(), tel = dispositivo(S, { tab: 'agenda' });
+    await tel.c.allineaApertura(); tel.c.davanti = false; S.versione = 2; await tel.torna(); assert.deepEqual(tel.fatti, []);
+    tel.c.davanti = true; await tel.torna(); assert.ok(tel.fatti.includes('disegna agenda'));
   });
   await prova('mai sotto le dita: foglio aperto, dito giù, tocco appena fatto o cursore in un campo; poi si ridisegna da sola', async () => {
     const S = server(), tel = dispositivo(S), oggi = () => tel.fatti.filter(x => /oggi/.test(x)).length;

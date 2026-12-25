@@ -129,20 +129,28 @@ async function ridisegnaAllineata() {
   if (r === false) { AL.segnato = true; AL.nonPrima = Date.now() + 20000; }
   if (r && ST.tab === tab && window.scrollY !== alto) window.scrollTo(0, alto);
 }
+// L'Agenda è davvero davanti: «Tracce condivise» e «I miei libri», aperte da lì, lasciano ST.tab su 'agenda' (lo stesso segno che usa apriAgenda)
+const agendaDavanti = () => !!app.querySelector('.ag-settimana, .sc-titolo');
 // Ogni pagina si rilegge solo se quello che ha è più vecchio dell'ultima novità (AL.mosso); se è cambiato solo un segno basta il disegno
 async function rileggiQui(tab, segni, posso) {
   if (tab === 'oggi' && ['home', 'oggi'].includes(LV.vista) && ST.dashLetta) {   // le sue sottopagine restano ferme: si allinea tornando
     if (ST.dashLetta <= AL.mosso) return (await caricaOggi(true)) !== false;
     if (segni) { disegnaOggi(); return true; }
-  } else if (tab === 'agenda' && AG.lettaAlle) {
+  } else if (tab === 'agenda' && AG.lettaAlle && agendaDavanti()) {
     if (AG.lettaAlle <= AL.mosso) {
       const mia = AG.richiesta = (AG.richiesta || 0) + 1, letta = AG.lettaAlle;
       try { await caricaAgenda(); } catch (e) { AG.lettaAlle = letta; return false; }   // resta quello che si vede
       if (mia !== AG.richiesta) return null;   // intanto l'ha aperta qualcun altro
-      if (!posso()) return false;
+      if (!posso() || !agendaDavanti()) return false;
       segni = true;
     }
-    if (segni) { disegnaAgenda(); return true; }
+    if (segni) {
+      const crono = app.querySelector('.a5-crono'), alto = crono && crono.scrollTop;   // la giornata a orari resta dov'era
+      disegnaAgenda();
+      const dopo = app.querySelector('.a5-crono');
+      if (crono && dopo) dopo.scrollTop = alto;
+      return true;
+    }
   } else if (tab === 'lista' && !LS.contatto && !LS.esporta && !ST.vistaCatalogo && document.getElementById('elenco')) {
     if (AL.nomi) {
       if (!(await rileggiNomi())) return false;
