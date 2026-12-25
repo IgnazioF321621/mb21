@@ -203,21 +203,25 @@
     return { testo: `${quanto} · ${cosa}${r.ultima_fase ? ' · ' + r.ultima_fase : ''}`, futuro: false };
   }
   // ── La Lista con la veste de «La rotta» (Ignazio 25/12/2026, pagina-lista-rotta.js) ──
-  // Da quanto tempo: 'vicini' (meno di 30 giorni, o qualcosa in programma) · 'mesi' (da 1 a 6 mesi) · 'oltre' · 'mai'. Gli stessi mesi scritti sulla card
-  // (fraseCard: mesi da 30 giorni): «Fermo da 6 mesi» sta in «1-6 mesi», «Fermo da 7 mesi» in «Oltre 6 mesi».
+  // Da quanto tempo: 'vicini' (meno di 30 giorni, o qualcosa in programma) · 'mesi' (da 1 a 6 mesi) · 'anno' (da 6 a 12) · 'oltre' (12 mesi) · 'mai'.
+  // Gli stessi mesi scritti sulla card (fraseCard: mesi da 30 giorni): «Fermo da 6 mesi» sta in «1-6 mesi», «Fermo da 7 mesi» in «6-12 mesi», «Fermo da 1 anno» in «Oltre 12 mesi».
   function fasciaDi(r, oggi) {
     const g = giorniFermo(r, oggi);
-    return g === null ? 'mai' : g < 30 ? 'vicini' : g < 210 ? 'mesi' : 'oltre';
+    return g === null ? 'mai' : g < 30 ? 'vicini' : g < 210 ? 'mesi' : g < 365 ? 'anno' : 'oltre';
   }
-  // Quanti nomi per fascia, con un filtro e senza il testo di Cerca (come contaFiltri); `futuri` = quelli di 'vicini' con qualcosa in programma
+  // Quanti nomi per fascia, con un filtro e senza il testo di Cerca (come contaFiltri); `futuri` = quelli di 'vicini' con qualcosa in programma;
+  // `nomi` = le persone di ogni fascia, dal contatto più recente (tra i «mai», dal nome aggiunto per ultimo): sono le stelle del cielo
   function contaFasce(righe, { filtro = 'lista', utenteId, admin = false, codici, oggi } = {}) {
-    const f = FILTRI[filtro] || FILTRI.lista, conti = { totale: 0, vicini: 0, mesi: 0, oltre: 0, mai: 0, futuri: 0 };
+    const f = FILTRI[filtro] || FILTRI.lista, conti = { totale: 0, vicini: 0, mesi: 0, anno: 0, oltre: 0, mai: 0, futuri: 0 }, nomi = { vicini: [], mesi: [], anno: [], oltre: [], mai: [] };
     for (const r of righe) {
       if (!((f.tutti && admin) || diChi(r, utenteId)) || !f.prova(r, codici)) continue;
-      conti.totale++; conti[fasciaDi(r, oggi)]++;
+      const k = fasciaDi(r, oggi);
+      conti.totale++; conti[k]++; nomi[k].push(r);
       if (giorniFermo(r, oggi) < 0) conti.futuri++;
     }
-    return conti;
+    const quando = r => String(r.ultima_il || r.creato_il || '');
+    for (const k in nomi) nomi[k].sort((a, b) => (quando(a) < quando(b) ? 1 : quando(a) > quando(b) ? -1 : 0));
+    return { ...conti, nomi };
   }
   // «Da riprendere adesso»: un Prospect col numero, fermo da 1 mese a 2 anni, con cui l'ultimo esito era aperto (mai dopo un «No Interesse» o un «No BuonFine»).
   // Prima chi ha visto un Piano Marketing, poi chi ne aveva uno fissato o rimandato, poi chi era da richiamare, poi gli altri; a parità il più recente.

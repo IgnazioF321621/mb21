@@ -3437,12 +3437,16 @@
   .rt-ls .chips button span { margin: 0; opacity: 1; font: inherit; color: inherit; }
   .rt-ls .cerca > svg.ic { position: absolute; left: 14px; top: 50%; width: 19px; height: 19px; transform: translateY(-50%); color: var(--rt-tenue); pointer-events: none; } .rt-ls .cerca input { padding-left: 42px; }
   .rl-su[hidden] { display: none; } .rl-su { margin-bottom: 14px; } .rl-su > * + * { margin-top: 10px; }
-  .rt-ls .rl-cielo, .rt-ls.chiaro .rl-cielo { height: 156px; } .rt-ls.chiaro .rl-cielo { margin-top: 0; } .rl-scena { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .rt-ls .rl-cielo, .rt-ls.chiaro .rl-cielo { height: 172px; } .rt-ls.chiaro .rl-cielo { margin-top: 0; } .rl-scena { position: absolute; inset: 0; width: 100%; height: 100%; }
   .rl-scritta { position: absolute; left: 16px; top: 14px; width: min(150px, 41%); color: #fff; } .rl-scritta b { display: block; font-size: 58px; line-height: .95; } .rl-scritta b.l { font-size: 40px; line-height: 1.1; }
   .rl-scritta strong, .rl-scritta small { display: block; font-size: 14.5px; line-height: 1.25; color: #D5DCF6; }
-  .rl-fasce { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; } .rt .rl-cielo + .rl-fasce { margin-top: 0; } .rt.chiaro .rl-cielo + .rl-fasce { margin-top: 10px; }
+  .rl-fasce { display: grid; grid-template-columns: repeat(5, auto); gap: 6px; } .rt .rl-cielo + .rl-fasce { margin-top: 0; } .rt.chiaro .rl-cielo + .rl-fasce { margin-top: 10px; }
   .rt .rl-fasce button { min-height: 58px; padding: 6px 2px; border: 2px solid transparent; border-radius: 15px; background: var(--rt-pan); color: var(--rt-tenue); font-size: 13px; font-weight: 600; white-space: nowrap; }
   .rl-fasce b { display: block; font-size: 21px; line-height: 1.15; color: var(--rt-testo); } .rt .rl-fasce [aria-pressed="true"] { border-color: #FFC94A; background: #26326A; color: #fff; } .rl-fasce [aria-pressed="true"] b { color: #fff; }
+  .rl-scena { cursor: pointer; } .rl-scelto .rl-scritta { visibility: hidden; }
+  .rt .rl-nome { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); max-height: calc(100% - 12px); overflow: hidden; min-height: 64px; padding: 10px 12px; border: 0; border-radius: 16px; background: #fff; color: #16204B; text-align: left; overflow-wrap: break-word; }
+  .rl-nome b, .rl-nome small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .rl-nome b { font-size: 17px; line-height: 1.2; } .rl-nome em { font-style: normal; color: #5A6590; } .rl-nome small { margin-top: 3px; font-size: 13.5px; line-height: 1.3; color: #3A4670; }
+  @media (max-width: 1179.98px) { .rt .rl-scelta > .rl-riprendi, .rt .rl-scelta > .rl-duo { display: none; } }   /* con una fascia scelta l'elenco viene subito sotto i tasti */
   .rl-riprendi { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; } .rt .rl-riprendi { padding: 12px 14px 14px 16px; border-radius: 20px; }
   .rl-riprendi > small { grid-area: 1 / 1; align-self: center; } .rl-riprendi h2 { grid-area: 2 / 1; font-size: 20px; margin: 0; } .rl-riprendi p { grid-area: 3 / 1; font-size: 14.5px; }
   .rl-riprendi .rt-tasti { display: contents; } .rt .rl-riprendi .rt-si { grid-area: 2 / 2 / 4 / 3; align-self: center; min-height: 46px; padding: 0 16px; font-size: 16px; }
@@ -3472,6 +3476,7 @@
     .rt-ls .chips b { font: 700 14px 'Figtree MB21', var(--font); letter-spacing: 0; color: var(--rt-tenue); } .rt-ls .chips button.scelto { background: #26326A; border-color: #FFC94A; color: #fff; } .rt-ls .chips .scelto b { color: #fff; }
     .rt-ls .rl-cielo, .rt-ls.chiaro .rl-cielo { height: auto; margin: -36px 0 0; } .rt-ls.chiaro .rl-cielo { margin-top: 0; padding-bottom: 14px; } .rt-ls .rl-scena { position: static; display: block; height: 330px; }
     .rl-scritta { position: static; width: auto; display: flex; align-items: center; gap: 14px; margin: 4px 0 12px; } .rt-ls.chiaro .rl-scritta { margin: 4px 18px 0; } .rl-scritta b, .rl-scritta b.l { font-size: 64px; line-height: 1; } .rl-scritta b.l { font-size: 48px; }
+    .rl-scelto .rl-scritta { display: none; } .rt .rl-nome { position: static; transform: none; display: block; width: 100%; min-height: 64px; margin: 4px 0 12px; } .rt-ls.chiaro .rl-nome { width: calc(100% - 28px); margin: 4px 14px 0; }
     .rt .rl-riprendi { display: block; padding: 18px; } .rl-riprendi h2 { font-size: 24px; margin: 3px 0 6px; } .rl-riprendi .rt-tasti { display: flex; } .rt .rl-riprendi .rt-tasti > button { margin: 0; padding: 0 14px; min-height: 48px; background: var(--rt-az-tasto); font-size: 15px; } .rt .rl-riprendi .rt-si { min-height: 48px; }
   }
 </style>
