@@ -21,15 +21,15 @@ function server() {
   return S;
 }
 function dispositivo(S, { memoria = {}, tab = 'oggi' } = {}) {
-  const fatti = [], ascolti = {}, posto = { visibilityState: 'visible', addEventListener: (e, f) => { ascolti[e] = f; }, getElementById: () => ({}) };
+  const fatti = [], ascolti = {}, posto = { visibilityState: 'visible', activeElement: null, addEventListener: (e, f) => { ascolti[e] = f; }, getElementById: id => (c.elenco && id === 'elenco' ? {} : null) };
   const c = { console: { error() {} }, Promise, Date, JSON, Object, Math, Array, Number, setTimeout, setInterval() {}, document: posto, window: { scrollY: 120, addEventListener: (e, f) => { ascolti[e] = f; }, scrollTo: () => fatti.push('scorre') },
     localStorage: { getItem: k => memoria[k] || null, setItem: (k, v) => { memoria[k] = v; } }, supa: { rpc: S.rpc }, dbq: (_, p) => p, SCRITTURE: { ultima: 0 }, MB21Coda: { oggiRoma: () => c.oggi }, oggi: OGGI,
-    ST: { tab, utente: { id: 'io' }, risultato: {}, oggi: OGGI, dashLetta: 9 }, LV: { vista: 'home' }, AG: { giorno: OGGI, lettaAlle: 1 }, LS: { righe: [{ id: 'c1' }], letta: 5, contatto: null }, chi: 'io', scrive: false,
-    visto: () => ({ id: c.chi }), vediTutti: () => false, occupato: () => c.scrive, aggiornaRiga: async id => { fatti.push('riga ' + id); }, disegnaOggi: () => fatti.push('disegna oggi'), caricaOggi: async q => { fatti.push('rilegge oggi ' + q); },
-    disegnaAgenda: () => fatti.push('disegna agenda'), apriAgenda: async g => { fatti.push('rilegge agenda ' + g); }, disegnaLista: () => fatti.push('disegna lista'), apriLista: async () => { fatti.push('rilegge lista'); }, caricaCatalogo: async () => {}, caricaCompleta: async () => {} };
+    ST: { tab, utente: { id: 'io' }, risultato: {}, oggi: OGGI, dashLetta: 9 }, LV: { vista: 'home' }, AG: { giorno: OGGI, lettaAlle: 1 }, LS: { righe: [{ id: 'c1' }], letta: 5, contatto: null }, chi: 'io', scrive: false, elenco: true, rete: true, CAMPI_TESTO: 'campo',
+    visto: () => ({ id: c.chi }), vediTutti: () => false, occupato: () => c.scrive, aggiornaRiga: async id => { fatti.push('riga ' + id); await attimo(); if (!c.rete) c.LS.righe = []; }, leggiTuttaLaLista: async () => { fatti.push('lista intera'); await attimo(); if (!c.rete) throw new Error('rete'); c.LS.righe = [{ id: 'c1' }]; }, disegnaOggi: () => fatti.push('disegna oggi'), caricaOggi: async q => { fatti.push('rilegge oggi ' + q); c.ST.dashLetta = Date.now() + 1; },
+    disegnaAgenda: () => fatti.push('disegna agenda'), caricaAgenda: async () => { fatti.push('rilegge agenda'); c.AG.lettaAlle = 0; await attimo(); if (!c.rete) throw new Error('rete'); c.AG.lettaAlle = Date.now() + 1; }, disegnaLista: () => fatti.push('disegna lista'), caricaCatalogo: async x => { fatti.push('catalogo ' + x); }, caricaCompleta: async () => {} };
   vm.createContext(c);
   vm.runInContext(PAGINA + ';this.AL = AL;', c);
-  return { c, fatti, ascolti, memoria, torna: async () => { c.AL.fatto = 1; await c.controllaAllinea(5000); await attimo(); } };
+  return { c, fatti, ascolti, memoria, torna: async () => { c.AL.fatto = 1; c.AL.nonPrima = 0; await c.controllaAllinea(5000); await attimo(); } };
 }
 (async () => {
   await prova('«Ignora» sul Mac: sull\'iPhone, tornando nell\'app, il nome non c\'è più; e con la freccia «indietro» ritorna', async () => {
@@ -67,25 +67,56 @@ function dispositivo(S, { memoria = {}, tab = 'oggi' } = {}) {
     await tel.c.allineaApertura(); await tel.torna();
     assert.deepEqual(tel.fatti, []); assert.equal(tel.c.SCRITTURE.ultima, 0);
     S.versione = 2; S.azioni = 4; S.cambiati = ['c1']; await tel.torna();
-    assert.deepEqual(tel.fatti.slice(0, 2), ['riga c1', 'disegna lista']); assert.ok(tel.c.SCRITTURE.ultima > 0);   // le copie in memoria delle altre pagine non valgono più
+    assert.deepEqual(tel.fatti, ['riga c1', 'catalogo true', 'disegna lista']); assert.ok(tel.c.SCRITTURE.ultima > 0);   // le copie in memoria delle altre pagine non valgono più
     assert.equal(tel.c.LS.letta, 5);
     S.versione = 3; S.azioni = 3; S.cambiati = []; await tel.torna();   // un'azione cancellata: la Lista intera
-    assert.ok(tel.fatti.includes('rilegge lista'));
+    assert.ok(tel.fatti.includes('lista intera'));
   });
   await prova('l\'Agenda si rilegge; se l\'ha appena fatto il ritorno nell\'app, non due volte', async () => {
-    const S = server(), tel = dispositivo(S, { tab: 'agenda' });
+    const S = server(), tel = dispositivo(S, { tab: 'agenda' }), via = x => x !== 'scorre';
     await tel.c.allineaApertura(); S.versione = 2; await tel.torna();
-    assert.ok(tel.fatti.includes('rilegge agenda ' + OGGI));
-    tel.fatti.length = 0; tel.c.AG.rilettaAlle = Date.now(); tel.c.AG.lettaAlle = 1; S.versione = 3; await tel.torna();
-    assert.deepEqual(tel.fatti.filter(x => x !== 'scorre'), ['disegna agenda']);
+    assert.deepEqual(tel.fatti.filter(via), ['rilegge agenda', 'disegna agenda']);
+    tel.c.AG.lettaAlle = 0; S.versione = 3; await tel.torna();   // la sta già rileggendo il ritorno nell'app
+    tel.c.AG.lettaAlle = Date.now() + 1; await tel.torna(); assert.equal(tel.fatti.filter(via).length, 2);
   });
-  await prova('mai sotto le dita: con un foglio aperto si aspetta il giro dopo; una scheda aperta non si tocca', async () => {
+  await prova('mai sotto le dita: foglio aperto, dito giù, tocco appena fatto o cursore in un campo; poi si ridisegna da sola', async () => {
+    const S = server(), tel = dispositivo(S), oggi = () => tel.fatti.filter(x => /oggi/.test(x)).length;
+    await tel.c.allineaApertura(); tel.c.scrive = true; S.versione = 2; await tel.torna(); assert.equal(oggi(), 0);
+    tel.c.scrive = false; tel.ascolti.pointerdown(); tel.c.AL.tocco = 0; await tel.torna(); assert.equal(oggi(), 0);
+    tel.ascolti.pointerup(); tel.c.AL.tocco = Date.now(); await tel.torna(); assert.equal(oggi(), 0);
+    tel.c.AL.tocco = 0; tel.c.document.activeElement = { matches: () => true }; await tel.torna(); assert.equal(oggi(), 0);
+    tel.c.document.activeElement = null; await tel.c.controllaAllinea(5 * 60000); assert.equal(oggi(), 1);
+  });
+  await prova('una sottopagina di Oggi, una scheda o «Da completare» non si toccano; tornando sulla pagina la novità c\'è', async () => {
     const S = server(), tel = dispositivo(S);
-    await tel.c.allineaApertura(); tel.c.scrive = true; S.versione = 2; await tel.torna();
-    assert.deepEqual(tel.fatti.filter(x => /oggi/.test(x)), []);
-    tel.c.scrive = false; await tel.c.controllaAllinea(5 * 60000); assert.ok(tel.fatti.includes('rilegge oggi true'));
-    const sch = dispositivo(S, { tab: 'lista' }); await sch.c.allineaApertura(); sch.c.LS.contatto = { id: 'c1' }; S.versione = 3; S.cambiati = ['c1']; await sch.torna();
-    assert.ok(!sch.fatti.includes('disegna lista'));
+    await tel.c.allineaApertura(); tel.c.LV.vista = 'clienti'; S.versione = 2; S.cambiati = ['c1']; await tel.torna(); assert.deepEqual(tel.fatti, []);
+    tel.c.LV.vista = 'oggi'; await tel.torna(); assert.ok(tel.fatti.includes('rilegge oggi true'));
+    const sch = dispositivo(S, { tab: 'lista' }); await sch.c.allineaApertura(); sch.c.LS.contatto = { id: 'c1' }; sch.c.ST.completa = { saltati: 1 }; S.versione = 3; await sch.torna();
+    assert.deepEqual(sch.fatti, []); assert.deepEqual(sch.c.ST.completa, { saltati: 1 });
+    sch.c.LS.contatto = null; sch.c.elenco = false; await sch.torna(); assert.deepEqual(sch.fatti, []);   // «Da completare»: non c'è l'elenco
+    sch.c.elenco = true; await sch.torna(); assert.ok(sch.fatti.includes('riga c1') && sch.fatti.includes('disegna lista'));
+  });
+  await prova('la rilettura non disegna sopra un\'altra pagina, né se intanto si è toccato', async () => {
+    for (const tab of ['agenda', 'lista']) {
+      const S = server(), tel = dispositivo(S, { tab }); await tel.c.allineaApertura(); S.versione = 2; S.cambiati = ['c1'];
+      const corsa = tel.torna(); await new Promise(r => setTimeout(r, 9)); tel.c.ST.tab = 'esplora'; await corsa; await attimo();
+      assert.ok(!tel.fatti.some(x => x.startsWith('disegna')), tab);
+    }
+  });
+  await prova('se la rete cade mentre rilegge resta quello che si vede, e dopo si riprova', async () => {
+    for (const tab of ['agenda', 'lista']) {
+      const S = server(), tel = dispositivo(S, { tab }); await tel.c.allineaApertura(); S.versione = 2; S.cambiati = ['c1']; tel.c.rete = false; await tel.torna();
+      assert.ok(!tel.fatti.some(x => x.startsWith('disegna')), tab); assert.equal(tel.c.LS.righe.length, 1); assert.ok(tel.c.AL.nonPrima > Date.now());   // non insiste
+      tel.c.rete = true; await tel.torna(); assert.ok(tel.fatti.includes('disegna ' + tab));
+    }
+  });
+  await prova('aperta senza rete: i segni salvati valgono, se ne aggiungono, e tornata la rete partono tutti', async () => {
+    const S = server(), memoria = {}, a = dispositivo(S, { memoria }); S.rete = false;
+    a.c.mettiSegni(['compleanno|c1'], 1, OGGI); await a.c.AL.corsa;
+    const b = dispositivo(S, { memoria }); b.c.ST.utente = {};
+    assert.equal(b.c.segno('compleanno|c1', OGGI), 1); b.c.mettiSegni(['compleanno|c2'], 1, OGGI); assert.equal(b.c.chiSegna(), 'io');
+    S.rete = true; const d = dispositivo(S, { memoria }); await d.c.allineaApertura();
+    assert.deepEqual(Object.keys(S.segni).sort(), ['compleanno|c1', 'compleanno|c2']);
   });
   await prova('domani si riparte; le risposte già viste restano; un altro utente sullo stesso dispositivo non eredita niente', async () => {
     const S = server(), d = dispositivo(S);

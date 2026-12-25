@@ -54,7 +54,6 @@ document.addEventListener('visibilitychange', () => {
   const f = document.activeElement;
   if (f && f.tagName && /^(INPUT|TEXTAREA)$/.test(f.tagName) && f.value) return;
   const oggi = MB21Coda.oggiRoma();
-  AG.rilettaAlle = Date.now();   // pagina-allinea.js: non rileggere due volte
   AG.lettaAlle = 0;   // al ritorno si rilegge comunque (le spunte dell'altro telefono), anche dentro i 15 minuti della memoria
   apriAgenda(AG.oggiVisto && AG.oggiVisto !== oggi ? oggi : AG.giorno);
 });

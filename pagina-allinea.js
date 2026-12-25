@@ -1,29 +1,31 @@
 // MB21 · i dispositivi allineati (Ignazio 25/12/2026: «se faccio un'azione o smarco qualcosa su un device, deve risultare anche sull'altro device»).
 // Due cose, con UNA richiesta piccola (`allinea()`, migrazione 20261225203000):
 //  1. i SEGNI: quello che si smarca e che prima restava solo sul dispositivo usato («Più tardi», «Ignora», il compleanno già scritto, «Carica altri 5»,
-//     «Ho capito» sulle risposte, il riquadro degli obiettivi). Si scrivono subito qui, così il tocco è immediato e vale anche senza rete, e si mandano;
+//     «Non risponde» e «Telefono spento», «Ho capito» sulle risposte, il riquadro degli obiettivi). Si scrivono subito qui, così il tocco è immediato e vale anche senza rete, e si mandano;
 //     quelli non ancora arrivati (`m`) ripartono da soli la volta dopo. Vince l'ultimo tocco. Solo codici, mai nomi.
 //  2. le AZIONI: tornando nell'app si chiede se nel database è cambiato qualcosa (`impronta`). Solo se è cambiato si rilegge la pagina che si ha davanti.
 // Quando: all'apertura, tornando nell'app o cliccando sulla finestra, e ogni 5 minuti finché è in vista. Le scelte su come si guarda (vista
 // dell'Agenda, aspetto scuro o chiaro, gruppi chiusi) restano apposta di ogni dispositivo.
 // Usa ciò che definiscono index.html e le altre pagine (supa, dbq, ST, SCRITTURE, visto, vediTutti…). Solo definizioni e ascolti.
 const CHIAVE_SEGNI = 'mb21_segni', AL_OGNI = 5 * 60000, AL_RITORNO = 5000;
-const AL = { memoria: null, di: null, impronta: null, fino: null, fatto: 0, corsa: null, ancora: false, daRifare: false, tocco: 0 };
+const AL = { memoria: null, di: null, impronta: null, fino: null, fatto: 0, corsa: null, ancora: false, segnato: false, mosso: 0, nomi: null, disegna: false, nonPrima: 0, tocco: 0, premuto: false };
 
 // ── I segni: { chiave: { g: giorno, v: valore (null = tolto), q: quando, m: 1 se è ancora da mandare } } ──
 function leggiSegni() {
   const io = ST.utente && ST.utente.id;
-  if (AL.memoria && AL.memoria.di === io) return AL.memoria.voci;
+  if (AL.memoria && (!io || AL.memoria.di === io)) return AL.memoria.voci;   // aperta senza rete non si sa chi è (ST.utente vuoto): valgono i segni salvati qui
   let x = null;
   try { x = JSON.parse(localStorage.getItem(CHIAVE_SEGNI)); } catch (e) { /* senza memoria: valgono finché l'app è aperta */ }
-  AL.memoria = x && x.di === io && x.voci && typeof x.voci === 'object' ? x : { di: io, voci: {} };
+  AL.memoria = x && (!io || x.di === io) && x.voci && typeof x.voci === 'object' ? x : { di: io, voci: {} };
   return AL.memoria.voci;
 }
 function salvaSegni() {
   const voci = leggiSegni(), oggi = MB21Coda.oggiRoma(), vecchio = new Date(Date.parse(oggi + 'T12:00:00Z') - 60 * 86400000).toISOString().slice(0, 10);
   for (const k of Object.keys(voci)) if (voci[k].g < (k.startsWith('risposta|') ? vecchio : oggi)) delete voci[k];   // valgono per il giorno; le risposte viste restano
+  if (!AL.memoria.di) return;   // mai sopra i segni di qualcuno
   try { localStorage.setItem(CHIAVE_SEGNI, JSON.stringify(AL.memoria)); } catch (e) { /* valgono finché l'app è aperta */ }
 }
+function chiSegna() { leggiSegni(); return AL.memoria.di; }
 // il valore di un segno; con `giorno` vale solo se è di quel giorno
 function segno(chiave, giorno) {
   const x = leggiSegni()[chiave];
@@ -66,8 +68,9 @@ async function chiediAllinea() {
   const segni = prendiSegni(data.segni, manda);
   const mosso = !!prima && data.impronta !== prima;
   Object.assign(AL, { di, impronta: data.impronta, fino: data.fino });
-  if (mosso) await prendiAzioni(data.cambiati, prima, data.impronta);
-  if (segni || mosso) AL.daRifare = AL.daRifare === 'azioni' || mosso || segni === 'coda' ? 'azioni' : 'segni';   // «Carica altri 5»: la coda si rifà
+  if (mosso) prendiAzioni(data.cambiati, prima, data.impronta);
+  if (segni) AL.segnato = true;
+  if (segni === 'coda') scade();   // «Carica altri 5»: la coda si rifà
   return !!segni || mosso;
 }
 // I segni arrivati: un tocco di qui non ancora mandato, o rifatto mentre la richiesta era in viaggio, resta com'è
@@ -84,35 +87,72 @@ function prendiSegni(arrivati, mandati) {
   salvaSegni();
   return nuovi;
 }
-// Le azioni fatte altrove: ogni copia in memoria (Oggi, Agenda, Report, Check) si rilegge alla prossima apertura; della Lista solo i nomi toccati
-async function prendiAzioni(cambiati, prima, dopo) {
-  SCRITTURE.ultima = Date.now();
-  if (typeof LS === 'undefined' || !LS.righe.length) return;
+// Le azioni fatte altrove (o qui: l'impronta non le distingue, nel dubbio si rilegge): ogni copia in memoria (Oggi, Agenda, Report, Check) scade; della Lista
+// si segnano i nomi toccati, e si rileggono solo quelli quando si disegna l'elenco (mai sotto una scheda o «Da catalogare», che tengono le loro righe)
+function prendiAzioni(cambiati, prima, dopo) {
+  scade();
   const quante = s => Number((/azioni:(\d+)/.exec(s) || [])[1]);
-  // un'azione cancellata non dice di chi era, e se i nomi sono tanti conviene rileggere: la Lista si rilegge intera quando la si apre
-  if (!Array.isArray(cambiati) || cambiati.length > 30 || quante(dopo) < quante(prima)) { LS.letta = 0; }
-  else if (cambiati.length) await Promise.all(cambiati.map(id => aggiornaRiga(id)));
-  ST.catalogo = null; ST.completa = null;
+  // un'azione cancellata non dice di chi era, e se i nomi sono tanti conviene rileggere: la Lista intera
+  if (AL.nomi === 'tutti' || !Array.isArray(cambiati) || cambiati.length > 30 || quante(dopo) < quante(prima)) AL.nomi = 'tutti';
+  else if (cambiati.length) AL.nomi = [...new Set([...(AL.nomi || []), ...cambiati])];
+}
+function scade() { AL.mosso = SCRITTURE.ultima = Date.now(); }
+// Rilegge i nomi segnati; se la rete cade restano quelli di prima, ancora da rileggere (→ false)
+async function rileggiNomi() {
+  const nomi = AL.nomi, righe = LS.righe, copia = righe.slice(), targhe = LS.targhe, letta = LS.letta;
+  if (!nomi) return true;
+  AL.nomi = null;
+  if (!righe.length) return true;   // non ancora letta: la legge chi la apre
+  try {
+    if (nomi === 'tutti') { await leggiTuttaLaLista(); return true; }
+    await Promise.all(nomi.map(id => aggiornaRiga(id)));   // un errore svuota LS.righe con un elenco nuovo
+    if (LS.righe === righe || LS.letta !== letta) return true;
+  } catch (e) { /* sotto */ }
+  LS.righe = copia; LS.targhe = targhe; LS.letta = letta; AL.nomi = nomi;
+  return false;
 }
 
 // ── La pagina che si ha davanti ──
-// Mai mentre si scrive o con un foglio aperto (occupato, pagina-novita.js): si riprova al giro dopo. Una scheda aperta non si tocca.
+// Mai sotto le dita: né mentre si tocca o si scrive (anche col cursore in un campo vuoto), né con un foglio aperto. Si riprova da soli dopo pochi secondi.
+function allineaAspetta(partita) {
+  const f = document.activeElement;
+  return AL.premuto || AL.tocco > (partita || Date.now() - 1000) || occupato() || !!(f && f.matches && f.matches(CAMPI_TESTO));
+}
 async function ridisegnaAllineata() {
-  if (!AL.daRifare || !ST.utente || occupato()) return;
-  const cosa = AL.daRifare, alto = window.scrollY, tab = ST.tab;
-  AL.daRifare = false;
-  if (tab === 'oggi' && ['home', 'oggi'].includes(LV.vista)) {
-    if (!ST.risultato && !vediTutti()) return;   // si sta ancora aprendo: il primo disegno ha già tutto
-    if (cosa === 'segni') { if (LV.vista === 'home') disegnaOggi(); }
-    else { ST.dashLetta = 0; if (await caricaOggi(true) === false) AL.daRifare = 'azioni'; }
-  } else if (tab === 'agenda' && AG.giorno) {
-    if (Date.now() - (AG.rilettaAlle || 0) < 10000) { if (AG.lettaAlle) disegnaAgenda(); }   // l'ha appena riletta il ritorno nell'app: bastano i segni
-    else if (cosa === 'segni') disegnaAgenda();
-    else { AG.lettaAlle = 0; await apriAgenda(AG.giorno); }
-  } else if (tab === 'lista' && !LS.contatto && !LS.esporta && document.getElementById('elenco')) {
-    if (cosa === 'azioni' && !LS.letta) await apriLista(); else { if (cosa === 'azioni') { await caricaCatalogo(); await caricaCompleta(); } if (ST.tab === 'lista' && !LS.contatto && !occupato()) disegnaLista(); }
-  } else return;
-  if (ST.tab === tab && window.scrollY !== alto) window.scrollTo(0, alto);
+  if (AL.disegna || !ST.utente || (!AL.segnato && !AL.mosso) || Date.now() < AL.nonPrima || allineaAspetta()) return;
+  AL.disegna = true;
+  const partita = Date.now(), tab = ST.tab, alto = window.scrollY, segni = AL.segnato;
+  AL.segnato = false;   // le altre pagine, aprendosi, si disegnano già coi segni nuovi
+  let r = null;   // true: ridisegnata · false: da riprovare · null: niente da fare qui
+  try { r = await rileggiQui(tab, segni, () => ST.tab === tab && !allineaAspetta(partita)); } catch (e) { console.error('[MB21] allinea', e); r = false; }
+  AL.disegna = false;
+  if (r === false) { AL.segnato = true; AL.nonPrima = Date.now() + 20000; }
+  if (r && ST.tab === tab && window.scrollY !== alto) window.scrollTo(0, alto);
+}
+// Ogni pagina si rilegge solo se quello che ha è più vecchio dell'ultima novità (AL.mosso); se è cambiato solo un segno basta il disegno
+async function rileggiQui(tab, segni, posso) {
+  if (tab === 'oggi' && ['home', 'oggi'].includes(LV.vista) && ST.dashLetta) {   // le sue sottopagine restano ferme: si allinea tornando
+    if (ST.dashLetta <= AL.mosso) return (await caricaOggi(true)) !== false;
+    if (segni) { disegnaOggi(); return true; }
+  } else if (tab === 'agenda' && AG.lettaAlle) {
+    if (AG.lettaAlle <= AL.mosso) {
+      const mia = AG.richiesta = (AG.richiesta || 0) + 1, letta = AG.lettaAlle;
+      try { await caricaAgenda(); } catch (e) { AG.lettaAlle = letta; return false; }   // resta quello che si vede
+      if (mia !== AG.richiesta) return null;   // intanto l'ha aperta qualcun altro
+      if (!posso()) return false;
+      segni = true;
+    }
+    if (segni) { disegnaAgenda(); return true; }
+  } else if (tab === 'lista' && !LS.contatto && !LS.esporta && !ST.vistaCatalogo && document.getElementById('elenco')) {
+    if (AL.nomi) {
+      if (!(await rileggiNomi())) return false;
+      await caricaCatalogo(true); await caricaCompleta(true);
+      if (!posso() || LS.contatto || !document.getElementById('elenco')) return false;
+      segni = true;
+    }
+    if (segni) { disegnaLista(); return true; }
+  }
+  return null;
 }
 async function controllaAllinea(ogni) {
   if (document.visibilityState !== 'visible' || !ST.utente || !ST.utente.id || AL.fatto === 0) return;   // 0: l'app si sta ancora aprendo
@@ -121,12 +161,13 @@ async function controllaAllinea(ogni) {
 }
 // All'apertura, insieme alle altre letture: così il primo disegno è già allineato. Se la rete è lenta non fa aspettare
 function allineaApertura() {
-  let tardi = false;
-  const fatta = allinea().then(() => { if (tardi) return ridisegnaAllineata(); AL.daRifare = false; });
-  return Promise.race([fatta, new Promise(ok => setTimeout(ok, 3000))]).then(() => { tardi = true; });
+  let tardi = false;   // arrivata dopo il primo disegno: i segni si mostrano col giro dopo (controllaAllinea)
+  return Promise.race([allinea().then(() => { if (!tardi) AL.segnato = false; }), new Promise(ok => setTimeout(() => { tardi = true; ok(); }, 3000))]);
 }
-document.addEventListener('pointerdown', () => { AL.tocco = Date.now(); }, true);   // una rilettura partita da sola non cambia la pagina sotto le dita
+document.addEventListener('pointerdown', () => { AL.tocco = Date.now(); AL.premuto = true; }, true);
+for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, () => { AL.premuto = false; }, true);
+window.addEventListener('blur', () => { AL.premuto = false; });
 document.addEventListener('visibilitychange', () => controllaAllinea(AL_RITORNO));
 window.addEventListener('focus', () => controllaAllinea(AL_RITORNO));
 window.addEventListener('online', () => controllaAllinea(0));
-setInterval(() => controllaAllinea(AL_OGNI), 60000);
+setInterval(() => controllaAllinea(AL_OGNI), 3000);   // ogni 3 secondi si guarda solo qui se c'è un disegno in sospeso; la richiesta parte ogni 5 minuti

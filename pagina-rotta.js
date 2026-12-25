@@ -35,7 +35,7 @@ if (typeof MutationObserver === 'function' && typeof app !== 'undefined' && app 
 // ── «Più tardi» (torna fra 2 ore) e «Ignora» (per oggi): solo per la proposta in primo piano, su tutti i dispositivi (segni, pagina-allinea.js, Ignazio 25/12/2026). Nella scheda non si scrive
 // niente e la persona resta nei Contatti del giorno (per rimandarla a un altro giorno c'è «Non ora», lì). Si tengono solo i codici, mai i nomi. ──
 const PIU_TARDI_MS = 2 * 3600000;
-const inizioSaltate = () => `salta|${visto().id}|`;
+const inizioSaltate = () => `salta|${visto().id || chiSegna()}|`;
 const saltateAdesso = () => Object.entries(segniDi(inizioSaltate(), MB21Coda.oggiRoma())).filter(([, fino]) => !fino || fino > Date.now()).map(([k]) => k);
 function saltaProposta(chiave, perOggi, ridisegna = disegnaOggi) {   // l'Agenda passa il suo disegno
   const metti = si => {

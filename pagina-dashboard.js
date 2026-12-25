@@ -91,7 +91,7 @@ function altriCodaHtml() {
 // com'è finché i dati non sono arrivati; se intanto si tocca qualcosa, si apre un foglio o si cambia pagina non si ridisegna (→ false: si riprova dopo).
 async function caricaOggi(quieta) {
   quieta = quieta === true;
-  const partita = Date.now(), lascia = () => quieta && (ST.tab !== 'oggi' || !['home', 'oggi'].includes(LV.vista) || AL.tocco > partita || occupato());
+  const partita = Date.now(), lascia = () => quieta && (ST.tab !== 'oggi' || !['home', 'oggi'].includes(LV.vista) || allineaAspetta(partita));
   if (typeof leggiSchedeConCodice === 'function') leggiSchedeConCodice();   // nota 196: chi è «Partner ⏸ Inattivo» (una lettura per sessione)
   const oggi = MB21Coda.oggiRoma();
   if (dashFresca(oggi)) return disegnaOggi();
@@ -166,21 +166,24 @@ async function caricaOggi(quieta) {
 // manca o è di un altro partner (`ST.catalogoDi`), lo fa da sé: lo stato di oggi (per i 5 del giorno) e i senza categoria del partner visto.
 // Lista Nomi L5 (Ignazio 23/10): i senza categoria si prendono dalla Lista già letta (`contatti_lista` ha le stesse colonne), senza la seconda lettura.
 // `ST.catalogoTutti` = tutti i senza categoria (gli stessi oggetti della Lista): «Altri 5», Elimina e il ritorno dalla scheda lavorano lì, senza rileggere.
-async function caricaCatalogo() {
+// `rifai` (pagina-allinea.js): la Lista ha nomi riletti; se non riesce, o si è già dentro «Da catalogare», resta quello di prima
+async function caricaCatalogo(rifai) {
   const oggi = MB21Coda.oggiRoma();
-  if (ST.catalogo && ST.catalogoDi === visto().id && ST.catalogoGiorno === oggi) return;
-  ST.catalogo = null; ST.catalogoDi = null;
+  const suo = ST.catalogo && ST.catalogoDi === visto().id && ST.catalogoGiorno === oggi;
+  if (suo && !rifai) return;
+  if (!suo) { ST.catalogo = null; ST.catalogoDi = null; }
   if (vediTutti() || ST.offline) return;   // con «Tutti» nessuna lista è di qualcuno; offline non si legge
   const altro = guardoAltri();
   try {
     const { data: stato, error } = await dbq('stato di oggi', supa.rpc('stato_oggi', altro ? { p_utente: visto().id } : {}));
     if (error) throw error;
+    if (suo && ST.vistaCatalogo) return;
     ST.stato = stato;
     if (ST.catalogoGiorno !== oggi) { ST.catalogoGiorno = oggi; ST.catalogoAltri = 0; }
     ST.catalogoTutti = LS.righe.filter(r => r.user_id === visto().id && !r.categoria);
     ST.catalogo = MB21Coda.daCatalogare(ST.catalogoTutti, stato.catalogati_oggi, ST.catalogoAltri);
     ST.catalogoDi = visto().id;
-  } catch (e) { ST.catalogo = null; ST.catalogoDi = null; }
+  } catch (e) { if (!suo) { ST.catalogo = null; ST.catalogoDi = null; } }
 }
 
 // `restano` = quanti ne restano da fare: chiusa, il numero si vede in una pastiglia prima della freccia
@@ -1216,7 +1219,10 @@ function scegliNumero(dopo = caricaOggi) {
 // ── CONFERME (15/09) ─────────────────────────────────────
 // Appuntamenti del partner loggato da confermare: compaiono 12 ore prima, fino all'inizio (agenda.js → confermeDaFare).
 // In Dashboard sopra la coda, non contano nei contatti al giorno. In Agenda, per oggi, il riepilogo.
-const CONF = { righe: [], nonRisponde: new Set(), risposte: null };   // risposte (nota 066): [{ a, r }] delle risposte valide, lette con le Conferme
+// «Non risponde» e «Telefono spento» (conferme e riordini): in fondo all'elenco per oggi, su tutti i dispositivi (segni, pagina-allinea.js)
+const nonRisponde = id => segno('nonrisponde|' + id, MB21Coda.oggiRoma());   // null · 'nr' · 'spento'
+const segnaNonRisponde = (id, come) => mettiSegni(['nonrisponde|' + id], come, MB21Coda.oggiRoma());
+const CONF = { righe: [], risposte: null };   // risposte (nota 066): [{ a, r }] delle risposte valide, lette con le Conferme
 let fineConferme;
 CONF.letta = new Promise(ok => { fineConferme = ok; });   // nota 066: il foglio all'apertura aspetta le Conferme già lette, senza leggerle una seconda volta
 const CAMPI_AZIONE = '*, contatti(nome, categoria, telefono), utenti!azioni_user_id_fkey(nome, nome_cognome)';
@@ -1290,14 +1296,14 @@ async function annuncioRisposteAppuntamenti() {
 
 function confermeHtml(solo) {
   if (!CONF.righe.length) return '';
-  const ordinate = CONF.righe.filter(c => !solo || c.id === solo).sort((a, b) => CONF.nonRisponde.has(a.id) - CONF.nonRisponde.has(b.id));
+  const ordinate = CONF.righe.filter(c => !solo || c.id === solo).sort((a, b) => !!nonRisponde(a.id) - !!nonRisponde(b.id));
   return ordinate.map(c => {
     const tel = c.contatti && c.contatti.telefono;
     return `<div class="card conferma" id="conf-${esc(c.id)}"><div class="strip" style="background:${MB21Agenda.COLORI[c.tipo_azione] || 'var(--az-contatto)'}"></div>
       <div class="corpo">
         <div class="nome">${esc(c.contatti ? c.contatti.nome : '')}</div>
         <div class="conf-testo${c.nonPuo ? ' non-puo' : ''}">${esc(MB21Agenda.testoConferma(c, new Date().toISOString()))}</div>
-        ${CONF.nonRisponde.has(c.id) ? '<div class="conf-nr">' + ic('telefonooff') + ' Non risponde · riprova più tardi</div>' : ''}
+        ${nonRisponde(c.id) ? '<div class="conf-nr">' + ic('telefonooff') + ' Non risponde · riprova più tardi</div>' : ''}
         ${contattaHtml(tel)}
         ${confermaTendina(c)}
       </div></div>`;
@@ -1319,7 +1325,7 @@ function collegaConferme() {
     b.onclick = async () => {
       const c = CONF.righe.find(x => x.id === b.dataset.id);
       if (!c) return;
-      if (b.dataset.conferma === 'nr') { CONF.nonRisponde.add(c.id); return LV.vista === 'persona' ? vaiLV('oggi') : disegnaOggi(); }   // dalla scheda si torna all'elenco
+      if (b.dataset.conferma === 'nr') { segnaNonRisponde(c.id, 'nr'); return LV.vista === 'persona' ? vaiLV('oggi') : disegnaOggi(); }   // dalla scheda si torna all'elenco
       if (b.dataset.conferma === 'sposta') return spostaAppuntamento(c, async () => { await caricaConferme(); disegnaOggi(); });
       if (b.dataset.conferma === 'annulla') return annullaAppuntamentoDash(c);
       confermaAppuntamento(c);
@@ -1728,7 +1734,7 @@ function disegnaAvvio() {
   });
 }
 
-const RIO = { righe: [], prossimo: null, futuri: [], nonRisponde: new Set(), spento: new Set() };   // futuri (v5, nota 098): i riordini dopo oggi, dal più vicino, per «Prossimi riordini» e la scheda   // prossimo (v5, riquadro Clienti di «Oggi»): il primo riordino dopo oggi
+const RIO = { righe: [], prossimo: null, futuri: [] };   // futuri (v5, nota 098): i riordini dopo oggi, dal più vicino, per «Prossimi riordini» e la scheda   // prossimo (v5, riquadro Clienti di «Oggi»): il primo riordino dopo oggi
 
 // «Ordina da solo» in Dashboard (nota 043): il riquadro «N clienti ordinano da solo» e la domanda dei 7 giorni non ci sono più (V4 Vendite, 22/10:
 // al loro posto il dato del cliente «Ha un account cliente», nella sua scheda).
@@ -1771,7 +1777,7 @@ function ogniQuantoRiordino(x) {
 // stessa `riga-coda` e stesso `ST.aperta` della coda, quindi il tocco che apre e chiude è quello di `disegnaOggi`.
 function riordiniHtml(solo) {
   if (!RIO.righe.length) return '';
-  const ordinate = RIO.righe.filter(a => !solo || a.id === solo).sort((a, b) => RIO.nonRisponde.has(a.id) - RIO.nonRisponde.has(b.id));
+  const ordinate = RIO.righe.filter(a => !solo || a.id === solo).sort((a, b) => !!nonRisponde(a.id) - !!nonRisponde(b.id));
   return ordinate.map(a => {
     const categoria = a.contatti ? a.contatti.categoria : a.categoria;
     const aperta = ST.aperta === a.id;
@@ -1780,7 +1786,7 @@ function riordiniHtml(solo) {
       <button class="riga-coda" data-apri="${esc(a.id)}" aria-expanded="${aperta}">
         <span class="rc-alto"><span class="nome">${esc(a.contatti ? a.contatti.nome : '')}</span></span>
         <span class="rc-glide">${esc(['Riordino', a.brand, a.prodotto].filter(Boolean).join(' · '))}${a.riordino ? ` · finisce il ${esc(dataBreve(a.riordino))}` : a.glide_id ? ` · era del ${esc(dataBreve(MB21Agenda.partiRoma(a.inizio).giorno))}` : ''}</span>
-        ${RIO.nonRisponde.has(a.id) ? '<span class="conf-nr">' + ic('telefonooff') + (RIO.spento.has(a.id) ? ' Telefono spento · riprova più tardi' : ' Non risponde · riprova più tardi') + '</span>' : ''}
+        ${nonRisponde(a.id) ? '<span class="conf-nr">' + ic('telefonooff') + (nonRisponde(a.id) === 'spento' ? ' Telefono spento · riprova più tardi' : ' Non risponde · riprova più tardi') + '</span>' : ''}
         <span class="rc-freccia">${aperta ? '⌃' : '›'}</span>
       </button>`;
     if (!aperta) return `<div class="card compatta conferma riordino" data-riordino="${esc(a.id)}">${strip}${testa}</div>`;
@@ -1814,9 +1820,9 @@ function collegaRiordini() {
       b.onclick = () => chiudiAppuntamento({ ...a, categoria: a.categoria || categoria }, b.dataset.riordinoEsito, { dopo });
     });
     const nr = el.querySelector('[data-riordino-nr]');   // c'è solo nella riga aperta
-    if (nr) nr.onclick = () => { RIO.nonRisponde.add(a.id); RIO.spento.delete(a.id); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
+    if (nr) nr.onclick = () => { segnaNonRisponde(a.id, 'nr'); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
     const sp = el.querySelector('[data-riordino-spento]');
-    if (sp) sp.onclick = () => { RIO.nonRisponde.add(a.id); RIO.spento.add(a.id); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
+    if (sp) sp.onclick = () => { segnaNonRisponde(a.id, 'spento'); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
   });
 }
 

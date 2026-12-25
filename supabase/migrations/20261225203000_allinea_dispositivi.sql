@@ -42,6 +42,7 @@ begin
     select distinct on (x.chiave) io, x.chiave, x.giorno, x.valore, least(x.quando, now())
       from jsonb_to_recordset(p_segni) as x(chiave text, giorno date, valore jsonb, quando timestamptz)
      where x.chiave is not null and x.giorno is not null and x.quando is not null
+       and length(x.chiave) between 1 and 200 and (x.valore is null or length(x.valore::text) <= 200)   -- un segno sbagliato non ferma gli altri
      order by x.chiave, x.quando desc
      limit 300
     on conflict (user_id, chiave) do update set giorno = excluded.giorno, valore = excluded.valore, quando = excluded.quando
@@ -57,6 +58,11 @@ begin
     union all select 'check',      count(*), coalesce(sum(xmin::text::bigint), 0) from public.check_giorno where user_id = di
     union all select 'coach',      count(*), coalesce(sum(xmin::text::bigint), 0) from public.coach_note where user_id = di
     union all select 'contatti',   count(*), coalesce(sum(xmin::text::bigint), 0) from public.contatti where user_id = di
+    union all select 'core',       count(*), coalesce(sum(xmin::text::bigint), 0) from public.core_mese where user_id = di
+    union all select 'giorni',     count(*), coalesce(sum(xmin::text::bigint), 0) from public.training_giorni where user_id = di
+    union all select 'inviti',     count(*), coalesce(sum(xmin::text::bigint), 0) from public.impegni_risposte where utente_id = di
+    union all select 'libri',      count(*), coalesce(sum(xmin::text::bigint), 0) from public.libri_letti where user_id = di
+    union all select 'non ora',    count(*), coalesce(sum(xmin::text::bigint), 0) from public.passi_non_ora where user_id = di
     union all select 'cose',       count(*), coalesce(sum(xmin::text::bigint), 0) from public.cose_da_fare where user_id = di
     union all select 'obiettivi',  count(*), coalesce(sum(xmin::text::bigint), 0) from public.obiettivi_mese where user_id = di
     union all select 'spazi',      count(*), coalesce(sum(xmin::text::bigint), 0) from public.spazi where user_id = di
