@@ -32,6 +32,16 @@ function coloreBarra() {
 }
 if (typeof MutationObserver === 'function' && typeof app !== 'undefined' && app instanceof Node) new MutationObserver(coloreBarra).observe(app, { childList: true });
 
+// ── Le finestre che si aprono sopra le pagine (Ignazio 25/12/2026: «tutte le sottopagine devono essere allineate»). Ogni `.velo` (e gli avvisi in basso e in alto)
+// prende la veste della pagina che ha sotto: sopra una pagina con la grafica nuova è scura o chiara come lei, sopra una ancora vecchia resta bianca. Si fa qui, in un
+// punto solo, quando la finestra entra nella pagina (prima che si veda): chi le apre non cambia. Lo stile è `.rf` in index.html. ──
+const FINESTRE_ROTTA = true;
+function vestiFinestra(el) {
+  const qui = FINESTRE_ROTTA && el.nodeType === 1 && el.matches('.velo, .toast, .avviso-ricevuto, .pn-fantasma') && app.querySelector('.rt');
+  if (qui) el.classList.add('rt', 'rt-ag', 'rf', qui.classList.contains('chiaro') ? 'chiaro' : 'scuro');
+}
+if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && typeof Node === 'function' && document.body instanceof Node) new MutationObserver(m => m.forEach(x => x.addedNodes.forEach(vestiFinestra))).observe(document.body, { childList: true });
+
 // ── «Più tardi» (torna fra 2 ore) e «Ignora» (per oggi): solo per la proposta in primo piano, su tutti i dispositivi (segni, pagina-allinea.js, Ignazio 25/12/2026). Nella scheda non si scrive
 // niente e la persona resta nei Contatti del giorno (per rimandarla a un altro giorno c'è «Non ora», lì). Si tengono solo i codici, mai i nomi. ──
 const PIU_TARDI_MS = 2 * 3600000;
