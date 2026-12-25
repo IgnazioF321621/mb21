@@ -3443,6 +3443,13 @@
   .rl-fasce { display: grid; grid-template-columns: repeat(5, auto); gap: 6px; } .rt .rl-cielo + .rl-fasce { margin-top: 0; } .rt.chiaro .rl-cielo + .rl-fasce { margin-top: 10px; }
   .rt .rl-fasce button { min-height: 58px; padding: 6px 2px; border: 2px solid transparent; border-radius: 15px; background: var(--rt-pan); color: var(--rt-tenue); font-size: 13px; font-weight: 600; white-space: nowrap; }
   .rl-fasce b { display: block; font-size: 21px; line-height: 1.15; color: var(--rt-testo); } .rt .rl-fasce [aria-pressed="true"] { border-color: #FFC94A; background: #26326A; color: #fff; } .rl-fasce [aria-pressed="true"] b { color: #fff; }
+  .rl-orbite { text-align: center; } .rt .rl-cielo + .rl-orbite { margin-top: 2px; } .rt .rl-orbite + .rl-fasce { margin-top: 0; } .rt .rl-orbite button { min-height: 40px; padding: 6px 14px; border: 0; background: none; color: var(--blu); font-size: 14.5px; font-weight: 700; }
+  /* le lettere accanto all'elenco: alte quanto lo spazio libero tra la testata ferma (--su) e la barra in basso, 21 px l'una al massimo */
+  .rl-centro { position: relative; } .rl-az #elenco { margin-right: 14px; } .rl-lettere[hidden] { display: none; }
+  .rl-binario { position: absolute; top: 44px; bottom: 0; right: -16px; width: 30px; pointer-events: none; }
+  .rl-lettere { position: sticky; top: calc(var(--su, 0px) + 10px); display: flex; flex-direction: column; height: min(calc(var(--n) * 21px), calc(100dvh - var(--su, 0px) - 120px - env(safe-area-inset-bottom))); pointer-events: auto; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .rt .rl-lettere button { position: relative; flex: 1 1 0; min-height: 0; width: 100%; padding: 0; border: 0; background: none; color: var(--blu); font-size: 12px; line-height: 1; font-weight: 700; pointer-events: none; }
+  .rl-lettere .qui::before { content: attr(data-lettera); position: absolute; right: 34px; top: 50%; transform: translateY(-50%); width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: #FFC94A; color: #16204B; font-size: 28px; }
   .vuoto #rl-tutti { display: block; margin: 8px auto 0; }
   .rl-scena { cursor: pointer; } .rl-scelto .rl-scritta { visibility: hidden; }
   .rt .rl-nome { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); max-height: calc(100% - 12px); overflow: hidden; min-height: 64px; padding: 10px 12px; border: 0; border-radius: 16px; background: #fff; color: #16204B; text-align: left; overflow-wrap: break-word; }

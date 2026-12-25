@@ -13,6 +13,17 @@ function listaRotta() { return LISTA_ROTTA && typeof OGGI_V5 !== 'undefined' && 
 // `punti` = le stelle disegnate, ognuna con la sua persona; `stella` = quella toccata
 const RL = { conti: null, proposta: null, mossa: false, punti: [], stella: null };
 const RL_FASCE = { vicini: '30 giorni', mesi: '1-6 mesi', anno: '6-12 mesi', oltre: 'Oltre 12 mesi', mai: 'Mai' };
+// Le orbite si leggono in due modi, a scelta (Ignazio 25/12/2026): da quanto tempo è passata l'ultima azione, o quanto manca alla prossima. Nel secondo le azioni
+// scadute e chi non ne ha una stanno nelle due orbite più lontane. La scelta resta su questo dispositivo.
+const RL_FASCE_PROSSIMA = { sette: '7 giorni', trenta: '8-30 giorni', dopo: 'Oltre 30', scadute: 'Scadute', senza: 'Senza' };
+const RL_ORBITE = { ultima: "ultima azione", prossima: 'prossima azione' }, CHIAVE_ORBITE = 'mb21_orbite';
+function rlOrbite() {
+  if (!LS.orbite) { let v = null; try { v = localStorage.getItem(CHIAVE_ORBITE); } catch (e) { /* vale l'ultima */ } LS.orbite = RL_ORBITE[v] ? v : 'ultima'; }
+  return listaRotta() ? LS.orbite : 'ultima';
+}
+const rlNomiFasce = () => (rlOrbite() === 'prossima' ? RL_FASCE_PROSSIMA : RL_FASCE);
+const rlNomeFascia = k => RL_FASCE[k] || RL_FASCE_PROSSIMA[k] || '';
+function rlFrase(r) { return MB21Lista[rlOrbite() === 'prossima' ? 'fraseProssima' : 'fraseCard'](r, MB21Coda.oggiRoma()); }
 const RL_ALTRI = ['ex', 'unlinked', 'archiviati'];   // «Senza categoria» no: la strada è una sola, «Da catalogare» (Lista Nomi L5)
 const RL_ICONE = { lista: 'lista', prospect: 'prospect', partner: 'partner', clienti: 'cliente', ex: 'ex', unlinked: 'unlinked', archiviati: 'archiviato' };   // solo nella colonna del computer
 const RL_STELLE = 400;   // le stelle disegnate, al massimo: con più nomi le proporzioni restano quelle vere
@@ -27,13 +38,15 @@ function rlFiltri(conti) {
   return `<div class="chips">${['lista', 'prospect', 'partner', 'clienti'].map(k => tasto(k)).join('')}${RL_ALTRI.map(k => tasto(k, 'rl-altro')).join('')}
     <button id="altri" class="${altro ? 'scelto' : ''}"><b class="rt-num">${rlNumero(altro ? conti[altro] : RL_ALTRI.reduce((s, k) => s + conti[k], 0))}</b>${altro ? corto[altro] : 'Altri'} ▾</button></div>`;
 }
+const rlPrima = () => Object.keys(rlNomiFasce())[0];   // la fascia che la scritta racconta quando non se n'è scelta una
 // La scritta accanto al cielo: { n, cosa, sotto }
 function rlScritta(conti, fascia) {
-  const cosa = { vicini: 'contattati negli ultimi 30 giorni', mesi: 'contattati da 1 a 6 mesi fa', anno: 'fermi da 6 a 12 mesi', oltre: 'fermi da oltre 12 mesi', mai: 'mai contattati' }, k = fascia || 'vicini', tot = conti.totale;
+  const cosa = { vicini: 'contattati negli ultimi 30 giorni', mesi: 'contattati da 1 a 6 mesi fa', anno: 'fermi da 6 a 12 mesi', oltre: 'fermi da oltre 12 mesi', mai: 'mai contattati',
+    sette: 'con un\'azione nei prossimi 7 giorni', trenta: 'con un\'azione tra 8 e 30 giorni', dopo: 'con un\'azione tra più di 30 giorni', scadute: 'con l\'azione scaduta', senza: 'senza una prossima azione' }, k = fascia || rlPrima(), tot = conti.totale;
   return { n: conti[k], cosa: cosa[k], sotto: `${k === 'vicini' && conti.futuri ? 'o già in programma, ' : ''}su ${rlNumero(tot)} ${tot === 1 ? 'nome' : 'nomi'}${tot > 1 && tot <= RL_STELLE ? ', una stella ciascuno' : ''}` };
 }
 function rlFasce(conti, fascia) {
-  return `<div class="rl-fasce" role="group" aria-label="Da quanto tempo non vi sentite">${Object.entries(RL_FASCE).map(([k, nome]) =>
+  return `<div class="rl-fasce" role="group" aria-label="${rlOrbite() === 'prossima' ? 'Quanto manca alla prossima azione' : 'Da quanto tempo non vi sentite'}">${Object.entries(rlNomiFasce()).map(([k, nome]) =>
     `<button data-rl-fascia="${k}" aria-pressed="${fascia === k}"><b class="rt-num">${rlNumero(conti[k])}</b>${nome}</button>`).join('')}</div>`;
 }
 // Una persona sola, scelta tra i Prospect con il numero (MB21Lista.daRiprendere). Non con «Tutti» i partner, né dove si guarda soltanto
@@ -56,34 +69,40 @@ function rlDaSistemare() {
   return !voci.length ? '' : `<div class="rl-duo">${voci.map(([id, icona, nome, n, sotto]) => `<button id="${id}" title="${esc(sotto)}">${ic(icona)}<span>${nome}</span>${n ? `<b class="rt-num">${rlNumero(n)}</b>` : ''}</button>`).join('')}</div>`;
 }
 function rlPagina(filtri) {
-  const conti = RL.conti = MB21Lista.contaFasce(LS.righe, { filtro: LS.filtro, utenteId: utentiLista(), admin: eAdmin(), codici: codiciQui(), oggi: MB21Coda.oggiRoma() });
+  const conti = RL.conti = MB21Lista.contaFasce(LS.righe, { filtro: LS.filtro, utenteId: utentiLista(), admin: eAdmin(), codici: codiciQui(), oggi: MB21Coda.oggiRoma(), orbite: rlOrbite() });
   if (!conti.totale && LS.fascia) { LS.fascia = null; rlOrdine(); }   // un filtro vuoto non ha i tasti del tempo
   RL.proposta = rlTrova(); RL.stella = null;
   const s = rlScritta(conti, LS.fascia), vuota = !filtri.lista && !vediTutti();
   const primo = `<div class="rt-azione"><small>Il primo passo</small><h2>Un nome nella Lista</h2><p>Basta il nome di una persona che conosci: il resto si aggiunge quando vuoi.</p><div class="rt-tasti"><button class="rt-si" data-rl="nuovo">Aggiungi un nome</button></div></div>`;
-  const cielo = conti.totale ? `<div class="rt-cielo rl-cielo"><svg class="rl-scena" aria-hidden="true"></svg><div class="rl-scritta"><b class="rt-num${conti[LS.fascia || 'vicini'] > 999 ? ' l' : ''}">${rlNumero(s.n)}</b><span><strong>${s.cosa}</strong><small>${s.sotto}</small></span></div></div>${rlFasce(conti, LS.fascia)}` : '';
+  const cielo = conti.totale ? `<div class="rt-cielo rl-cielo"><svg class="rl-scena" aria-hidden="true"></svg><div class="rl-scritta"><b class="rt-num${conti[LS.fascia || rlPrima()] > 999 ? ' l' : ''}">${rlNumero(s.n)}</b><span><strong>${s.cosa}</strong><small>${s.sotto}</small></span></div></div><div class="rl-orbite"><button data-rl="orbite">Orbite: ${RL_ORBITE[rlOrbite()]} ▾</button></div>${rlFasce(conti, LS.fascia)}` : '';
   return vesteLista(`<div class="ls-testa v5-testa">${testataV5({ sinistra: '<button class="v5-indietro" id="v5-indietro">‹ Oggi</button>', titolo: 'Lista Nomi',
     comandi: `${chipPartnerSelect()}<button class="v5-piu" id="nuovo" aria-label="Nuovo contatto">${ic('piu')}</button>` })}
     <div class="rl-lato"><div class="cerca">${ic('cerca')}<input id="cerca" type="search" placeholder="Nome, numero, professione o località" aria-label="Cerca nella Lista" value="${esc(LS.testo)}" autocomplete="off">
       <button id="svuota" ${LS.testo ? '' : 'hidden'} aria-label="Svuota">${ic('chiudi')}</button></div>${rlFiltri(filtri)}</div></div>
     <div class="rl-su${LS.fascia ? ' rl-scelta' : ''}"${rlSoloElenco() ? ' hidden' : ''}>${cielo}${vuota ? primo : rlPropostaHtml(RL.proposta)}${rlDaSistemare()}</div>
-    <div class="rl-centro"><div id="elenco"></div><div id="fondo"></div></div>`) + versione();
+    <div class="rl-centro"><div id="elenco"></div><div class="rl-binario"><div class="rl-lettere" role="group" aria-label="Vai alla lettera" hidden></div></div><div id="fondo"></div></div>`) + versione();
 }
 
 // ── Il cielo dei nomi ──
 // Cinque fasce attorno alla cometa, dalla più vicina. Sul telefono e sull'iPad a sinistra c'è la scritta (`vuoto`), sul computer la scritta è sotto e il cielo è tutto per le stelle.
-function rlMisure(W, H) {
-  const alto = H > 300, medio = !alto && W > 500, vuoto = alto ? 0 : medio ? 280 : Math.min(164, W * .47), m = alto ? W / 420 : medio ? H / 172 : 1;
-  return { alto, vuoto, el: alto ? .86 : .8, k: alto ? 1.25 : medio ? 1.3 : 1, cx: alto ? W / 2 : vuoto + (W - vuoto) * .53, cy: alto ? H * .53 : H / 2,
-    r: (alto ? [38, 62, 90, 122, 158, 206] : [29, 44, 59, 75, 92, 150]).map(x => x * m) };
+// Con le orbite per prossima azione la quarta (le scadute) si allarga quanto serve se è piena più dell'ultima: di solito lì ci sono molti nomi. Mai fino
+// all'angolo, dove l'ultima ha le sue stelle.
+function rlMisure(W, H, conti) {
+  const alto = H > 300, medio = !alto && W > 500, vuoto = alto ? 0 : medio ? 280 : Math.min(164, W * .47), m = alto ? W / 420 : medio ? H / 172 : 1, el = alto ? .86 : .8;
+  const cx = alto ? W / 2 : vuoto + (W - vuoto) * .53, cy = alto ? H * .53 : H / 2, r = (alto ? [38, 62, 90, 122, 158, 206] : [29, 44, 59, 75, 92, 150]).map(x => x * m);
+  if (conti && conti.scadute) {
+    const angolo = Math.hypot(W - cx, (H / 2) / el), quota = Math.min(alto ? .6 : .48, conti.scadute / (conti.scadute + conti.senza));
+    r[4] = Math.max(r[4], Math.min(angolo * .82, Math.sqrt(r[3] ** 2 + (r[5] ** 2 - r[3] ** 2) * quota)));
+  }
+  return { alto, vuoto, el, k: alto ? 1.25 : medio ? 1.3 : 1, cx, cy, r };
 }
 // Le stelle: { f, x, y, g, riga }. `conti` dice quante ne ha ogni fascia, `conti.nomi` di chi sono: nella stessa fascia, la più vicina è il contatto più recente.
 // Stanno sempre nello stesso posto (caso con il seme) e, finché c'è spazio, staccate tra loro per poterle toccare.
 function rlPunti(conti, W, H) {
-  const { vuoto, el, k, cx, cy, r } = rlMisure(W, H), quota = Math.min(1, RL_STELLE / Math.max(1, conti.totale)), raggio = [2.7, 2.2, 1.8, 1.5, 1.2], punti = [], messe = [];
+  const { vuoto, el, k, cx, cy, r } = rlMisure(W, H, conti), quota = Math.min(1, RL_STELLE / Math.max(1, conti.totale)), raggio = [2.7, 2.2, 1.8, 1.5, 1.2], punti = [], messe = [];
   let seme = 7;
   const caso = () => { seme = (seme + 0x6D2B79F5) | 0; let t = Math.imul(seme ^ (seme >>> 15), 1 | seme); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  Object.keys(RL_FASCE).forEach((f, i) => {
+  Object.keys(rlNomiFasce()).forEach((f, i) => {
     const n = conti[f] ? Math.max(1, Math.round(conti[f] * quota)) : 0, qui = [];
     for (let j = 0; j < n; j++) {
       const g = (raggio[i] + caso() * .6) * k;
@@ -99,7 +118,7 @@ function rlPunti(conti, W, H) {
   return punti;
 }
 function rlScena(conti, fascia, W, H, punti = rlPunti(conti, W, H)) {
-  const { alto, el, k, cx, cy, r } = rlMisure(W, H), z = x => x.toFixed(1), chiavi = Object.keys(RL_FASCE), scelta = chiavi.indexOf(fascia), luce = [1, .9, .7, .5, .38];
+  const { alto, el, k, cx, cy, r } = rlMisure(W, H, conti), z = x => x.toFixed(1), chiavi = Object.keys(rlNomiFasce()), scelta = chiavi.indexOf(fascia), luce = [1, .9, .7, .5, .38];
   let u = '';
   for (let i = 0; i < 4; i++) {
     const su = scelta >= 0 && (i === scelta || i === scelta - 1);
@@ -144,19 +163,20 @@ function rlNome() {
   if (!p) return;
   const W = s.clientWidth, H = s.clientHeight, { alto, vuoto } = rlMisure(W, H), a = alto ? [p.x, H] : [vuoto - 6, H / 2], d = Math.hypot(a[0] - p.x, a[1] - p.y) || 1, o = p.g + 6;
   s.insertAdjacentHTML('beforeend', `<g class="rl-filo" stroke="#FFC94A" stroke-width="2" fill="none"><circle cx="${p.x}" cy="${p.y}" r="${p.g + .5}" fill="#FFC94A" stroke="none"/><circle cx="${p.x}" cy="${p.y}" r="${o}"/><path d="M${p.x + (a[0] - p.x) * o / d} ${p.y + (a[1] - p.y) * o / d}L${a[0]} ${a[1]}"/></g>`);
-  casa.insertAdjacentHTML('beforeend', `<button class="rl-nome" title="Apri la scheda"><b>${esc(p.riga.nome)}&nbsp;<em>›</em></b><small>${esc(MB21Lista.fraseCard(p.riga, MB21Coda.oggiRoma()).testo)}</small></button>`);
+  casa.insertAdjacentHTML('beforeend', `<button class="rl-nome" title="Apri la scheda"><b>${esc(p.riga.nome)}&nbsp;<em>›</em></b><small>${esc(rlFrase(p.riga).testo)}</small></button>`);
   const b = casa.querySelector('.rl-nome');
   if (!alto) b.style.width = vuoto - 22 + 'px';
   b.onclick = () => apriScheda(p.riga.id);
 }
-if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', rlDipingi);   // telefono girato, finestra cambiata: stelle e tocchi con le misure nuove
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => { rlDipingi(); const s = app.querySelector('.rl-lettere'); if (s) s.style.setProperty('--su', rlTestata() + 'px'); });   // telefono girato, finestra cambiata: stelle e tocchi con le misure nuove
 
 // ── I tocchi ──
-// Con «1-6 mesi», «6-12 mesi» e «Oltre 12 mesi» l'elenco parte da chi è fermo da più tempo; tolta la fascia torna l'ordine di prima (se nel frattempo non è stato cambiato a mano)
+// Con «1-6 mesi», «6-12 mesi» e «Oltre 12 mesi» l'elenco parte da chi è fermo da più tempo; con quelle della prossima azione da quella
+// più vicina (tra le scadute, dalla più recente); tolta la fascia torna l'ordine di prima (se nel frattempo non è stato cambiato a mano)
 function rlOrdine() {
-  const fermi = ['mesi', 'anno', 'oltre'].includes(LS.fascia);
-  if (fermi && LS.ordinePrima == null && LS.ordine !== 'fermi') { LS.ordinePrima = LS.ordine; LS.ordine = 'fermi'; }
-  else if (!fermi && LS.ordinePrima != null) { if (LS.ordine === 'fermi') LS.ordine = LS.ordinePrima; LS.ordinePrima = null; }
+  const suo = ['mesi', 'anno', 'oltre'].includes(LS.fascia) ? 'fermi' : ['sette', 'trenta', 'dopo', 'scadute'].includes(LS.fascia) ? 'prossima' : null;
+  if (suo && LS.ordinePrima == null && LS.ordine !== suo) { LS.ordinePrima = LS.ordine; LS.ordine = suo; }
+  else if (!suo && LS.ordinePrima != null) { if (['fermi', 'prossima'].includes(LS.ordine)) LS.ordine = LS.ordinePrima; LS.ordinePrima = null; }
 }
 function rlScegliFascia(k) {
   LS.fascia = LS.fascia === k ? null : k;
@@ -169,13 +189,58 @@ function rlScegliFascia(k) {
   const e = LS.fascia && document.getElementById('elenco'), giu = e ? e.getBoundingClientRect().top - window.innerHeight * .62 : 0;
   if (giu > 0) window.scrollBy(0, giu);
 }
+// Ultima azione o prossima azione: cambiano le orbite, i cinque tasti e la frase delle card. La fascia scelta si toglie (le due letture hanno fasce diverse)
+async function rlScegliOrbite() {
+  const v = await sceltaDa('Le orbite mostrano', [['ultima', "Giorni passati dall'ultima azione"], ['prossima', 'Giorni che mancano alla prossima azione']].map(([k, nome]) => ({ etichetta: (rlOrbite() === k ? '✓ ' : '') + nome, k })));
+  if (!v || v.k === rlOrbite()) return;
+  LS.fascia = null; rlOrdine();
+  LS.orbite = v.k; LS.mostrate = BLOCCO;
+  try { localStorage.setItem(CHIAVE_ORBITE, v.k); } catch (e) { /* vale finché l'app è aperta */ }
+  disegnaLista();
+}
+
+// ── Le lettere ──
+// Una striscia accanto all'elenco in ordine alfabetico, come nei Contatti del telefono: un tocco porta al primo nome con quella iniziale, e tenendo il dito giù si
+// scorre da una all'altra. Resta in vista mentre si scorre. Solo le lettere che ci sono; con pochi nomi, con un altro ordine o scegliendo i nomi da scaricare non c'è.
+const RL_LETTERE_DA = 20;
+function rlLettere(trovati) {
+  const s = app.querySelector('.rl-lettere');
+  if (!s) return;
+  RL.lettere = LS.ordine === 'az' && !LS.esporta && trovati.length > RL_LETTERE_DA ? MB21Lista.lettereElenco(trovati) : [];
+  RL.quanti = trovati.length;
+  s.hidden = RL.lettere.length < 2;
+  s.closest('.rl-centro').classList.toggle('rl-az', !s.hidden);
+  s.style.setProperty('--su', rlTestata() + 'px');
+  const scritte = RL.lettere.map(x => `<button data-lettera="${x.lettera}">${x.lettera}</button>`).join('');
+  if (RL.scritte === scritte && s.firstChild) return;   // l'elenco si ridisegna anche mentre il dito è sulla striscia: lei resta ferma
+  RL.scritte = scritte; s.innerHTML = scritte;
+  s.style.setProperty('--n', RL.lettere.length);
+  const sotto = y => { const q = s.getBoundingClientRect(), n = RL.lettere.length; return RL.lettere[Math.max(0, Math.min(n - 1, Math.floor((y - q.top) / q.height * n)))]; };
+  let giu = null;   // la lettera sotto il dito
+  const segui = ev => { const x = sotto(ev.clientY); if (!x || x.lettera === giu) return; giu = x.lettera; rlVaiLettera(giu); };
+  const via = () => { giu = null; s.querySelectorAll('.qui').forEach(b => b.classList.remove('qui')); };
+  s.onpointerdown = ev => { if (ev.button) return; ev.preventDefault(); try { s.setPointerCapture(ev.pointerId); } catch (e) { /* senza, vale il tocco */ } segui(ev); };
+  s.onpointermove = ev => { if (giu) segui(ev); };
+  s.onpointerup = s.onpointercancel = via;
+  s.onclick = ev => { const b = ev.target.closest('[data-lettera]'); if (b && !ev.detail) { rlVaiLettera(b.dataset.lettera); via(); } };   // dalla tastiera
+}
+// Quanto spazio prende in alto la parte che resta ferma (ricerca e filtri); sul computer niente
+const rlTestata = () => { const t = app.querySelector('.ls-testa'); return t ? t.offsetHeight : 0; };
+function rlVaiLettera(l) {
+  const x = RL.lettere.find(y => y.lettera === l), s = app.querySelector('.rl-lettere');
+  if (!x) return;
+  if (x.posto + BLOCCO > LS.mostrate && LS.mostrate < RL.quanti) { LS.mostrate = RL.quanti; disegnaElenco(); }   // tutti in una volta: così si passa da una lettera all'altra senza ridisegnare
+  s.querySelectorAll('button').forEach(b => b.classList.toggle('qui', b.dataset.lettera === l));
+  const c = document.querySelectorAll('#elenco .cn')[x.posto];
+  if (c) window.scrollBy(0, c.getBoundingClientRect().top - rlTestata() - 8);
+}
 function rlCollega() {
   const p = RL.proposta, vai = {
     scheda: () => apriScheda(p.riga.id),
     chiama: () => setTimeout(() => apriScheda(p.riga.id), 400),   // come in Oggi: parte la telefonata e intanto si apre la scheda, per segnare l'esito
     dopo: () => saltaProposta('riprendi|' + p.riga.id, false, rlRidisegna),
     ignora: () => saltaProposta('riprendi|' + p.riga.id, true, rlRidisegna),
-    nuovo: () => scegliAggiungi() };
+    nuovo: () => scegliAggiungi(), orbite: rlScegliOrbite };
   app.querySelectorAll('[data-rl]').forEach(b => { b.onclick = () => vai[b.dataset.rl](); });
   app.querySelectorAll('[data-rl-fascia]').forEach(b => { b.onclick = () => rlScegliFascia(b.dataset.rlFascia); });
   const cielo = app.querySelector('.rl-scena');

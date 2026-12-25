@@ -215,7 +215,7 @@ prova('Ordina: A-Z, fermi da più tempo, mai contattati, nuovi', () => {
   assert.deepEqual(o('fermi'), ['c', 'a', 'b', 'd']);   // il più fermo in cima, poi mai contattati, in fondo chi ha già un'azione in programma
   assert.deepEqual(o('mai'), ['b', 'a', 'c', 'd']);
   assert.deepEqual(o('nuovi'), ['b', 'a', 'c', 'd']);
-  assert.deepEqual(Object.keys(L.ORDINI), ['az', 'fermi', 'mai', 'nuovi']);
+  assert.deepEqual(Object.keys(L.ORDINI), ['az', 'prossima', 'fermi', 'mai', 'nuovi']);
 });
 
 prova('etichette: data corta', () => {

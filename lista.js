@@ -112,13 +112,13 @@
   // Ignazio 20/12/2026 sera («non devo vederli alla fine, devo vederli nel posto che gli appartiene»): gli archiviati non vanno più in fondo,
   // stanno al loro posto nell'ordine scelto (A-Z, nuovi…); così anche «‹ Precedente · Successivo ›» della scheda li incontra lì.
   const eArchiviato = r => r.categoria === 'Archiviato';
-  function filtraContatti(righe, { filtro = 'lista', testo = '', utenteId, admin = false, oggi, ordine = 'az', codici, senzaArchiviati = false, fascia = null } = {}) {
+  function filtraContatti(righe, { filtro = 'lista', testo = '', utenteId, admin = false, oggi, ordine = 'az', codici, senzaArchiviati = false, fascia = null, orbite } = {}) {
     const f = FILTRI[filtro] || FILTRI.lista;
     const tutti = f.tutti && admin;
     const viaArchiviati = senzaArchiviati && !piega(testo) && (f === FILTRI.lista || f === FILTRI.all);
     const dopo = confrontoPer(ordine, oggi);
     return righe
-      .filter(r => (tutti || diChi(r, utenteId)) && f.prova(r, codici) && !(viaArchiviati && eArchiviato(r)) && corrisponde(r, testo) && (!fascia || fasciaDi(r, oggi) === fascia))
+      .filter(r => (tutti || diChi(r, utenteId)) && f.prova(r, codici) && !(viaArchiviati && eArchiviato(r)) && corrisponde(r, testo) && (!fascia || fasciaOrbita(r, oggi, orbite) === fascia))
       .sort(dopo);
   }
 
@@ -209,18 +209,65 @@
     const g = giorniFermo(r, oggi);
     return g === null ? 'mai' : g < 30 ? 'vicini' : g < 210 ? 'mesi' : g < 365 ? 'anno' : 'oltre';
   }
+  // ── Le orbite per prossima azione (Ignazio 25/12/2026: «poter scegliere se vedere le orbite per giorni passati dall'ultima azione oppure per giorni mancanti
+  // all'azione successiva») ── Il giorno della prossima azione, con quello che la Lista ha già letto: l'appuntamento o la telefonata in programma (`ultima_il`
+  // da oggi in poi; di oggi solo se non ha ancora un esito) o il giorno in cui la persona torna tra i «Contatti del giorno» (`rientro_il`), il primo dei due.
+  // Un giorno di rientro già passato vale solo per chi sta in quella coda (coda.js: non Unlinked, Ex, Archiviato o senza categoria): per gli altri nessuno lo aspetta.
+  // → { giorno AAAA-MM-GG, tra (giorni che mancano, negativo = scaduta), cosa ('' se è il rientro) } o null
+  const SENZA_CODA = ['Unlinked', 'Ex Partner/Cliente', 'Archiviato'];
+  function prossimaAzione(r, oggi) {
+    if (!r) return null;
+    const tra = g => Math.round((Date.parse(g + 'T12:00:00Z') - Date.parse(oggi + 'T12:00:00Z')) / 86400000);
+    const ultima = r.ultima_il ? giornoRoma(r.ultima_il) : null, fissata = ultima && (ultima > oggi || (ultima === oggi && !r.ultima_fase)) ? ultima : null;
+    const torna = r.rientro_il && r.categoria && r.categoria !== 'Archiviato' ? String(r.rientro_il).slice(0, 10) : null;
+    if (fissata && !(torna && torna >= oggi && torna < fissata)) return { giorno: fissata, tra: tra(fissata), cosa: String(r.ultima_modalita || r.ultimo_tipo || '').toLowerCase() };
+    if (!torna || (torna < oggi && SENZA_CODA.includes(r.categoria))) return null;
+    return { giorno: torna, tra: tra(torna), cosa: '' };
+  }
+  // 'sette' (da oggi a 7 giorni) · 'trenta' (da 8 a 30) · 'dopo' (oltre 30) · 'scadute' (il giorno è passato) · 'senza'
+  function fasciaProssima(r, oggi) {
+    const p = prossimaAzione(r, oggi);
+    return !p ? 'senza' : p.tra < 0 ? 'scadute' : p.tra <= 7 ? 'sette' : p.tra <= 30 ? 'trenta' : 'dopo';
+  }
+  // La frase della card quando le orbite sono per prossima azione, come fraseCard: { testo, futuro }. Corta, su una riga anche su iPhone: «Tra 23 giorni · 17 gen»
+  function fraseProssima(r, oggi) {
+    const p = prossimaAzione(r, oggi);
+    if (!p) return { testo: 'Nessuna prossima azione', futuro: false };
+    const g = Math.abs(p.tra), quanto = g < 30 ? `${g} giorni` : g < 365 ? (g < 60 ? '1 mese' : `${Math.floor(g / 30)} mesi`) : g < 730 ? '1 anno' : `${Math.floor(g / 365)} anni`;
+    if (p.tra < 0) return { testo: `Scaduta ${g === 1 ? 'ieri' : 'da ' + quanto}`, futuro: false };
+    const il = new Intl.DateTimeFormat('it-IT', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(g > 300 ? { year: 'numeric' } : {}) }).format(new Date(p.giorno + 'T12:00:00Z'));
+    return { testo: `${g === 0 ? 'Oggi' : g === 1 ? 'Domani' : `Tra ${quanto} · ${il}`}${p.cosa ? ' · ' + p.cosa : ''}`, futuro: true };
+  }
+  // Prima le azioni che vengono (la più vicina in cima), poi le scadute (dalla più recente), in fondo chi non ne ha: lo stesso ordine delle orbite, dal centro
+  function confrontoProssima(oggi) {
+    const posto = r => { const p = prossimaAzione(r, oggi); return !p ? 2e6 : p.tra < 0 ? 1e6 - p.tra : p.tra; };
+    return (a, b) => posto(a) - posto(b);
+  }
+  // Quale delle due regole: `orbite` = 'ultima' (di partenza) o 'prossima'
+  const fasciaOrbita = (r, oggi, orbite) => (orbite === 'prossima' ? fasciaProssima(r, oggi) : fasciaDi(r, oggi));
+
+  // Le iniziali dell'elenco in ordine alfabetico, con il posto del primo nome di ognuna (la striscia A-Z della Lista, Ignazio 25/12/2026: «scegliere le lettere
+  // dell'alfabeto e andare direttamente all'inizio»): [{ lettera, posto }], solo le lettere che ci sono; cifre e segni insieme sotto «#»
+  function lettereElenco(righe) {
+    const viste = new Map();
+    (righe || []).forEach((r, i) => { const c = piega(r.nome)[0], l = c >= 'a' && c <= 'z' ? c.toUpperCase() : '#'; if (!viste.has(l)) viste.set(l, i); });
+    return [...viste].map(([lettera, posto]) => ({ lettera, posto }));
+  }
+
   // Quanti nomi per fascia, con un filtro e senza il testo di Cerca (come contaFiltri); `futuri` = quelli di 'vicini' con qualcosa in programma;
   // `nomi` = le persone di ogni fascia, dal contatto più recente (tra i «mai», dal nome aggiunto per ultimo): sono le stelle del cielo
-  function contaFasce(righe, { filtro = 'lista', utenteId, admin = false, codici, oggi } = {}) {
-    const f = FILTRI[filtro] || FILTRI.lista, conti = { totale: 0, vicini: 0, mesi: 0, anno: 0, oltre: 0, mai: 0, futuri: 0 }, nomi = { vicini: [], mesi: [], anno: [], oltre: [], mai: [] };
+  function contaFasce(righe, { filtro = 'lista', utenteId, admin = false, codici, oggi, orbite } = {}) {
+    const f = FILTRI[filtro] || FILTRI.lista, prossima = orbite === 'prossima', chiavi = prossima ? ['sette', 'trenta', 'dopo', 'scadute', 'senza'] : ['vicini', 'mesi', 'anno', 'oltre', 'mai'];
+    const conti = { totale: 0, futuri: 0, ...Object.fromEntries(chiavi.map(k => [k, 0])) }, nomi = Object.fromEntries(chiavi.map(k => [k, []]));
     for (const r of righe) {
       if (!((f.tutti && admin) || diChi(r, utenteId)) || !f.prova(r, codici)) continue;
-      const k = fasciaDi(r, oggi);
+      const k = fasciaOrbita(r, oggi, orbite);
       conti.totale++; conti[k]++; nomi[k].push(r);
       if (giorniFermo(r, oggi) < 0) conti.futuri++;
     }
     const quando = r => String(r.ultima_il || r.creato_il || '');
-    for (const k in nomi) nomi[k].sort((a, b) => (quando(a) < quando(b) ? 1 : quando(a) > quando(b) ? -1 : 0));
+    const recenti = (a, b) => (quando(a) < quando(b) ? 1 : quando(a) > quando(b) ? -1 : 0), vicine = prossima && confrontoProssima(oggi);
+    for (const k in nomi) nomi[k].sort(vicine ? (a, b) => vicine(a, b) || recenti(a, b) : recenti);
     return { ...conti, nomi };
   }
   // «Da riprendere adesso»: un Prospect col numero, fermo da 1 mese a 2 anni, con cui l'ultimo esito era aperto (mai dopo un «No Interesse» o un «No BuonFine»).
@@ -247,12 +294,13 @@
     return { riga: meglio.riga, perche: meglio.m[1](anni ? (anni === 1 ? '1 anno' : `${anni} anni`) : mesi === 1 ? '1 mese' : `${mesi} mesi`) };
   }
   // Ordini della Lista: a parità si torna sempre all'ordine alfabetico
-  const ORDINI = { az: 'A-Z', fermi: 'fermi da più tempo', mai: 'mai contattati', nuovi: 'nuovi' };
+  const ORDINI = { az: 'A-Z', prossima: 'prossima azione', fermi: 'fermi da più tempo', mai: 'mai contattati', nuovi: 'nuovi' };
   function confrontoPer(ordine, oggi) {
     const giorno = oggi || giornoRoma(new Date().toISOString());
     // fermi: prima chi ha un'ultima azione passata (la più vecchia in cima), poi i mai contattati, in fondo chi ha già qualcosa in programma
     const gruppo = r => { const g = giorniFermo(r, giorno); return g === null ? 1 : g < 0 ? 2 : 0; };
     if (ordine === 'fermi') return (a, b) => (gruppo(a) - gruppo(b)) || (gruppo(a) === 0 && giorniFermo(b, giorno) - giorniFermo(a, giorno)) || ordinaPerNome(a, b);
+    if (ordine === 'prossima') { const vicine = confrontoProssima(giorno); return (a, b) => vicine(a, b) || ordinaPerNome(a, b); }
     if (ordine === 'mai') return (a, b) => ((a.ultima_il ? 1 : 0) - (b.ultima_il ? 1 : 0)) || ordinaPerNome(a, b);
     if (ordine === 'nuovi') return (a, b) => String(b.creato_il || '').localeCompare(String(a.creato_il || '')) || ordinaPerNome(a, b);
     return ordinaPerNome;
@@ -1349,7 +1397,7 @@
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
   const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
-    contaFiltri, fasciaDi, contaFasce, daRiprendere, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, motivoDoppione, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
+    contaFiltri, fasciaDi, prossimaAzione, fasciaProssima, fraseProssima, lettereElenco, contaFasce, daRiprendere, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, motivoDoppione, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;
 })(this);
