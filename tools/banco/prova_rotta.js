@@ -61,15 +61,15 @@ function mondo({ obiettivi = [OB], righe = elenco(), offline = false, ora = 10, 
     caricaOggi() {}, window: {}, document: { getElementById: id => app.getElementById(id), querySelector: () => null } };
   vm.createContext(ctx);
   ctx.disegnaOggi = () => ctx.disegnaOggiV5();
-  vm.runInContext(PO + '\n' + PR + ';this.O5 = O5; this.RT = RT; this.mete = rtMete; this.scena = rtScena;', ctx);
-  Object.assign(ctx.O5, { di: 'io', giorno: OGGI, appuntamenti: { totale: 2, fatti: 1 }, incontri: [], ricevutiOggi: [], training: { daRipassare: 8, fatteOggi: 12, fila: 5 }, settimana: Array.from({ length: 7 }, (_, i) => ({ giorno: `2026-12-${19 + i}`, n: i })) });
+  vm.runInContext(PO + '\n' + PR + ';this.O5 = O5; this.RT = RT; this.mete = rtMete; this.scena = rtScena; this.prossimo = rtProssimo; this.al = rtAl; this.alGiorno = rtAlGiorno;', ctx);
+  Object.assign(ctx.O5, { di: 'io', giorno: OGGI, appuntamenti: { totale: 2, fatti: 1 }, incontri: [{ ora: '09:00', tipo: 'Appuntamento', chiuso: true }, { ora: '', tipo: 'Appuntamento', chiuso: false }], ricevutiOggi: [], training: { daRipassare: 8, fatteOggi: 12, fila: 5 }, settimana: Array.from({ length: 7 }, (_, i) => ({ giorno: `2026-12-${19 + i}`, n: i })) });
   ctx.disegnaOggiV5();
   return { ctx, app, vai, memoria, testo: () => app.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') };
 }
 prova('la pagina: una cosa sola in primo piano, le giornate con i confronti, le righe da aprire', () => {
   const W = mondo(), t = W.testo();
   assert.match(t, /2 su 6 Piani/); assert.match(t, /La cosa che conta adesso Richiamare Persona H › Vi eravate detti oggi alle 17:00\. Apri la scheda Più tardi Ignora/);
-  assert.match(t, /Contatti 0 su 5 ieri 5 Incontri 1 su 2 finiti per oggi Ripasso 12 su 20 5 giorni di fila/);
+  assert.match(t, /Contatti 0 su 5 ieri 5 Incontri 1 su 2 senza orario Ripasso 12 su 20 5 giorni di fila/);
   assert.match(t, /21 contatti/);
   for (const x of ['Il tuo ritmo', 'Segni Vitali', 'I tuoi traguardi', 'Le tue linee', 'Aspetto']) assert.ok(t.includes(x), x);
   assert.equal((W.app.innerHTML.match(/class="rt-si"/g) || []).length, 1);
@@ -102,6 +102,19 @@ prova('senza obiettivi: il primo passo è sceglierli; senza rete, da un altro pa
   const V = mondo({ righe: D.elencoOggi([], [], [], [], [], []) });
   assert.match(V.testo(), /Oggi nessuno da sentire/); assert.match(V.testo(), /Aggiungi un nome/);
   assert.doesNotMatch(mondo({ righe: D.elencoOggi([], [], [], [], [], []), altro: true }).testo(), /Aggiungi un nome/);
+});
+prova('«Incontri» (controllo del 25/12): il prossimo anche se ricevuto; mai «finiti per oggi» se il conto non è pieno; «all\'8», «all\'11»', () => {
+  const W = mondo(), O = W.ctx.O5, fra = h => new Date(Date.now() + h * 3600000).toISOString();
+  const f = (incontri, ricevuti, ap) => { O.incontri = incontri; O.ricevutiOggi = ricevuti; return W.ctx.prossimo(ap); };
+  const poi = fra(0.01);
+  assert.ok(f([], [{ inizio: poi, tipo_azione: 'Piano Marketing' }], { totale: 1, fatti: 0 }).endsWith(' Piano'));
+  assert.equal(f([{ ora: '', tipo: 'Appuntamento', chiuso: false }], [], { totale: 1, fatti: 0 }), 'senza orario');
+  assert.equal(f([{ ora: '00:00', tipo: 'Appuntamento', chiuso: false }], [], { totale: 1, fatti: 0 }), 'da chiudere');
+  assert.equal(f([], [{ inizio: fra(-0.5), fine: fra(1) }], { totale: 1, fatti: 0 }), 'in corso');
+  assert.equal(f([{ ora: '09:00', tipo: 'Appuntamento', chiuso: true }], [], { totale: 1, fatti: 1 }), 'finiti per oggi');
+  assert.deepEqual([1, 8, 11, 80, 7, 100].map(W.ctx.al), ['all\'1', 'all\'8', 'all\'11', 'all\'80', 'al 7', 'al 100']);
+  assert.deepEqual([1, 8, 25].map(W.ctx.alGiorno), ['Al 1°', 'All\'8', 'Al 25']);
+  assert.match(IDX, /:where\(\.rt\) button \{ font: inherit; color: inherit/);   // i colori dei riquadri di prima (Segni Vitali, «Com'è andata oggi?») restano
 });
 prova('la sera «Com\'è andata oggi?» resta in cima, sopra il cielo', () => {
   const h = mondo({ ora: 21 }).app.innerHTML;

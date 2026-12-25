@@ -3233,7 +3233,7 @@
   html:has(.rt.scuro) body { background: linear-gradient(#0C1430, #16204B 520px, #131B40 1100px) no-repeat #131B40; }
   html:has(.rt.chiaro), html:has(.rt.chiaro) body { background: #F1F4FC; }
   html:has(.rt) main { overflow-x: clip; }
-  .rt button { font: inherit; color: inherit; cursor: pointer; }
+  :where(.rt) button { font: inherit; color: inherit; cursor: pointer; }   /* :where = non vince sui colori dei riquadri di prima (o5-…) */
   .rt button:focus-visible, .rt a:focus-visible { outline: 3px solid #8FA2F0; outline-offset: 2px; }
   .rt .rt-num, .rt h1, .rt h2, .rt .rt-anello b, .rt .rt-giornata b { font-family: var(--rt-titoli); font-weight: 800; letter-spacing: -.02em; }
   .rt h2 { color: inherit; } .rt .cerchio { color: #fff; }

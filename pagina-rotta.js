@@ -61,7 +61,10 @@ function rtMete() {
 const rtPianiOggi = () => (rtGiornate() && O5.incontri || []).filter(x => x.tipo === 'Piano Marketing' && !x.chiuso).length;
 const rtMese = iso => MB21Dashboard.nomeMese(iso).toLowerCase();
 const rtQuanti = m => `su ${rtNumero(m.t)} ${m.k === 'piani' ? (m.t === 1 ? 'Piano' : 'Piani') : m.t === 1 ? m.uno : m.nome.toLowerCase()}`;
-const rtPrima = m => (!m.prima ? '' : m.prima.mese ? `Tutto ${rtMese(m.prima.mese)}: ${rtNumero(m.prima.v)}` : `Al ${Number(m.prima.giorno.slice(8))} ${rtMese(m.prima.giorno)}: ${rtNumero(m.prima.v)}`);
+// «al 7», «all'8», «all'11», «all'80»: davanti a una vocale
+const rtAl = n => (n === 1 || n === 8 || n === 11 || (n >= 80 && n < 90) ? `all'${n}` : `al ${n}`);
+const rtAlGiorno = g => (g === 1 ? 'Al 1°' : rtAl(g).replace('a', 'A'));
+const rtPrima = m => (!m.prima ? '' : m.prima.mese ? `Tutto ${rtMese(m.prima.mese)}: ${rtNumero(m.prima.v)}` : `${rtAlGiorno(Number(m.prima.giorno.slice(8)))} ${rtMese(m.prima.giorno)}: ${rtNumero(m.prima.v)}`);
 
 // ── I disegni ──
 // L'anello: a spicchi quando l'obiettivo è piccolo (fino a 8: ogni spicchio è uno), pieno negli altri; la tacca bianca è il previsto a oggi
@@ -180,18 +183,26 @@ function rtAzione(m) {
     : `<button class="rt-si" data-rt="${p.si.go}"${p.si.go === 'persona' ? ` data-chi="${esc(p.chiave)}"` : ''}>${esc(p.si.testo)}</button>`;
   const persona = p.chiave && p.chiave.includes('|');
   return `<small>La cosa che conta adesso</small><h2>${persona ? `<button data-rt="persona" data-chi="${esc(p.chiave)}">${esc(p.titolo)} <em>›</em></button>` : esc(p.titolo)}</h2>${p.perche ? `<p>${esc(p.perche)}</p>` : ''}
-    ${si || p.chiave ? `<div class="rt-tasti">${si}${p.chiave ? `<button data-rt-salta="${esc(p.chiave)}">Più tardi</button><button data-rt-salta="${esc(p.chiave)}" data-oggi="1">Ignora</button>` : ''}</div>` : ''}`;
+    ${si || p.chiave ? `<div class="rt-tasti">${si}${p.chiave ? `<button data-rt-salta="${esc(p.chiave)}" title="Torna fra 2 ore">Più tardi</button><button data-rt-salta="${esc(p.chiave)}" data-oggi="1" title="Per oggi non torna; resta nei Contatti del giorno">Ignora</button>` : ''}</div>` : ''}`;
 }
 const rtRapide = () => (ST.offline ? '' : `<div class="rt-rapide">${[['oggi', 'fatto', 'Segna un esito'], ['nome', 'persona', 'Nuovo nome'], ['appuntamento', 'agenda', 'Appuntamento']]
   .map(([go, icona, nome]) => `<button data-rt="${go}">${ic(icona)}${nome}</button>`).join('')}</div>`);
 
+// Sotto «Incontri»: il prossimo di oggi, mio o ricevuto (O5.ricevutiOggi, contato nel totale); se non ce ne sono, perché il conto non è pieno
+function rtProssimo(ap) {
+  const A = MB21Agenda, ora = Date.now(), adesso = A.partiRoma(new Date(ora).toISOString()).ora, ricevuti = O5.ricevutiOggi || [], aperti = (O5.incontri || []).filter(x => !x.chiuso);
+  const poi = [...aperti.filter(x => x.ora && x.ora >= adesso), ...ricevuti.filter(r => !r.senza_ora && Date.parse(r.inizio) > ora).map(r => ({ ora: A.partiRoma(r.inizio).ora, tipo: r.tipo_azione }))].sort((a, b) => (a.ora < b.ora ? -1 : 1))[0];
+  if (poi) return `${poi.ora}${poi.tipo ? ` ${poi.tipo === 'Piano Marketing' ? 'Piano' : A.tipoCorto(poi.tipo)}` : ''}`;
+  if (ap.fatti >= ap.totale) return 'finiti per oggi';
+  if (aperti.some(x => !x.ora) || ricevuti.some(r => r.senza_ora)) return 'senza orario';
+  return aperti.length ? 'da chiudere' : ricevuti.length ? 'in corso' : 'esito da dare';
+}
 function rtGiornata() {
   const qui = rtGiornate(), st = ST.stato || {}, c = ST.risultato ? elencoDiOggi() : null, ap = qui ? appuntamentiDiOggi() : null, t = qui ? O5.training : null;
-  const adesso = MB21Agenda.partiRoma(new Date().toISOString()).ora, poi = (qui && O5.incontri || []).filter(x => !x.chiuso && x.ora && x.ora >= adesso).sort((a, b) => (a.ora < b.ora ? -1 : 1))[0];
   const ieri = qui && O5.settimana ? O5.settimana[5].n : null;
   const voci = [
     { k: 'contatti', nome: 'Contatti', su: c && c.totale ? [c.fatti, c.totale] : null, vuoto: !c ? 'Leggo…' : st.contatti_al_giorno === 0 ? 'In pausa' : 'Nessuno', sotto: ieri == null ? '' : `ieri ${ieri}` },
-    { k: 'agenda', nome: 'Incontri', su: ap && ap.totale ? [ap.fatti, ap.totale] : null, vuoto: !ap ? (ST.offline ? 'Senza rete' : 'Leggo…') : 'Nessuno', sotto: poi ? `${poi.ora} ${poi.tipo === 'Piano Marketing' ? 'Piano' : MB21Agenda.tipoCorto(poi.tipo)}` : ap && ap.totale ? 'finiti per oggi' : '' },
+    { k: 'agenda', nome: 'Incontri', su: ap && ap.totale ? [ap.fatti, ap.totale] : null, vuoto: !ap ? (ST.offline ? 'Senza rete' : 'Leggo…') : 'Nessuno', sotto: ap && ap.totale ? rtProssimo(ap) : '' },
   ];
   if (typeof TRAINING_VISIBILE === 'undefined' || TRAINING_VISIBILE) {
     const fatte = t && t.fatteOggi != null ? t.fatteOggi : null, tot = fatte == null ? 0 : fatte + t.daRipassare;
@@ -215,7 +226,7 @@ function rtApprofondire() {
   const righe = [
     ['ritmo', 'aggiorna', 'Il tuo ritmo', r ? fraseRitmo(r) : leggo, o5Ritmo],
     ['segni', 'segnivitali', 'Segni Vitali', s ? `Verso ${CON_ARTICOLO(s.verso)}${sv.length ? ': ' + sv.map(c => `${c.nome} ${c.q} su ${c.t}`).join(', ') : ''}` : p ? 'Arrivano con il file Amway del mese' : leggo, o5Segni],
-    ['traguardi', 'traguardo', 'I tuoi traguardi', !t ? leggo : vicino ? !vicino.pc ? `Il primo: ${vicino.nome}` : `Il più vicino: ${vicino.nome}, al ${vicino.pc}%` : 'Un tocco per vederli', () => o5TraguardiHtml(t)],
+    ['traguardi', 'traguardo', 'I tuoi traguardi', !t ? leggo : vicino ? !vicino.pc ? `Il primo: ${vicino.nome}` : `Il più vicino: ${vicino.nome}, ${rtAl(vicino.pc)}%` : 'Un tocco per vederli', () => o5TraguardiHtml(t)],
     ['linee', 'mappa', 'Le tue linee', lin ? (lin.linee.length ? `${lin.alTre} su ${lin.linee.length} al 3%` : 'Ancora nessuna prima linea') : p ? 'Arrivano con il file Amway del mese' : leggo, o5Linee],
   ];
   const riga = ([k, icona, nome, sotto, grafico]) => { const su = RT.aperti.has(k);
