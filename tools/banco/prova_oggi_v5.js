@@ -381,8 +381,8 @@ prova('095 Traguardo: il Mese, le aree, il traguardo e i gradini con la testata 
     assert.match(h, /<h1>Titolo finto<\/h1><span>riga sotto<\/span>/);
   }
   assert.match(DASH, /const testaLV = \(titolo, sotto = '', colore = ''\) => \(typeof OGGI_V5 !== 'undefined' && OGGI_V5 && typeof testaCheckV5 === 'function'/);
-  for (const r of [/app\.innerHTML = testaLV\(checkV5\(\) \? 'Check' : 'Come sto andando questo mese\?'\) \+ `<div class="avviso">/, /let html = testaLV\('Come sto andando questo mese\?', /,
-    /app\.innerHTML = testaLV\(x\.etichetta, /, /: testaLV\(titoloTraguardo\(\)\);/, /app\.innerHTML = testaLV\(titolo, sotto\) \+ `<div class="riquadro lv-lista">/]) assert.match(DASH, r);
+  for (const r of [/app\.innerHTML = vesteCk\(testaLV\(checkV5\(\) \? 'Check' : 'Come sto andando questo mese\?'\) \+ `<div class="avviso">/, /let html = testaLV\('Come sto andando questo mese\?', /,
+    /app\.innerHTML = vesteCk\(testaLV\(x\.etichetta, /, /: testaLV\(titoloTraguardo\(\)\);/, /app\.innerHTML = vesteCk\(testaLV\(titolo, cielo \? '' : sotto\) \+ cielo \+ `<div class="riquadro lv-lista">/]) assert.match(DASH, r);
   assert.match(DASH, /const fb = document\.getElementById\('o5-feedback'\); if \(fb && !fb\.onclick\) fb\.onclick = \(\) => foglioSegnala\(\);/);
 });
 

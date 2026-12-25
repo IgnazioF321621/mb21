@@ -10,11 +10,15 @@ async function apriCoreMese(mese, da) {
   CM.mese = mese || CM.mese || MB21Coda.oggiRoma().slice(0, 7);
   caricaJsPdf().catch(() => {});   // pronta prima del tocco su «Condividi PDF» (il menu di condivisione vuole il tocco «fresco»)
   const titolo = () => `${MB21Rubrica.MESI[Number(CM.mese.slice(5, 7)) - 1]} ${CM.mese.slice(0, 4)}`;
-  const testa = () => `${rigaSuHtml(`<button class="indietro" id="cm-indietro">‹ ${CM.da === 'check' ? 'Check' : CM.da === 'oggi' ? 'Oggi' : 'Agenda'}</button>`)}
+  const rotta = typeof checkRotta === 'function' && checkRotta(), veste = html => (rotta ? vesteCheck(html, 'rk-core') : html);   // la veste de «La rotta» (Ignazio 25/12/2026, pagina-check-rotta.js)
+  const torna = CM.da === 'check' ? 'Check' : CM.da === 'oggi' ? 'Oggi' : 'Agenda';
+  const testa = () => rotta ? `${ckTesta({ id: 'cm-indietro', torna, titolo: 'Modulo Core', sotto: aNome().replace(/^ · /, ''), chi: false })}
+    <div class="rk-quale"><button class="freccia" id="cm-prima" aria-label="Mese prima">‹</button><b>${esc(titolo())}</b><button class="freccia" id="cm-dopo" aria-label="Mese dopo">›</button></div>` : `${rigaSuHtml(`<button class="indietro" id="cm-indietro">‹ ${torna}</button>`)}
     <div class="cm-testa"><button class="freccia" id="cm-prima" aria-label="Mese prima">‹</button><h1>${ic('crescita')} Modulo Core</h1><button class="freccia" id="cm-dopo" aria-label="Mese dopo">›</button></div>
     <div class="cm-mese">${esc(titolo())}${aNome() ? esc(aNome()) : ''}</div>`;
-  app.innerHTML = `${testa()}<div class="vuoto">Compilo il modulo…</div>`;
+  app.innerHTML = veste(`${testa()}<div class="vuoto">Compilo il modulo…</div>`);
   const collegaTesta = () => {
+    const fb = rotta && document.getElementById('o5-feedback'); if (fb) fb.onclick = () => foglioSegnala();
     document.getElementById('cm-indietro').onclick = () => { ST.tab = CM.da === 'check' ? 'check' : CM.da === 'oggi' ? 'oggi' : 'agenda'; CM.da = 'agenda'; mostraTab(); };
     document.getElementById('cm-prima').onclick = () => apriCoreMese(MB21Agenda.spostaGiorno(CM.mese + '-01', -1).slice(0, 7));
     document.getElementById('cm-dopo').onclick = () => apriCoreMese(MB21Agenda.spostaGiorno(CM.mese + '-01', 32).slice(0, 7));
@@ -23,12 +27,12 @@ async function apriCoreMese(mese, da) {
   const C = MB21Core;
   let d;
   try { d = await datiCoreDelMese(visto(), CM.mese); }
-  catch (e) { app.innerHTML = `${testa()}<div class="avviso">Non riesco a compilare il modulo: riprova.</div>${versione()}`; collegaTesta(); return; }
+  catch (e) { app.innerHTML = veste(`${testa()}<div class="avviso">Non riesco a compilare il modulo: riprova.</div>`) + versione(); collegaTesta(); return; }
   CM.riga = d.riga;
   CM.dati = d.dati;
   const disegna = () => {
     const m = C.modulo({ ...d, mese: CM.mese, dati: CM.dati, oggi: MB21Coda.oggiRoma() });
-    app.innerHTML = testa() + `<button class="primario cm-pdf" id="cm-pdf">${ic('condividi')} Condividi PDF</button>` + moduloCoreHtml(m) + versione();
+    app.innerHTML = veste(testa() + (rotta ? ckCielo(ckAbitudini(m.abitudini), `abitudini nel mese${m.fatte === 7 ? ' · persona Core ✓' : ''}`, true) : '') + `<button class="primario cm-pdf" id="cm-pdf">${ic('condividi')} Condividi PDF</button>` + moduloCoreHtml(m, rotta)) + versione();
     collegaTesta();
     collegaModuloCore(m, disegna);
   };
@@ -37,7 +41,7 @@ async function apriCoreMese(mese, da) {
 }
 
 // Il modulo disegnato come il foglio N21: 7 riquadri numerati con il titolo blu, le tabelle e le caselle; quelle a mano si scrivono qui.
-function moduloCoreHtml(m) {
+function moduloCoreHtml(m, rotta) {
   const C = MB21Core;
   const si = v => v ? ic('fatto', 14) : '';
   const sn = (k, v) => `<span class="cm-sino" data-sino="${k}"><button class="${v === true ? 'si' : ''}">SI</button><button class="${v === false ? 'si' : ''}">NO</button></span>`;
@@ -98,8 +102,8 @@ function moduloCoreHtml(m) {
       .map(([t, v]) => `<div class="cm-riga"><span>${t}</span><b class="cm-auto">${v == null ? '—' : num(v)}</b></div>`).join('')}
     <div class="vn-aiuto">Dagli obiettivi del mese scritti nel Check.</div></section>`;
 
-  return `<div class="cm-riass">${m.fatte}/7 abitudini nel mese${m.fatte === 7 ? ' · persona Core ✓' : ''}</div>
-    ${s1}${s2}${s3}${s4}${s5}${s6}${s7}${ob}
+  return `${rotta ? '' : `<div class="cm-riass">${m.fatte}/7 abitudini nel mese${m.fatte === 7 ? ' · persona Core ✓' : ''}</div>`}
+    ${rotta ? `<div class="rk-sezioni">` : ''}${s1}${s2}${s3}${s4}${s5}${s6}${s7}${ob}${rotta ? '</div>' : ''}
     <div class="campo"><label>Note</label><textarea id="cm-note" rows="2" maxlength="300">${esc(m.note)}</textarea></div>
     <div class="vn-aiuto">Le caselle con il bordo si compilano a mano e si salvano da sole.</div>`;
 }

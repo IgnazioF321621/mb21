@@ -3462,6 +3462,56 @@
   @media (min-width: 1000px) { html:has(.rt-gi) main { max-width: 1160px; } .rg-due { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; } }
   @media (prefers-reduced-motion: reduce) { .rt-gi .rg-si input, .rt-gi .rg-si input::after { transition: none; } }
 
+  /* ── Le altre pagine del Check con la veste de «La rotta» (Ignazio 25/12/2026, pagina-check-rotta.js). Colori di `.rt-ag`, cielo di `.rt-gi`. Gialli: le
+     stelle accese, il traguardo più vicino e «Condividi PDF». ── */
+  .rt-ck { --z-check: var(--rt-testo); --accento: var(--rt-az); --accento-su: var(--rt-az-testo); }
+  .rt-ck.scuro { --gr-segni: #6FD39A; --gr-crescita: #C3A8FF; --gr-volume-tinta: #26326A; --gr-azione-tinta: #3D3350; --gr-segni-tinta: #1D4640; --gr-crescita-tinta: #39357C; --testo-tenue-tinta: #26326A; }
+  .rt-ck.chiaro { --superficie-2: #EBEEF9; } .rt-ck .riquadro { border-radius: 20px; } .rt-ck .rg-conto span { max-width: 210px; display: block; margin-top: 4px; }
+  .rt-ck .v5-titolo h1 + span { font-size: 15px; font-weight: 500; color: var(--rt-tenue); } .rt-ck > .rk-cielo + :is(.riquadro, .sotto) { margin-top: 12px; }
+  .rt-ck .sotto { color: var(--rt-tenue); font-size: 15px; } .rt-ck.rk-percorso > .sotto { color: var(--rt-testo); font-size: 17px; font-weight: 700; margin: 14px 0 0; }
+  .rt-ck :is(.ck5-gruppo, .zona-oggi, .ck-sezione) { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--rt-testo); margin: 0; padding: 22px 0 10px; } .rt-ck .ck5-gruppo { min-height: 44px; } .rt-ck .ck5-gruppo span { color: var(--rt-tenue); font-size: 20px; }
+  .rt-ck .dm-corpo { padding: 6px 16px 10px; } .rt-ck .dm-riga { padding: 11px 0; border-top: 1px solid var(--rt-linea); } .rt-ck .dm-riga:first-child { border-top: 0; }
+  .rt-ck .dm-riga .n { font-size: 16px; font-weight: 600; } .rt-ck .dm-riga .g { font: 800 20px var(--rt-titoli); letter-spacing: -.02em; } .rt-ck .dm-riga .g small { font: 600 14px 'Figtree MB21', var(--font); letter-spacing: 0; color: var(--rt-tenue); } .rt-ck .lv-prima { grid-column: 1 / -1; } .rt-ck .cent i { font-size: 1.15em; font-weight: 800; }
+  .rt-ck .dm-riga > small, .rt-ck .lv-prima { font-size: 13.5px; color: var(--rt-tenue); } .rt-ck .dm-riga .g > b { font-size: 16px; } .rt-ck :is(.dm-barra, .lv-prog) { height: 7px; border-radius: 4px; background: var(--rt-linea); margin-top: 7px; } .rt-ck .dm-barra div { border-radius: 4px; }
+  .rt-ck .ck5-giorni { gap: 7px; margin: 0; } .rt-ck .ck5-giorni button { min-height: 44px; border-radius: 13px; background: var(--rt-pan); color: var(--rt-testo); } .rt-ck .ck5-giorni button.oggi { background: var(--rt-az); color: var(--rt-az-testo); }
+  .rt-ck .rp-apri.scura { background: var(--rt-pan); color: var(--rt-testo); border-radius: 20px; margin: 22px 0 0; } .rt-ck .rp-apri.scura > span:last-child { color: var(--rt-tenue); font-size: 20px; } .rt-ck .rp-apri.scura small { color: var(--rt-tenue); font-size: 13.5px; }
+  .rt-ck .mese-riga { background: var(--rt-pan); color: var(--rt-testo); border-radius: 20px; min-height: 64px; } .rt-ck .mese-riga b { font-size: 16px; } .rt-ck .mese-riga small { font-size: 13.5px; } .rt-ck .mese-riga em { font-size: 20px; }
+  .rt-ck :is(.rp-apri.scura > span:first-child, .mese-riga) > svg.ic { background: var(--rt-tasto); color: var(--rt-testo); } .rt-ck .dm-liste { padding: 0 16px; }
+  .rt-ck .ck5-trag { padding: 16px; margin: 0 0 10px; } .rt-ck .ck5-trag.vicino { box-shadow: inset 0 0 0 2px #FFC94A; } .rt-ck .ck5-trag-t { min-height: 32px; } .rt-ck .ck5-trag-t b { font: 800 21px var(--rt-titoli); letter-spacing: -.02em; } .rt-ck .ck5-trag-t span { color: var(--rt-tenue); font-size: 15px; }
+  .rt-ck .ck5-barre i { height: 7px; border-radius: 4px; background: var(--rt-linea); } .rt-ck .ck5-barre i.si { background: var(--rt-barre); } .rt-ck .ck5-trag.vicino .ck5-barre i.si { background: #FFC94A; }
+  .rt-ck .ck-lc1 { background: none; border: 0; box-shadow: none; border-radius: 0; margin: 0; padding: 0; } .rt-ck .ck-lc1 .voci div { font-size: 15px; padding: 10px 0; border-top: 1px solid var(--rt-linea); } .rt-ck .ck-lc1 .voci > div:first-child { border-top: 0; } .rt-ck .ck-lc1 .voci div.sottovoce { font-size: 14px; }
+  .rt-ck .ck-lc1 .voci div.ok span:first-child { font-weight: 600; } .rt-ck .ck-lc1 .voci .lc-scelta button { min-height: 40px; font-size: 15px; } .rt-ck .ck-lc1 .voci .lc-scelta small { font-size: 13.5px; }
+  .rt-ck .lv-lista { padding: 6px 16px 14px; } .rt-ck .ck-lc1 .sv-t { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--rt-tenue); }
+  .rt-ck .ck-lc1 :is(.prossimo, .passi) { background: var(--rt-tasto); color: var(--rt-testo); border-radius: 14px; padding: 12px 14px; font-size: 15px; } .rt-ck .ck-lc1 button.prossimo.vai { font-size: 15px; } .rt-ck .ck-lc1 .prossimo.fatto { color: var(--ok); }
+  .rt-ck .ck-lc1 .passi > b { font-size: 14px; color: var(--rt-tenue); } .rt-ck .ck-lc1 .passi .passo { padding: 6px 0; } .rt-ck .ck-lc1 .passi .passo button { min-height: 36px; font-size: 14px; } .rt-ck .ck-lc1 .passi .passo button.vai { font-size: 15px; } .rt-ck .ck-lc1 .passi small { font-size: 13.5px; }
+  .rt-ck .ck-lc1 .ck-modulo { background: var(--rt-tasto); border: 0; border-radius: 14px; color: var(--rt-testo); min-height: 48px; font-size: 15px; }
+  .rt-ck .lv-grad { background: var(--rt-pan); border-radius: 20px; box-shadow: none; padding: 14px 16px; } .rt-ck .lv-gt small { font-size: 13.5px; color: var(--rt-tenue); } .rt-ck .lv-prog i { background: var(--rt-barre); } .rt-ck .lv-gn { color: var(--rt-tenue); }
+  /* i numeri del periodo */
+  .rt-ck .rp-periodi { gap: 0; background: var(--rt-pan); border-radius: 14px; padding: 4px; margin: 0 0 10px; } .rt-ck .rp-periodi button { min-height: 40px; border: 0; border-radius: 11px; background: none; color: var(--rt-tenue); } .rt-ck .rp-periodi button.scelto { background: var(--rt-az); color: var(--rt-az-testo); }
+  .rt-ck .rp-naviga { background: none; box-shadow: none; padding: 0; } .rt-ck .rp-naviga b, .rk-quale b { font: 800 20px var(--rt-titoli); letter-spacing: -.02em; } .rt-ck .rp-naviga button, .rt-ck .rk-quale .freccia { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--rt-tasto); color: var(--rt-testo); font-size: 22px; } .rt-ck .rp-naviga button:disabled { opacity: .35; }
+  .rt-ck .ck-quando button { min-height: 40px; border: 0; background: var(--rt-pan); color: var(--rt-tenue); font-size: 14px; } .rt-ck .ck-quando button.scelto { background: var(--rt-az); color: var(--rt-az-testo); } .rt-ck :is(.ck-confronto, .ck-tocca, .rp-inizio) { font-size: 13.5px; color: var(--rt-tenue); }
+  .rt-ck .ck-testa { color: var(--rt-tenue); font-size: 12px; text-transform: none; } .rt-ck .ck-testa small { font-size: 12px; } .rt-ck .ck-gruppo { background: var(--rt-pan); border-radius: 20px; box-shadow: none; } .rt-ck .ck-testa-g { min-height: 48px; } .rt-ck .ck-testa-g h3 { color: var(--rt-testo); font-size: 17px; margin: 0; } .rt-ck .ck-testa-g small { font-size: 13.5px; }
+  .rt-ck .ck-riga { color: var(--rt-testo); } .rt-ck .ck-riga:nth-of-type(odd) { background: none; } .rt-ck .ck-riga + .ck-riga, .rt-ck .ck-grafico + .ck-riga { border-top: 1px solid var(--rt-linea); border-radius: 0; } .rt-ck .ck-riga.aperta { background: var(--g-tinta); border-radius: 13px 13px 0 0; } .rt-ck .ck-grafico { border-radius: 0 0 13px 13px; }
+  .rt-ck .ck-riga small { font-size: 13px; color: var(--rt-tenue); } .rt-ck .ck-riga .pr, .rt-ck .ck-riga .pr.nota { color: var(--rt-tenue); } .rt-ck .ck-riga .pr.nota { font-size: 12px; } .rt-ck .ck-grafico :is(.legenda, .rp-mesi, .ck-valori) { color: var(--rt-tenue); } .rt-ck .ck-valori { font-size: 13px; } .rt-ck .rp-mesi { font-size: 11px; } .rt-ck .rp-mesi .futuro { color: var(--rt-tenue); opacity: .55; }
+  /* com'è andato il mese scorso */
+  .rt-ck .mese-t { font-size: 15px; } .rt-ck.rk-andato .mese-t { display: none; } .rt-ck.rk-andato .mese-card { background: none; padding: 0; box-shadow: none; } .rt-ck .dm-sez { background: var(--rt-pan); border-radius: 20px; margin: 12px 0 0; padding: 0; border: 0; } .rt-ck .dm-testa { padding: 14px 16px 0; color: var(--rt-testo); font-size: 17px; } .rt-ck .dm-riga small.r { font-size: 13.5px; }
+  /* il Modulo Core */
+  .rk-quale { display: flex; align-items: center; justify-content: space-between; } .rt-ck .cm-pdf { background: #FFC94A; color: #16204B; min-height: 50px; border-radius: 16px; margin: 14px 0; }
+  .rt-ck .cm-sez { background: var(--rt-pan); border: 0; border-radius: 20px; padding: 0 16px 14px; margin: 0 0 12px; } .rt-ck .cm-sez-testa, .rt-ck .cm-sez.fatta .cm-sez-testa, .rt-ck .cm-sez.ob .cm-sez-testa { background: none; color: var(--rt-testo); margin: 0; padding: 14px 0 8px; font-size: 16.5px; line-height: 1.25; letter-spacing: 0; text-transform: none; }
+  .rt-ck .cm-sez-testa b { font: 800 26px var(--rt-titoli); min-width: 20px; color: var(--rt-tenue); } .rt-ck .cm-sez.fatta .cm-sez-testa b { color: var(--rt-testo); } .rt-ck .cm-sez-testa svg.ic { color: var(--ok); } .rt-ck .cm-conto { font-size: 15px; } .rt-ck .cm-conto b { font-size: 17px; }
+  .rt-ck .cm-tab { font-size: 14.5px; } .rt-ck .cm-tab td.nome { width: 100%; max-width: 0; white-space: normal; overflow-wrap: anywhere; } .rt-ck .cm-tab th { white-space: nowrap; } .rt-ck .cm-tab th { font-size: 12px; } .rt-ck .cm-tab td { border-bottom-color: var(--rt-linea); } .rt-ck .cm-tab .ris { background: var(--rt-tasto); }
+  .rt-ck .cm-riga { border-bottom-color: var(--rt-linea); min-height: 48px; font-size: 15px; } .rt-ck .cm-riga:last-of-type { border-bottom: 0; } .rt-ck .cm-riga small { font-size: 13px; } .rt-ck .cm-auto { background: var(--rt-tasto); } .rt-ck .cm-auto.si { background: var(--ok-tinta); color: var(--ok); }
+  .rt-ck :is(.cm-num, .cm-testo, textarea) { background: var(--rt-tasto); color: var(--rt-testo); border: 1px solid var(--rt-barre); border-radius: 12px; font-family: inherit; font-size: 16px; min-height: 40px; } .rt-ck .cm-num { margin: 0; } .rt-ck .vn-aiuto { color: var(--rt-tenue); font-size: 13.5px; } .rt-ck .campo label { color: var(--rt-testo); font-size: 15px; }
+  .rt-ck .cm-sino button { min-height: 40px; min-width: 44px; border: 0; background: var(--rt-tasto); color: var(--rt-tenue); font-size: 14px; } .rt-ck .cm-sino button.si { background: var(--rt-az); color: var(--rt-az-testo); }
+  .rt-ck .cm-sett { gap: 5px; } .rt-ck .cm-sett button { min-width: 36px; min-height: 40px; background: none; border-color: var(--rt-barre); color: var(--rt-tenue); font-size: 14px; } .rt-ck .cm-sett button.senza { background: var(--rt-tasto); } .rt-ck .cm-sett b { font-size: 14px; }
+  .rt-ck .cm-giorni { font-size: 13.5px; } .rt-ck .cm-g { border-bottom-color: var(--rt-linea); } .rt-ck .cm-cerchi { display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); } .rt-ck .cm-cerchi i { width: 32px; height: 32px; font-size: 13px; border-color: var(--rt-barre); color: var(--rt-tenue); }
+  .rt-ck .cm-cerchi i.pieno { background: var(--ok); border-color: var(--ok); color: var(--rt-pan); } .rt-ck .cm-vuoto { font-size: 14px; }
+  @media (max-width: 360px) { .rt-ck .cm-sett button { min-width: 30px; } .rt-ck .cm-tab { font-size: 13.5px; } .rt-ck .cm-tab th { font-size: 11px; } .rt-ck .cm-tab :is(th, td) { padding-left: 1px; padding-right: 1px; } .rt-ck .cm-tab .cm-num { width: 36px; } .rt-ck .cm-tab th:nth-child(3) { white-space: normal; } .rt-ck .ck-testa, .rt-ck .ck-riga { grid-template-columns: minmax(0, 1fr) 58px 48px 62px 10px; } .rt-ck .rp-mesi { font-size: 9.5px; gap: 2px; } .rt-ck .cm-riga:has(.cm-sett) { flex-wrap: wrap; } }
+  @media (min-width: 700px) { .rt-ck .ck5-gruppi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; align-items: start; } .rt-ck .rk-griglia { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start; } .rk-griglia > :is(.zona-oggi, .vicino, .sotto) { grid-column: 1 / -1; }
+    .rt-ck.rk-andato .mese-card { columns: 2; column-gap: 14px; } .rt-ck .dm-sez { break-inside: avoid; margin: 0 0 14px; } .rt-ck .rk-quale { justify-content: flex-start; gap: 16px; } .rt-ck .cm-pdf { max-width: 320px; } }
+  @media (min-width: 1000px) { .rt-ck .ck5-gruppi { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rt-ck .rk-sezioni { columns: 2; column-gap: 20px; } .rt-ck .cm-sez { break-inside: avoid; }
+    .rt-ck.rk-numeri > :not(.v5-testa) { max-width: 760px; } .rt-ck > .lv-lista, .rt-ck > .dm-corpo, .rt-ck > .mese-riga { max-width: 760px; } }
+
   /* ── La Lista Nomi con la veste de «La rotta» (Ignazio 25/12/2026, pagina-lista-rotta.js). I colori sono quelli di `.rt-ag`. Gialli: la cometa, la fascia di
      tempo scelta e «Chiama». Da 1000 px tre colonne: ricerca e filtri, elenco, cielo (la testata si apre con display: contents). ── */
   .rt-ls > h1 { font-size: 30px; } .rt-ls > .primario { background: #FFC94A; color: #16204B; }
@@ -3576,6 +3626,7 @@
 <script src="pagina-lista-rotta.js?v=202612252139"></script>   <!-- la Lista Nomi con la veste de «La rotta» (25/12/2026): solo definizioni -->
 <script src="pagina-agenda-rotta.js?v=202612252139"></script>   <!-- l'Agenda con la veste de «La rotta» (25/12/2026): solo definizioni -->
 <script src="pagina-giorno-rotta.js?v=202612252139"></script>   <!-- «Il mio giorno» con la veste de «La rotta» (25/12/2026): solo definizioni -->
+<script src="pagina-check-rotta.js?v=202612252139"></script>   <!-- le altre pagine del Check con la veste de «La rotta» (25/12/2026): solo definizioni -->
 <script src="pagina-libri.js?v=202612252139"></script>   <!-- pagina «I miei libri» (cantiere 40): solo definizioni -->
 <script src="pagina-mappa.js?v=202612252139"></script>   <!-- pagina Mappa: solo definizioni -->
 <script src="admin.js?v=202612252139"></script>   <!-- pagina Admin: solo definizioni, partono quando l'Admin apre la tab -->
@@ -6199,15 +6250,19 @@ const indietroCheck = () => rigaSuHtml(`<button class="indietro" id="ck-indietro
 function tornaDalCheck() { const da = CK.da; CK.da = null; ST.tab = (da && da.tab) || 'oggi'; mostraTab(); window.scrollTo(0, 0); }
 function apriCheckDa(etichetta, tab) { CK.da = { etichetta, tab }; ST.tab = 'check'; mostraTab(); window.scrollTo(0, 0); }
 
+// con la veste de «La rotta» (Ignazio 25/12/2026, pagina-check-rotta.js) la testata è quella delle altre pagine del Check, col Partner Select a destra
+const ckNumeriRotta = () => typeof checkRotta === 'function' && checkRotta();
+const testaNumeri = ps => (ckNumeriRotta() ? ckTesta({ id: 'ck-indietro', torna: (CK.da && CK.da.etichetta) || 'Oggi', titolo: 'Check', chi: !!ps }) : `${indietroCheck()}<h1>Check</h1>${ps ? partnerSelect() : ''}`);
+const vesteNumeri = html => (ckNumeriRotta() ? vesteCheck(html, 'rk-numeri') : html);
 async function apriPaginaCheck() {
-  if (!CK.giorni) app.innerHTML = `${indietroCheck()}<h1>Check</h1><div class="vuoto">Carico i numeri…</div>`;
+  if (!CK.giorni) app.innerHTML = vesteNumeri(`${testaNumeri()}<div class="vuoto">Carico i numeri…</div>`);
   const indietro = document.getElementById('ck-indietro');
   if (indietro) indietro.onclick = tornaDalCheck;
   try {
     await caricaDatiCheck();
   } catch (e) {
-    app.innerHTML = `${indietroCheck()}<h1>Check</h1>
-      <div class="avviso">Non riesco a caricare il Check. Controlla la connessione e riprova.</div>${versione()}`;
+    app.innerHTML = vesteNumeri(`${testaNumeri()}
+      <div class="avviso">Non riesco a caricare il Check. Controlla la connessione e riprova.</div>`) + versione();
     document.getElementById('ck-indietro').onclick = tornaDalCheck;
     return;
   }
@@ -6224,7 +6279,7 @@ function disegnaCheck() {
   const dati = { giorni: CK.giorni, obiettivi: CK.obiettivi, oggi, segniAl: CK.segniAl };
   // due domande, due comandi (Ignazio 27/09: «se cambio, mica mi cambia il percorso?»): in cima la card del percorso col suo mese ‹ ›,
   // sotto «I numeri del periodo» con Mese · WES · Anno, che cambiano solo i numeri
-  let html = `${indietroCheck()}<h1>Check</h1>${partnerSelect()}${rigaPercorsoCheck()}
+  let html = `${testaNumeri(true)}${rigaPercorsoCheck()}
     <h2 class="ck-sezione">I numeri del periodo</h2>
     <div class="rp-periodi">${[['mese', 'Mese'], ['wes', 'WES'], ['anno', 'Anno']].map(([k, t]) =>
       `<button data-ckperiodo="${k}" class="${CK.tipo === k ? 'scelto' : ''}">${t}</button>`).join('')}</div>`;
@@ -6274,7 +6329,7 @@ function disegnaCheck() {
         return h;
       }).join('')}`}</div>`; }).join('');
   }
-  app.innerHTML = html + versione();
+  app.innerHTML = vesteNumeri(html) + versione();
   collegaCheck();
 }
 
@@ -6379,6 +6434,7 @@ function collegaCheck() {
   const R = MB21Report, oggi = MB21Coda.oggiRoma();
   const su = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   su('ck-indietro', tornaDalCheck);
+  su('o5-feedback', () => foglioSegnala());
   // nota 092: «Il percorso ›» porta alla Dashboard, su «Qual è il mio prossimo traguardo?» (la freccia lì torna alla Dashboard)
   su('ck-percorso', () => { CK.da = null; ST.vaiA = 'traguardo'; ST.tab = 'oggi'; mostraTab(); window.scrollTo(0, 0); });
   app.querySelectorAll('[data-ckgruppo]').forEach(b => b.onclick = () => {
