@@ -24,9 +24,9 @@ prova('sopra una pagina ancora vecchia resta com\'era; le altre cose non si tocc
   assert.equal(veste('velo', 'scuro', { nodo: 3 }), '');
   assert.equal(veste('velo', 'scuro', { spento: true }), '');
 });
-prova('la finestra non allarga la pagina sotto: le misure guardano .rt-ag dentro main', () => {
-  assert.doesNotMatch(html, /html:has\(\.rt-ag\) main|html:has\(\.rt-ag \.pn-lay\) main/);
-  assert.match(html, /html:has\(main \.rt-ag\) main/);
+prova('una finestra o un avviso non cambia sfondo né larghezza della pagina sotto: le regole di html guardano solo dentro main', () => {
+  assert.doesNotMatch(html, /html:has\(\.rt[.) ]|html:has\(\.rt-ag/);
+  assert.match(html, /html:has\(:where\(main\) \.rt-ag\) main/);
 });
 prova('ogni finestra entra direttamente nel corpo della pagina, dove vestiFinestra la vede', () => {
   const file = fs.readdirSync(path.join(__dirname, '../..')).filter(f => /\.js$/.test(f)).concat('index.html');
