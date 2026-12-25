@@ -1,5 +1,5 @@
 // MB21 · i dispositivi allineati (Ignazio 25/12/2026: «se faccio un'azione o smarco qualcosa su un device, deve risultare anche sull'altro device»).
-// Due cose, con UNA richiesta piccola (`allinea()`, migrazione 20261225203000):
+// Due cose, con UNA richiesta piccola (`allinea()`, migrazione 20261225203229):
 //  1. i SEGNI: quello che si smarca e che prima restava solo sul dispositivo usato («Più tardi», «Ignora», il compleanno già scritto, «Carica altri 5»,
 //     «Non risponde» e «Telefono spento», «Ho capito» sulle risposte, il riquadro degli obiettivi). Si scrivono subito qui, così il tocco è immediato e vale anche senza rete, e si mandano;
 //     quelli non ancora arrivati (`m`) ripartono da soli la volta dopo. Vince l'ultimo tocco. Solo codici, mai nomi.

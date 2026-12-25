@@ -8,7 +8,7 @@ let ok = 0;
 const prova = async (nome, fn) => { await fn(); ok++; console.log('OK  ' + nome); };
 const attimo = () => new Promise(r => setTimeout(r, 5));
 
-// il server: le stesse regole di allinea() (migrazione 20261225203000)
+// il server: le stesse regole di allinea() (migrazione 20261225203229)
 function server() {
   const S = { segni: {}, versione: 1, azioni: 3, cambiati: [], richieste: [], rete: true };
   S.rpc = async (nome, a) => {
@@ -135,7 +135,7 @@ function dispositivo(S, { memoria = {}, tab = 'oggi' } = {}) {
     assert.deepEqual({ ...d.c.segniDi('salta|io|', OGGI) }, { a: 0 }); assert.deepEqual(d.fatti, []);
   });
   await prova('i pezzi collegati: apertura, scritture, pagine; la tabella è chiusa e la funzione non è per chi non è entrato', () => {
-    const I = leggi('index.html'), D = leggi('pagina-dashboard.js'), M = leggi('supabase/migrations/20261225203000_allinea_dispositivi.sql');
+    const I = leggi('index.html'), D = leggi('pagina-dashboard.js'), M = leggi('supabase/migrations/20261225203229_allinea_dispositivi.sql');
     assert.match(I, /leggiPercorso\(\), allineaApertura\(\)\]/); assert.match(I, /!u\.includes\('\/rpc\/allinea'\)/); assert.match(I, /src="pagina-allinea\.js\?v=/);
     assert.match(D, /segniDi\('risposta\|'\)/); assert.match(D, /mettiSegni\(chiavi\.map\(k => 'risposta\|' \+ k\)/); assert.match(D, /segno\('riquadro\|' \+ chiave\)/);
     assert.match(M, /enable row level security/); assert.match(M, /revoke all on public\.segni from public, anon, authenticated/); assert.match(M, /from public, anon;/);
