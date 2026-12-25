@@ -8,7 +8,7 @@
 // Copia della tab Lista Nomi di Glide (docs/MB21_v3_Lista_come_e.md) con le decisioni di Ignazio del 14/09.
 // La logica pura sta in lista.js; qui lettura/scrittura e disegno.
 const BLOCCO = 40;                                    // card disegnate per volta, scorrendo se ne aggiungono
-const LS = { righe: [], targhe: {}, coppie: null, filtro: 'lista', ordine: 'az', esporta: null, testo: '', mostrate: BLOCCO, contatto: null, sezione: 'dati', utenteMb21: {}, usoApp: null };
+const LS = { righe: [], targhe: {}, coppie: null, filtro: 'lista', ordine: 'az', esporta: null, testo: '', fascia: null, ordinePrima: null, mostrate: BLOCCO, contatto: null, sezione: 'dati', utenteMb21: {}, usoApp: null };
 const eAdmin = () => ST.utente && ST.utente.ruolo === 'Admin';
 
 // La prima pagina da sola (chi ha pochi nomi finisce lì); se è piena, le altre cinque alla volta: l'Admin ha oltre 6.000 nomi (6 MB) e le richieste
@@ -201,7 +201,8 @@ async function salvaNomeNuovo(riga, { apri } = {}) {
 
 async function apriLista() {
   LS.contatto = null;
-  app.innerHTML = `<h1>Lista Nomi</h1><div class="vuoto">Carico i nomi…</div>`;
+  const veste = typeof vesteLista === 'function' ? vesteLista : html => html;   // «La rotta» (Ignazio 25/12/2026, pagina-lista-rotta.js)
+  app.innerHTML = veste(`<h1>Lista Nomi</h1><div class="vuoto">Carico i nomi…</div>`);
   try {
     if (!listaFresca()) await leggiTuttaLaLista();
     segnaApp();
@@ -210,8 +211,8 @@ async function apriLista() {
     if (typeof leggiSchedeConCodice === 'function') await leggiSchedeConCodice();   // nota 197: il partner inattivo nel filtro «Partner» (la lettura della 196, una per sessione)
   } catch (e) {
     // L7 (Ignazio 23/10): sotto l'avviso il bottone «Riprova», che rifà la lettura (prima si toccava di nuovo il tab)
-    app.innerHTML = `<h1>Lista Nomi</h1><div class="avviso">Non riesco a caricare i nomi. Controlla la connessione e riprova.</div>
-      <button class="primario" id="ls-riprova">Riprova</button>${versione()}`;
+    app.innerHTML = veste(`<h1>Lista Nomi</h1><div class="avviso">Non riesco a caricare i nomi. Controlla la connessione e riprova.</div>
+      <button class="primario" id="ls-riprova">Riprova</button>`) + versione();
     document.getElementById('ls-riprova').onclick = apriLista;
     return;
   }
@@ -277,8 +278,8 @@ function disegnaLista() {
   // v5 (nota 095, Regia 26/10): la parte alta ferma diventa la testata verde della Lista Nomi, con dentro gli stessi pezzi (stessi id): il conto dei nomi,
   // il titolo, il chip del Partner Select al posto della fascia, il feedback, «+», la ricerca e i filtri.
   // Nota Pagine 143 (Ignazio 29/10): nella prima riga «‹ Oggi» come Agenda, Mappa, Training e Clienti, al posto del conto dei nomi (lo dice già la pila «Lista»)
-  const v5 = typeof OGGI_V5 !== 'undefined' && OGGI_V5;
-  app.innerHTML = `
+  const v5 = typeof OGGI_V5 !== 'undefined' && OGGI_V5, rotta = typeof listaRotta === 'function' && listaRotta();
+  app.innerHTML = rotta ? rlPagina(conti) : `
     <div class="ls-testa${v5 ? ' v5-testa l5' : ''}"${v5 ? ' style="--zc:var(--z-lista)"' : ''}>
       ${v5 ? testataV5({ sinistra: '<button class="v5-indietro" id="v5-indietro">‹ Oggi</button>', titolo: 'Lista Nomi',   // nota 112: le due righe di tutte le testate
         comandi: `${chipPartnerSelect()}<button class="v5-piu" id="nuovo" aria-label="Nuovo contatto">${ic('piu')}</button>` })
@@ -318,6 +319,7 @@ function disegnaLista() {
   };
   document.getElementById('svuota').onclick = () => { LS.testo = ''; disegnaLista(); };
   disegnaElenco();
+  if (rotta) rlCollega();
 }
 
 // ── DA COMPLETARE (nota Fondamenta 016, Ignazio 31/10: «se ci sono dubbi, creiamo uno spazio in cui, uno per uno, vedo i dubbi») ──
@@ -394,7 +396,8 @@ async function salvaCompleta(r, campo, valore) {
 
 // I nomi che la Lista mostra adesso (filtro, ricerca, ordine): l'elenco e, dalla nota 158, la barretta «‹ Precedente · Successivo ›» della scheda
 // Nota Pagine 261: «Tutti» ha anche gli archiviati, ma «Scarica nomi e numeri» parte come prima, senza (con la pillola «Archiviati» o con Cerca ci sono)
-const nomiDellElenco = () => MB21Lista.filtraContatti(LS.righe, { filtro: LS.filtro, testo: LS.testo, utenteId: utentiLista(), admin: eAdmin(), oggi: MB21Coda.oggiRoma(), ordine: LS.ordine, codici: codiciQui(), senzaArchiviati: !!LS.esporta });
+// `fascia`: il tempo scelto nel cielo dei nomi (pagina-lista-rotta.js); non vale mentre si cerca, perché i suoi tasti lì non si vedono
+const nomiDellElenco = () => MB21Lista.filtraContatti(LS.righe, { filtro: LS.filtro, testo: LS.testo, utenteId: utentiLista(), admin: eAdmin(), oggi: MB21Coda.oggiRoma(), fascia: LS.testo.trim() ? null : LS.fascia, ordine: LS.ordine, codici: codiciQui(), senzaArchiviati: !!LS.esporta });
 function disegnaElenco() {
   const trovati = nomiDellElenco();
   const elenco = document.getElementById('elenco');
@@ -421,13 +424,14 @@ function disegnaElenco() {
   const esportaB = document.getElementById('esporta');
   if (esportaB) esportaB.onclick = () => { LS.esporta = { modo: 'tutti', eccezioni: new Set() }; disegnaElenco(); };
   barraEsporta(trovati);
+  if (typeof rlCerca === 'function') rlCerca();   // «La rotta»: mentre si cerca o si scelgono i nomi da scaricare, il cielo lascia il posto all'elenco
   elenco.querySelectorAll('.cn .menu').forEach(b => b.onclick = () => menuCard(b.dataset.id));
   elenco.querySelectorAll('.cn button.chiama').forEach(b => b.onclick = () => diPerche('telefono'));   // L3: la cornetta spenta dice perché
   const ordinaB = document.getElementById('ordina');
   if (ordinaB) ordinaB.onclick = async () => {
     const v = await sceltaDa('Ordina i nomi', Object.keys(MB21Lista.ORDINI).map(k => ({ etichetta: (LS.ordine === k ? '✓ ' : '') + MB21Lista.ORDINI[k], k })));
     if (!v) return;
-    LS.ordine = v.k;
+    LS.ordine = v.k; LS.ordinePrima = null;
     LS.mostrate = BLOCCO; window.scrollTo(0, 0); disegnaElenco();
   };
   // caricamento a blocchi: quando il fondo entra nello schermo, altre card
@@ -455,7 +459,7 @@ function barraEsporta(trovati) {
   const scelti = trovati.filter(r => sceltoEsporta(r.id));
   if (!barra) { barra = document.createElement('div'); barra.id = 'ls-esporta'; barra.className = 'ls-esporta'; document.getElementById('elenco').after(barra); }
   const n = scelti.length.toLocaleString('it-IT');
-  barra.innerHTML = `<div class="ls-esporta-aiuto">${LS.esporta.modo === 'tutti' ? 'Tocca un nome per toglierlo' : 'Tocca un nome per sceglierlo'}${LS.filtro === 'lista' && !LS.testo.trim() ? ' · archiviati esclusi' : ''}</div><div class="ls-esporta-riga"><button class="link" id="esp-tutti">Tutti</button><button class="link" id="esp-nessuno">Nessuno</button><button class="link" id="esp-annulla">Annulla</button></div>
+  barra.innerHTML = `<div class="ls-esporta-aiuto">${LS.esporta.modo === 'tutti' ? 'Tocca un nome per toglierlo' : 'Tocca un nome per sceglierlo'}${LS.filtro === 'lista' && !LS.testo.trim() ? ' · archiviati esclusi' : ''}${LS.fascia && !LS.testo.trim() ? ` · solo «${RL_FASCE[LS.fascia]}»` : ''}</div><div class="ls-esporta-riga"><button class="link" id="esp-tutti">Tutti</button><button class="link" id="esp-nessuno">Nessuno</button><button class="link" id="esp-annulla">Annulla</button></div>
     <button class="primario" id="esp-scarica" ${scelti.length ? '' : 'disabled'}>${scelti.length ? `Scarica ${n} ${scelti.length === 1 ? 'nome' : 'nomi'}` : 'Scegli almeno un nome'}</button>`;
   barra.querySelector('#esp-tutti').onclick = () => { LS.esporta = { modo: 'tutti', eccezioni: new Set() }; disegnaElenco(); };
   barra.querySelector('#esp-nessuno').onclick = () => { LS.esporta = { modo: 'nessuno', eccezioni: new Set() }; disegnaElenco(); };
@@ -465,7 +469,7 @@ function barraEsporta(trovati) {
 
 // Il file si prepara sul telefono e si scarica con la funzione di «Scarica la mia lista» (scarica-lista.js), poi il foglio «Il file è pronto»
 function scaricaEsporta(scelti) {
-  const etichetta = [MB21Lista.FILTRI[LS.filtro].etichetta, LS.testo.trim()].filter(Boolean).join(' ');
+  const etichetta = [MB21Lista.FILTRI[LS.filtro].etichetta, LS.testo.trim() || (LS.fascia && typeof RL_FASCE !== 'undefined' ? RL_FASCE[LS.fascia] : '')].filter(Boolean).join(' ');
   const nome = MB21Esporta.nomeFile(etichetta, MB21Coda.oggiRoma());
   scaricaFile(MB21Esporta.xlsxBytes(MB21Esporta.righeEsporta(scelti)), nome);
   foglioFilePronto(nome, `${scelti.length.toLocaleString('it-IT')} ${scelti.length === 1 ? 'nome' : 'nomi'}.`);
