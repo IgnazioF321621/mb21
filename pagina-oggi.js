@@ -535,13 +535,13 @@ function disegnaPersonaV5() {
 // il chip del Partner Select e il feedback; Giorno · Settimana · Mese · Anno chiamano cambiaVista (la stessa del menu); nel Giorno, dentro, la striscia
 // della settimana (stessi tasti). I collegamenti nuovi li fa collegaAgenda (pagina-agenda.js).
 function testaAgendaV5(mostraOggi, dentro) {
-  const mese = MB21Agenda.titoloMese(AG.giorno).toUpperCase(), vista = AG.vista || 'giorno';
+  const mese = MB21Agenda.titoloMese(AG.giorno).toUpperCase(), vista = AG.vista || 'giorno', rotta = typeof agRotta === 'function' && agRotta();
   const scale = [['giorno', 'Giorno'], ['giorni', 'Giorni'], ['settimana', 'Settimana'], ['mese', 'Mese'], ['anno', 'Anno']];
   // nota 112 (Ignazio 28/10): «Agenda» con «Tu ▾», lente e «+» sulla stessa riga; poi le scale (con «Oggi» in fondo, nota 111), la striscia dei giorni e il mese
-  return `<div class="v5-testa a5" style="--zc:var(--z-agenda)">${testataV5({ sinistra: '<button class="v5-indietro" id="v5-indietro">‹ Oggi</button>', titolo: 'Agenda',
+  return `<div class="v5-testa a5" style="--zc:var(--z-agenda)">${testataV5({ sinistra: rotta && !barraLato() && vistaSezione() ? '<button class="v5-indietro" id="ag-torna">‹ Agenda</button>' : '<button class="v5-indietro" id="v5-indietro">‹ Oggi</button>', titolo: 'Agenda',
       comandi: `${chipPartnerSelect()}<button class="v5-fb" id="ag-cerca" aria-label="Cerca nell'Agenda">${ic('cerca')}</button><button class="v5-piu" id="ag-nuovo" aria-label="Nuovo appuntamento">${ic('piu')}</button>` })}
     ${typeof sezioniWdHtml === 'function' ? sezioniWdHtml() : ''}${scale.some(([k]) => k === vista) ? `<div class="a5-scale"><div class="v5-scale">${scale.map(([k, t]) => `<button data-v5-scala="${k}"${k === vista ? ' class="scelta"' : ''}>${t}</button>`).join('')}</div>${mostraOggi ? '<button class="v5-pillola" id="ag-oggi">Oggi</button>' : ''}</div>` : ''}${dentro || ''}
-    <span class="v5-sopra a5-mese">${esc(mese)}</span></div>`;
+    ${rotta ? '' : `<span class="v5-sopra a5-mese">${esc(mese)}</span>`}</div>`;   // «La rotta»: il mese è già nel titolo
 }
 
 // ── v5, quarta pagina: la testata del Training (Regia 25/10 sera; solo la veste: carte, livelli, percorso, test, ripasso e salvataggi di adesso) ──

@@ -1,0 +1,75 @@
+// Prova dell'Agenda con la veste de «La rotta» (Ignazio 25/12/2026, pagina-agenda-rotta.js): il cielo della giornata, la cosa che conta adesso, le tessere. Dati inventati.
+// Uso: node tools/banco/prova_agenda_rotta.js
+const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+const A = require('../../agenda.js');
+const leggi = f => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8');
+const AR = leggi('pagina-agenda-rotta.js'), PA = leggi('pagina-agenda.js'), PO = leggi('pagina-oggi.js'), IDX = leggi('index.html');
+let ok = 0;
+const prova = (nome, fn) => { fn(); ok++; console.log('OK  ' + nome); };
+const OGGI = '2026-12-25', q = (o, g = OGGI) => Date.parse(A.isoDaRoma(g, o));
+
+function mondo({ tutti = false, v5 = true, tre = false } = {}) {
+  const ctx = { console, Date, Math, JSON, Number, String, Array, Set, MB21Agenda: A, MB21Coda: { oggiRoma: () => OGGI }, AG: { giorno: OGGI, azioni: [], vista: 'compiti' }, CONF: { righe: [] }, giornoV5: () => v5, largo: () => tre,
+    vediTutti: () => tutti, visto: () => ({ id: 'io' }), eAdmin: () => true, elencoVoci: x => x.join(' e '), quandoChiudereV5: a => a.quandoScritto || 'ieri 18:00', ic: n => `[${n}]`,
+    esc: s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+    vociSezioni: () => [['oggi', 'Oggi', 'a', ''], ['prossimi', 'Prossimi 7 giorni', 'b', ''], ['calendario', 'Calendario', 'c', ''], ['compiti', 'Compiti', 'd', 7], ['abitudini', 'Abitudini', 'e', ''], ['feedback', 'Feedback', 'f', ''], ['chiudere', 'Da chiudere', 'g', '100+'], ['tag', 'Tag', 'h', '']] };
+  vm.createContext(ctx);
+  vm.runInContext(AR + ';this.RA = RA; this.raCentroHtml = raCentroHtml;', ctx);
+  return ctx;
+}
+const voce = (ora, x) => ({ t: q(ora), f: q(ora) + 3600000, ora: ora.replace(/^0/, ''), titolo: 'PM · Persona <b>', conta: true, attr: 'data-evento="x"', ...x });
+const W = mondo(), centro = (voci, ora, g = OGGI) => { const c = W.raCentro(voci, g, OGGI, q(ora)); return [c.sopra, c.grande]; };
+
+prova('la scritta al centro: il prossimo, in corso, finiti, giornata libera, altri giorni', () => {
+  const v = [voce('09:30', { fatto: true }), voce('15:20'), voce('21:30')];
+  assert.deepEqual(centro(v, '13:00'), ['Il prossimo è tra', '2 h 20']);
+  assert.deepEqual(centro(v, '15:15'), ['Il prossimo è tra', '5 min']);
+  assert.deepEqual(centro(v, '15:40'), ['Adesso, ancora', '40 min']);
+  assert.deepEqual(centro(v, '23:00'), ['Impegni fatti oggi', '1 su 3']);
+  assert.deepEqual(centro([], '13:00'), ['Oggi', 'Libero']);
+  assert.deepEqual(centro(v, '13:00', '2026-12-27'), ['3 impegni, il primo alle', '9:30']);
+  assert.deepEqual(centro(v, '13:00', '2026-12-20'), ['Impegni fatti', '1 su 3']);
+  assert.equal(W.raCentro(v, OGGI, OGGI, q('13:00')).v, v[1]);   // il tocco apre proprio quello
+});
+prova('spazi e impegni ricevuti si vedono ma non entrano in «fatti su»; «Non posso» non è il prossimo', () => {
+  assert.deepEqual(centro([voce('08:00', { conta: false }), voce('09:30', { fatto: true })], '23:00'), ['Impegni fatti oggi', '1 su 1']);
+  assert.deepEqual(centro([voce('08:00', { conta: false })], '23:00'), ['Per oggi', 'Finito']);
+  assert.deepEqual(centro([voce('14:00', { no: true }), voce('16:00')], '13:00'), ['Il prossimo è tra', '3 h']);
+});
+prova('il cielo: la cometa solo oggi, una stella per impegno, si allarga se serve, mai NaN, testi protetti', () => {
+  const v = [voce('09:30', { fatto: true }), voce('15:20'), voce('21:30')];
+  for (const [w, h] of [[320, 262], [390, 262], [728, 330], [640, 330]]) for (const ora of [null, 0, 6.2, 13, 15.6, 23.9]) {
+    const s = W.raScena(v, OGGI, ora, w, h, q('13:00'));
+    assert.doesNotMatch(s, /NaN|undefined|Infinity/);
+    assert.equal(s.includes('ra-scia'), ora != null);
+    assert.equal((s.match(/<polygon points="[^"]*" fill="#(fff|DCE3FF)"/g) || []).length, 2);
+  }
+  assert.deepEqual({ ...W.raFascia(v, OGGI) }, { da: 7, a: 23 });
+  assert.deepEqual({ ...W.raFascia([voce('05:30'), voce('23:30')], OGGI) }, { da: 5, a: 24 });
+  assert.match(W.raCentroHtml(W.raCentro(v, OGGI, OGGI, q('13:00'))), /&lt;b&gt;/);
+});
+prova('la cosa che conta adesso: prima gli esiti mancanti, poi le conferme di oggi, poi niente se il prossimo è già nel cielo', () => {
+  const a = { id: 'z1', tipo_azione: 'Piano Marketing', modalita: 'PM 1a1', inizio: '2026-12-24T17:00:00Z', contatti: { nome: 'Davide Corsi' } }, v = [voce('15:20')], ora = q('13:00');
+  const p = W.raProposta(v, [a], OGGI, ora, []);
+  assert.equal(p.titolo, "Com'è andata con Davide Corsi?"); assert.match(p.perche, /ieri alle 18:00: manca solo l'esito/); assert.equal(p.chiave, 'chiudere|z1');   // in memoria solo codici
+  assert.equal(W.raProposta(v, [a], OGGI, ora, ['chiudere|z1']), null);
+  W.AG.azioni = [{ id: 'c1', inizio: new Date(q('15:20')).toISOString(), contatti: { nome: 'Nora Bellini' } }]; W.CONF.righe = [{ id: 'c1' }];
+  assert.equal(W.raProposta(v, [], OGGI, ora, []).titolo, 'Confermare con Nora Bellini');
+  assert.equal(W.raProposta(v, [], OGGI, q('16:00'), []), null);   // già cominciato: niente conferma
+  W.CONF.righe = [];
+  assert.equal(W.raProposta(v, [], OGGI, q('23:00'), []).si.go, 'domani');
+  assert.equal(W.raProposta([], [], OGGI, ora, []).si.go, 'fissa');
+  assert.equal(mondo({ tutti: true }).raProposta([], [], OGGI, ora, []), null);
+});
+prova('«Altro nell\'Agenda»: sei tessere col loro numero, quella aperta segnata', () => {
+  const h = W.raAltro();
+  assert.deepEqual([...h.matchAll(/data-wd-sezione="(\w+)"/g)].map(m => m[1]), ['prossimi', 'compiti', 'abitudini', 'feedback', 'chiudere', 'tag']);
+  assert.match(h, /data-wd-sezione="compiti" class="scelta" aria-current="true">\[d\]<b class="rt-num">7/); assert.match(h, />100\+</);
+});
+prova('agganci: interruttore, script, nessuna lettura o scrittura sua, «Riduci movimento», spenta dove c\'è la pagina a tre colonne', () => {
+  assert.match(AR, /^const AGENDA_ROTTA = true;/m); assert.doesNotMatch(AR, /supa\b|dbq\(/); assert.match(AR, /prefers-reduced-motion: reduce/);
+  const p = IDX.indexOf('src="pagina-agenda-rotta.js?v='); assert.ok(p > IDX.indexOf('src="pagina-agenda.js?v=') && p > IDX.indexOf('src="pagina-rotta.js?v='));
+  assert.match(PA, /const inRotta = \(\) => typeof agRotta === 'function' && agRotta\(\);/); assert.match(PO, /typeof agRotta === 'function' && agRotta\(\)/);
+  assert.equal(W.agRotta(), true); assert.equal(mondo({ tre: true }).agRotta(), false); assert.equal(mondo({ v5: false }).agRotta(), false);
+});
+console.log(`\n${ok} prove superate`);
