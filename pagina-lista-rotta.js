@@ -131,7 +131,7 @@ function rlPunti(conti, W, H, fascia) {
       if (p) { p.f = u.f; u.resto.push(p); messe.push(p); }
     }
     const vicini = (a, b) => a.d - b.d;   // nella sigla solo lettere e cifre: niente parentesi né mezze faccine
-    [...u.cerchi.sort(vicini), ...u.resto.sort(vicini)].forEach((p, j) => { p.riga = u.nomi ? u.nomi[j] : null; if (p.sigla) p.sigla = iniziali(String(p.riga.nome || '').replace(/[^\p{L}\p{M}\d\s]/gu, ' ').trim()); punti.push(p); });
+    [...u.cerchi.sort(vicini), ...u.resto.sort(vicini)].forEach((p, j) => { p.riga = u.nomi ? u.nomi[j] : null; if (p.sigla) p.sigla = iniziali(String(p.riga.nome || '').replace(/\uFE0F/g, '').replace(/[^\p{L}\p{M}\d\s]/gu, ' ').trim()); punti.push(p); });
   }
   return punti;
 }
@@ -242,13 +242,13 @@ function rlLettere(trovati) {
   s.onpointerup = s.onpointercancel = via;
   s.onclick = ev => { const b = ev.target.closest('[data-lettera]'); if (b && !ev.detail) { rlVaiLettera(b.dataset.lettera); via(); } };   // dalla tastiera
 }
-// La misura della striscia: quanto resta tra la testata e la barra in basso. Col telefono girato lo spazio non basta (meno di 9 px per lettera): allora non c'è
+// La misura della striscia: quanto resta tra la testata e la barra in basso. Col telefono girato lo spazio non basta (meno di 8 px per lettera): allora non c'è
 function rlSpazioLettere() {
   const s = app.querySelector('.rl-lettere'), n = (RL.lettere || []).length;
   if (!s) return;
   s.hidden = n < 2;
   s.style.setProperty('--n', n); s.style.setProperty('--su', rlTestata() + 'px');
-  if (n > 1 && s.clientHeight < n * 9) s.hidden = true;
+  if (n > 1 && s.clientHeight < n * 8) s.hidden = true;
   s.closest('.rl-centro').classList.toggle('rl-az', !s.hidden);
 }
 // Quanto spazio prende in alto la parte che resta ferma (ricerca e filtri); sul computer niente
