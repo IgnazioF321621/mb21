@@ -138,6 +138,7 @@ async function leggiTuttoLista() {
 // le targhette restavano spente e «Coppia con …» mancava. Per un partner è anche una richiesta in meno (`lista_nomi()` invece di pagine + utenti dell'app).
 async function leggiTuttaLaLista() {
   [LS.righe, LS.targhe] = await leggiTuttoLista(); LS.letta = Date.now(); LS.chiave = chiaveLettura();
+  if (typeof AL !== 'undefined') AL.nomi = null;   // letta tutta: niente altri nomi da rileggere (pagina-allinea.js)
   LS.targhe = await conCepPerCodice(LS.targhe);   // nota 069: il CEP va per codice (una lettura leggera, solo i codici)
   segnaApp();
 }
@@ -204,10 +205,11 @@ async function apriLista() {
   const veste = typeof vesteLista === 'function' ? vesteLista : html => html;   // «La rotta» (Ignazio 25/12/2026, pagina-lista-rotta.js)
   app.innerHTML = veste(`<h1>Lista Nomi</h1><div class="vuoto">Carico i nomi…</div>`);
   try {
-    if (!listaFresca()) await leggiTuttaLaLista();
+    const toccati = typeof AL !== 'undefined' && !!AL.nomi;   // nomi cambiati su un altro dispositivo (pagina-allinea.js)
+    if (!listaFresca()) await leggiTuttaLaLista(); else if (toccati) await rileggiNomi();
     segnaApp();
-    await caricaCatalogo();   // «Da catalogare» del partner visto (nota 019): se c'è già, non rilegge niente
-    await caricaCompleta();   // «Da completare» (nota Fondamenta 016): chi è senza sesso, una lettura piccola
+    await caricaCatalogo(toccati);   // «Da catalogare» del partner visto (nota 019): se c'è già, non rilegge niente
+    await caricaCompleta(toccati);   // «Da completare» (nota Fondamenta 016): chi è senza sesso, una lettura piccola
     if (typeof leggiSchedeConCodice === 'function') await leggiSchedeConCodice();   // nota 197: il partner inattivo nel filtro «Partner» (la lettura della 196, una per sessione)
   } catch (e) {
     // L7 (Ignazio 23/10): sotto l'avviso il bottone «Riprova», che rifà la lettura (prima si toccava di nuovo il tab)
@@ -326,13 +328,14 @@ function disegnaLista() {
 // Il sesso si è scritto in automatico dal nome di battesimo e la città dal vecchio file; restano le schede senza: una domanda per volta, un tocco.
 // Niente campi nuovi: si mostrano le schede con il campo vuoto. «Salta» vale finché non si riapre l'app (`ST.completa.saltati`).
 // La Lista non ha il sesso: si leggono solo gli id di chi non l'ha (una lettura piccola, una volta per persona guardata).
-async function caricaCompleta() {
-  if (ST.completa && ST.completa.di === visto().id) return;
-  ST.completa = null;
+async function caricaCompleta(rifai) {   // `rifai`: come in caricaCatalogo; i «Salta» restano
+  const suo = ST.completa && ST.completa.di === visto().id ? ST.completa : null;
+  if (suo && !rifai) return;
+  if (!suo) ST.completa = null;
   if (vediTutti() || ST.offline) return;
   const { data, error } = await dbq('schede senza sesso', supa.from('contatti').select('id').eq('user_id', visto().id).is('sesso', null).is('eliminato_il', null));
-  if (error) return;   // senza la riga la Lista va lo stesso
-  ST.completa = { di: visto().id, senzaSesso: new Set(data.map(r => r.id)), saltati: new Set() };
+  if (error || (suo && document.getElementById('dc-salta'))) return;   // senza la riga la Lista va lo stesso
+  ST.completa = { di: visto().id, senzaSesso: new Set(data.map(r => r.id)), saltati: suo ? suo.saltati : new Set() };
 }
 const codaCompleta = () => (ST.completa ? MB21Lista.daCompletare(LS.righe, { utenteId: ST.completa.di, ...ST.completa }) : []);
 function completaRigaHtml() {

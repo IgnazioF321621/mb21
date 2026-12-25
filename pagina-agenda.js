@@ -221,19 +221,14 @@ function compleanniHtml(oggi) {
   return `<div class="ag-compleanni">${c.map(r => compleannoHtml(r, scritti.includes(r.id))).join('')}</div>`;
 }
 // Ignazio 25/12/2026: una riga stretta per persona (nome a sinistra, i tre tasti a destra); toccato un tasto per scrivere, la card si chiude e per quel giorno
-// resta solo il nome, che apre sempre la scheda. L'app sa che si è aperto il messaggio, non se è partito. Si ricorda solo su questo dispositivo, solo i codici.
+// resta solo il nome, che apre sempre la scheda. L'app sa che si è aperto il messaggio, non se è partito. Vale su tutti i dispositivi (segni, pagina-allinea.js), solo i codici.
 function compleannoHtml(r, scritto) {
   const nome = `<button type="button" class="ag-comp-nome" data-compleanno="${esc(r.id)}">`;
   return scritto ? `<div class="ag-compleanno chiusa">${nome}${ic('compleanno')}<b>${esc(r.nome)}</b></button></div>`
     : `<div class="ag-compleanno">${nome}<span class="ag-comp-segno ${classeCat(r.categoria)}">${ic('compleanno')}</span><span><b>${esc(r.nome)}</b><small>Compie gli anni</small></span></button>${contattaHtml(r.telefono, true)}</div>`;
 }
-const CHIAVE_COMPLEANNI_SCRITTI = 'mb21_compleanni_scritti';
-function compleanniScritti(oggi) {
-  try { const x = JSON.parse(localStorage.getItem(CHIAVE_COMPLEANNI_SCRITTI)); return x && x.giorno === oggi && Array.isArray(x.id) ? x.id : []; } catch (e) { return []; }
-}
-function segnaCompleannoScritto(id, oggi) {
-  try { localStorage.setItem(CHIAVE_COMPLEANNI_SCRITTI, JSON.stringify({ giorno: oggi, id: [...new Set([...compleanniScritti(oggi), id])] })); } catch (e) { /* resta chiusa fino al prossimo disegno */ }
-}
+const compleanniScritti = oggi => Object.keys(segniDi('compleanno|', oggi));
+function segnaCompleannoScritto(id, oggi) { mettiSegni(['compleanno|' + id], 1, oggi); }
 function collegaCompleanni() {
   app.querySelectorAll('.ag-compleanno').forEach(card => {
     const nome = card.querySelector('[data-compleanno]'), id = nome.dataset.compleanno, giorno = AG.giorno;
