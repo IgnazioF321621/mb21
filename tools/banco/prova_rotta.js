@@ -61,7 +61,7 @@ function mondo({ obiettivi = [OB], righe = elenco(), offline = false, ora = 10, 
     caricaOggi() {}, window: {}, document: { getElementById: id => app.getElementById(id), querySelector: () => null } };
   vm.createContext(ctx);
   ctx.disegnaOggi = () => ctx.disegnaOggiV5();
-  vm.runInContext(PO + '\n' + PR + ';this.O5 = O5; this.RT = RT; this.mete = rtMete; this.scena = rtScena; this.prossimo = rtProssimo; this.al = rtAl; this.alGiorno = rtAlGiorno;', ctx);
+  vm.runInContext(require('./finti_segni.js').SEGNI + PO + '\n' + PR + ';this.O5 = O5; this.RT = RT; this.mete = rtMete; this.scena = rtScena; this.prossimo = rtProssimo; this.al = rtAl; this.alGiorno = rtAlGiorno;', ctx);
   Object.assign(ctx.O5, { di: 'io', giorno: OGGI, appuntamenti: { totale: 2, fatti: 1 }, incontri: [{ ora: '09:00', tipo: 'Appuntamento', chiuso: true }, { ora: '', tipo: 'Appuntamento', chiuso: false }], ricevutiOggi: [], training: { daRipassare: 8, fatteOggi: 12, fila: 5 }, settimana: Array.from({ length: 7 }, (_, i) => ({ giorno: `2026-12-${19 + i}`, n: i })) });
   ctx.disegnaOggiV5();
   return { ctx, app, vai, memoria, testo: () => app.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') };

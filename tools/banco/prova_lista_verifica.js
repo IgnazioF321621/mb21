@@ -654,7 +654,7 @@ prova('L10: nell\'Agenda di oggi chi compie gli anni, con i bottoni per scrivere
     esc, ic: n => `[${n}]`, classeCat: () => 'cat', iniziali: () => 'PA', contattaHtml: (t, solo) => `<div class="contatta${solo ? ' tre' : ''}"></div>` };
   const PA = leggi('pagina-agenda.js');
   vm.createContext(ctx);
-  vm.runInContext([PA.match(/^const chiaveCompleanni = .*$/m)[0], pezzo(PA, 'async function caricaCompleanni'), pezzo(PA, 'function compleanniHtml'), pezzo(PA, 'function compleannoHtml'), pezzo(PA, 'function compleanniScritti'), 'this.carica = caricaCompleanni; this.html = compleanniHtml;'].join('\n'), ctx);
+  vm.runInContext([PA.match(/^const chiaveCompleanni = .*$/m)[0], pezzo(PA, 'async function caricaCompleanni'), pezzo(PA, 'function compleanniHtml'), pezzo(PA, 'function compleannoHtml'), 'const compleanniScritti = () => [];', 'this.carica = caricaCompleanni; this.html = compleanniHtml;'].join('\n'), ctx);
   await ctx.carica('2026-10-23'); await ctx.carica('2026-10-23');
   assert.equal(letture, 1);
   const h = ctx.html('2026-10-23');

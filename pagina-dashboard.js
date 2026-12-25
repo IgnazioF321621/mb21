@@ -72,14 +72,12 @@ function richiamiDiOggi(candidati, inPausa) {
   return { daSentire, resto: candidati.filter(c => !presi.has(c.id)), fatti: ore.size - daSentire.length };
 }
 // Nota Pagine 182 (Ignazio 03/11: «da sentire 5, ma con la possibilità di caricarne altri 5»): «Carica altri 5» allarga la coda di oggi di 5 posti,
-// come «Altri 5» di Da catalogare. Il numero in più vale per oggi e per chi lo ha chiesto; si ricorda sul telefono, così riaprendo l'app non si perde.
-const CHIAVE_ALTRI_CODA = 'mb21_altri_coda', ALTRI_CODA = 5;
-function altriCoda(oggi) {
-  try { const x = JSON.parse(localStorage.getItem(CHIAVE_ALTRI_CODA)); return x && x.giorno === oggi && x.di === ST.utente.id ? Number(x.n) || 0 : 0; } catch (e) { return 0; }
-}
+// come «Altri 5» di Da catalogare. Il numero in più vale per oggi e per chi lo ha chiesto, su tutti i suoi dispositivi (segni, pagina-allinea.js).
+const ALTRI_CODA = 5;
+const altriCoda = oggi => Number(segno('altri-coda', oggi)) || 0;
 function caricaAltriCoda() {
   const oggi = MB21Coda.oggiRoma();
-  try { localStorage.setItem(CHIAVE_ALTRI_CODA, JSON.stringify({ giorno: oggi, di: ST.utente.id, n: altriCoda(oggi) + ALTRI_CODA })); } catch (e) {}
+  mettiSegni(['altri-coda'], altriCoda(oggi) + ALTRI_CODA, oggi);
   ST.dashLetta = 0;   // la coda si rifà con i posti in più
   caricaOggi();
 }
@@ -89,17 +87,22 @@ function altriCodaHtml() {
   if (!r || guardoAltri() || ST.offline || st.contatti_al_giorno === 0 || !r.ancora) return '';
   return `<button class="primario" id="altri-coda">Carica altri ${ALTRI_CODA}</button>`;
 }
-async function caricaOggi() {
+// `quieta` === true (pagina-allinea.js, Ignazio 25/12/2026): la rilettura partita da sola perché su un altro dispositivo è cambiato qualcosa. La pagina resta
+// com'è finché i dati non sono arrivati; se intanto si tocca qualcosa, si apre un foglio o si cambia pagina non si ridisegna (→ false: si riprova dopo).
+async function caricaOggi(quieta) {
+  quieta = quieta === true;
+  const partita = Date.now(), lascia = () => quieta && (ST.tab !== 'oggi' || !['home', 'oggi'].includes(LV.vista) || AL.tocco > partita || occupato());
   if (typeof leggiSchedeConCodice === 'function') leggiSchedeConCodice();   // nota 196: chi è «Partner ⏸ Inattivo» (una lettura per sessione)
   const oggi = MB21Coda.oggiRoma();
   if (dashFresca(oggi)) return disegnaOggi();
-  if (typeof rottaAttesa === 'function' && ROTTA && LV.vista === 'home' && !ST.vaiA && !vediTutti()) app.innerHTML = rottaAttesa(oggi);   // «La rotta»: subito il suo cielo, senza lampo bianco
+  if (quieta) { /* niente attesa: resta quello che si vede */ }
+  else if (typeof rottaAttesa === 'function' && ROTTA && LV.vista === 'home' && !ST.vaiA && !vediTutti()) app.innerHTML = rottaAttesa(oggi);   // «La rotta»: subito il suo cielo, senza lampo bianco
   else app.innerHTML = `${testataDashboard()}<div class="sotto">${esc(dataEstesa(oggi))}</div><div class="vuoto">Carico la coda…</div>`;
   if (vediTutti()) {   // Partner Select «Tutti»: solo i numeri, ogni coda è di un partner
     ST.oggi = oggi; ST.offline = false;
     await caricaDashboard(oggi);
     dashLetta(oggi);
-    return disegnaOggi();
+    return lascia() ? false : disegnaOggi();
   }
   // Partner Select su un altro partner: la sua coda si guarda (gli esiti li preme lui, decisione A) e non si tocca:
   // niente `in_coda_dal` scritto da qui, niente copia offline
@@ -127,6 +130,7 @@ async function caricaOggi() {
     }
   } catch (e) {
     PRE.dati = null;
+    if (quieta) return false;   // la rete non va: resta quello che si vede
     if (altro) {
       app.innerHTML = `${testataDashboard()}${partnerSelect()}<div class="avviso">Non riesco a caricare la coda di ${esc(nomeVisto())}. Controlla la connessione e riprova.</div>${versione()}`;
       return collegaPartnerSelect();
@@ -141,6 +145,7 @@ async function caricaOggi() {
     stato = cache.stato || { contatti_al_giorno: MB21Coda.CAPIENZA, fatti_oggi: 0 };   // copia salvata da una versione precedente
     SCE.righe = [];   // le telefonate scelte a mano non stanno nella copia offline (si chiudono solo in rete)
   }
+  if (lascia()) { PRE.dati = null; return false; }
   ST.oggi = oggi; ST.risultato = risultato; ST.stato = stato; ST.offline = offline;
   if (!offline && !altro) salvaCache();
   // Lista Nomi L5 (23/10): «Da catalogare» non sta più qui (è nella Lista dal 01/10) e la Dashboard non lo calcola: lo fa la Lista con i nomi già letti
@@ -152,6 +157,7 @@ async function caricaOggi() {
   PRE.dati = null;   // da qui in poi ogni lettura torna alla rete (dopo un esito, una conferma, un ritorno sulla Dashboard scaduta)
   ST.teamLetto = chiaveTeam();   // Avvio e Obiettivi del Team già letti: la Mappa non li rilegge
   if (!offline) dashLetta(oggi);
+  if (lascia()) return false;
   disegnaOggi();
 }
 
@@ -1254,7 +1260,7 @@ async function annuncioRisposteAppuntamenti() {
   await Promise.race([CONF.letta, new Promise(ok => setTimeout(ok, 8000))]);
   const A = MB21Agenda, adesso = new Date().toISOString();
   let viste = new Set();
-  try { viste = new Set(JSON.parse(localStorage.getItem(chiaveRisposteViste()) || '[]')); } catch (e) { return false; }   // senza memoria del telefono il foglio tornerebbe sempre: meglio niente
+  try { viste = new Set([...JSON.parse(localStorage.getItem(chiaveRisposteViste()) || '[]'), ...Object.keys(segniDi('risposta|'))]); } catch (e) { return false; }   // senza memoria del telefono il foglio tornerebbe sempre: meglio niente
   let serate = [];
   if (eAdmin()) {
     const sp = await dbq('serate condivise', supa.from('spazi').select('id, tipo, nome, inizio').eq('user_id', ST.utente.id).not('condiviso_con', 'is', null).gt('inizio', adesso).order('inizio').limit(10));
@@ -1274,6 +1280,7 @@ async function annuncioRisposteAppuntamenti() {
   document.body.appendChild(velo);
   const chiudi = () => {
     try { localStorage.setItem(chiaveRisposteViste(), JSON.stringify([...viste, ...chiavi].slice(-300))); } catch (e) {}
+    mettiSegni(chiavi.map(k => 'risposta|' + k), 1, MB21Coda.oggiRoma());   // «Ho capito» vale anche sugli altri dispositivi
     velo.remove();
   };
   velo.querySelector('#ra-ok').onclick = chiudi;
@@ -2421,13 +2428,13 @@ function apriObiettivi() {
 const GIORNI_RIQUADRO_OBIETTIVI = 5;
 // Foglio nuovo (Ignazio 01/10): chi gli obiettivi li aveva già scritti con il foglio vecchio vede il riquadro UNA volta (dall'1 al 3 ottobre 2026):
 // «puoi rifarli, riportando i dati». Mai all'Admin («tranne per me»). Stessa finestra dell'avviso della sera (regole.ts → FOGLIO_NUOVO).
-// Non insistente né opprimente (Ignazio 02/10): a chi li deve ancora scegliere il riquadro si apre al massimo UNA volta al giorno su quel dispositivo
+// Non insistente né opprimente (Ignazio 02/10): a chi li deve ancora scegliere il riquadro si apre al massimo UNA volta al giorno, su un dispositivo solo
 // (anche se tocca «Più tardi» o esce e rientra), e con «Non questo mese» non si apre più per tutto il mese, né qui né come avviso (tabella `obiettivi_salto`).
 const RIFAI_OBIETTIVI = { dal: '2026-10-01', al: '2026-10-03' };
 const chiaveRifaiOb = mese => `mb21_ob_rifai_${ST.utente.id}_${mese}`;
 const chiaveOggiOb = oggi => `mb21_ob_riquadro_${ST.utente.id}_${oggi}`;
-const ricordoOb = chiave => { try { return !!localStorage.getItem(chiave); } catch (e) { return false; } };   // senza memoria del telefono: si mostra
-const segnaOb = chiave => { try { localStorage.setItem(chiave, '1'); } catch (e) { /* pazienza */ } };
+const ricordoOb = chiave => { if (segno('riquadro|' + chiave)) return true; try { return !!localStorage.getItem(chiave); } catch (e) { return false; } };   // senza memoria del telefono: si mostra
+const segnaOb = chiave => { try { localStorage.setItem(chiave, '1'); } catch (e) { /* pazienza */ } mettiSegni(['riquadro|' + chiave], 1, MB21Coda.oggiRoma()); };   // e sugli altri dispositivi
 async function mostraRiquadroObiettivi() {
   const d = DS.dati;
   if (ST.codaApertura) return;   // nota 064: all'apertura aspetta il suo turno, in fondo alla fila (codaApertura in index.html)
