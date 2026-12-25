@@ -37,8 +37,14 @@ function foglioVersione(ultima) {
 // (prima 30: un'uscita appena pubblicata restava nascosta). Se il file non è cambiato GitHub risponde «uguale» senza rimandarlo; Supabase non c'entra.
 const VER_OGNI = 5 * 60000;
 
-// Si sta scrivendo o c'è un foglio aperto: l'avviso partito da solo aspetta il giro dopo
-const occupato = () => !!document.querySelector('.velo') || !!(document.activeElement && document.activeElement.matches('input, textarea, select, [contenteditable="true"]'));
+// Si sta scrivendo (cursore in un campo con del testo) o c'è un foglio aperto: l'avviso partito da solo aspetta il giro dopo.
+// Un campo vuoto non conta: l'Agenda ci rimette il cursore da sola e l'avviso resterebbe fermo per ore.
+const CAMPI_TESTO = 'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="tel"], input[type="email"], input[type="url"]';
+function occupato() {
+  if (document.querySelector('.velo')) return true;
+  const f = document.activeElement;
+  return !!f && (f.isContentEditable ? !!f.textContent.trim() : f.matches(CAMPI_TESTO) && !!f.value);
+}
 
 async function controllaVersione(daSolo) {
   if (document.visibilityState !== 'visible' || !ST.utente || Date.now() - VER.controllata < VER_OGNI || (daSolo && occupato())) return;

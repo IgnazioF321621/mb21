@@ -43,7 +43,7 @@ async function provaMac() {
       Date: { now: () => b.ora }, setInterval: (f, ms) => { b.giro = f; b.ms = ms; }, window: { addEventListener: (t, f) => { b.win[t] = f; } },
       fetch: async () => { b.letture++; return { ok: true, text: async () => `const APP_VERSION = '${b.pubblicata}'` }; },
       document: { visibilityState: 'visible', addEventListener: (t, f) => { b.doc[t] = f; }, getElementById: () => null,
-        querySelector: () => (b.velo ? {} : null), get activeElement() { return { matches: () => b.campo }; },
+        querySelector: () => (b.velo ? {} : null), get activeElement() { return { matches: () => b.campo !== false, value: b.campo }; },
         body: { appendChild: () => { b.fogli++; } }, createElement: () => ({ querySelector: () => ({}) }) } };
     b.ctx = ctx; vm.createContext(ctx); vm.runInContext(leggi('pagina-novita.js'), ctx);
     b.passa = async (min, f) => { b.ora += min * 60000; f(); await new Promise(r => setImmediate(r)); };
@@ -56,9 +56,10 @@ async function provaMac() {
   b = banco(); b.pubblicata = '2026.12.25 · 14:39';
   await b.passa(0, b.giro); await b.passa(1, b.giro); await b.passa(1, b.win.focus); assert.equal(b.letture, 1);   // al massimo ogni 5 minuti
   b.pubblicata = '2026.12.25 · 18:39'; await b.passa(3, b.giro); assert.equal(b.fogli, 1);   // uscita dopo: entro 5 minuti si vede
-  b = banco(); b.campo = true; await b.passa(0, b.giro); assert.equal(b.letture + b.fogli, 0);   // sta scrivendo: aspetta
+  b = banco(); b.campo = 'Ciao'; await b.passa(0, b.giro); assert.equal(b.letture + b.fogli, 0);   // sta scrivendo: aspetta
   b.campo = false; b.velo = true; await b.passa(1, b.giro); assert.equal(b.fogli, 0);   // foglio aperto: aspetta
   b.velo = false; await b.passa(1, b.giro); assert.equal(b.fogli, 1);
+  b = banco(); b.campo = ''; await b.passa(0, b.giro); assert.equal(b.fogli, 1);   // cursore in un campo vuoto (l'Agenda lo rimette da sola): esce
   b = banco(); b.ctx.document.visibilityState = 'hidden'; await b.passa(0, b.giro); assert.equal(b.letture, 0);   // nascosta: niente traffico
   ok++; console.log('OK  Mac: l\'avviso della versione nuova esce anche con la finestra sempre in vista');
 }
