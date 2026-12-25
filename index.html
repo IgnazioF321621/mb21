@@ -3505,6 +3505,49 @@
   @media (min-width: 1000px) { html:has(.rt-sc) main { max-width: 1160px; } html:has(main .rt-sc) body .segnala-bottone:not(.in-foglio) { right: calc(50% - 564px); } .sc-due { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 32px; align-items: start; } .sc-lato { position: sticky; top: 16px; } .rt-sc .sezioni { margin-top: 0; } .rt-sc.scuro .sc-cielo { right: 0; max-width: 100%; } }
   @media (max-width: 360px) { .sc-cielo { display: none; } .rt-sc .testata .ts-chi { padding-right: 0 !important; } .rt-sc .testata h1 { font-size: 20px; } .rt-sc .testata .ts-pastiglia { width: 52px; height: 52px; } .rt-sc .testata .alto { min-height: 0; } }
 
+  /* ── Tutte le altre pagine con la veste de «La rotta» (Ignazio 25/12/2026, pagina-veste-rotta.js: la classe `.rt-ve` sta su #app). I colori sono quelli di
+     `.rt-ag`; qui le tinte che le pagine non prendono dalle variabili. Giallo: solo il tasto da toccare in cima («Inizia da…», «Chiama») e le barre. ── */
+  .rt-ve.scuro { --gr-volume-tinta: #2B3C82; --gr-azione-tinta: #4A3346; --gr-segni: #6FD39A; --gr-segni-tinta: #1D4640; --gr-crescita: #C3A8FF; --gr-crescita-tinta: #39357C; --bbs: #7C9DFF; --bbs-tinta: #2B3C82; --wes: #FF9A93; --cep: #6FD39A;
+    --brand-altro: #6E7DBF; --z-contatti: #FF8A3D; --z-clienti: #E8B33A; --z-training: #C3A8FF; --z-segni: #FF8CA3; --z-check: #5CCFD8; --z-report: #A3B3D9; --z-mappa: #7C9DFF; --z-materiale: #A39DFF; }
+  .rt-ve .riga-su { border: 0; } .rt-ve .indietro { color: var(--rt-tenue); min-height: 44px; } .rt-ve h1 { font-size: 27px; line-height: 1.12; } .rt-ve .v5-titolo h1 { font-size: 30px; }
+  html:has(.rt-ve.scuro) .segnala-bottone:not(.in-foglio) { background: #26326A; border-color: transparent; color: #fff; }
+  .rt-ve.scuro ::placeholder { color: #8E9BD3; opacity: 1; }
+  /* i fondi pieni, che di notte sono chiari, vogliono la scritta blu notte */
+  .rt-ve.scuro :is(.rc-pastiglia, .cn-pastiglia, .ts-pastiglia, .na-albero button.lei, .na-albero button.lei :is(small, i), .dt-pil button.si, .sh-ok.si, .lv-n, .lb-passo.letto .lb-tondo, .lb-passo.ora .lb-tondo,
+    .vn-brand-testata button.acceso, .cch-av, .cch-mio .cch-bolla, .cch-risposte button.cch-on, .trn-livello-nuovo, .trn-schede button.scelta, .trn-num, .trn-gradino.qui, .trn-gradino.qui small, .trn-nodo.qui .trn-tondo-n, .trn-nodo.fatto .trn-tondo-n,
+    .trn-icona, .cerchio, .ckr.fatta .ck-n, .ck-core.fatta > b, .ck-core.fatta .ck-core-spunta, .cm-cerchi i.pieno, .strada .st-tondo, .rp-tondo, .an-tondo, .mp-tondo, .mp-sv span.on, .sv-pill, .sv-targa.on, .sv-chip.on, .ck5-giorni button.oggi, .c5-spunta, .lv-tondo) { color: #0C1430; }
+  .rt-ve :is(.numeri button.scelto, .cn.spuntata .cn-spunta, label.rb-file, .vn-quando button.scelto, .vn-mesi button.scelto, label.pf-foto, .pf-scelte button.scelto, .rp-periodi button.scelto, .rp-wes .nuovo-wes button, .gp-obiettivi button.scelto, .nm-scale button.scelto) { background: var(--rt-az); color: var(--rt-az-testo); }
+  .rt-ve.scuro .nm-scale button.scelto svg.ic { color: inherit; }
+  /* le testate che erano colorate: adesso sono sul blu notte, i loro tasti anche */
+  .rt-ve :is(.v5-testa .contatta a, .t5 .trn-conto, .v5-conto, .mt-conti > div, .l5 .chips button, .partner-select.altro button) { background: var(--rt-tasto); color: var(--rt-testo); } .rt-ve .partner-select.altro { background: var(--rt-pan); box-shadow: inset 0 0 0 2px #FFC94A; } .rt-ve .partner-select.altro :is(small, button span) { color: var(--rt-testo); }
+  .rt-ve .t5 .trn-schede { background: var(--rt-pan); } .rt-ve .t5 .trn-schede button { color: var(--rt-tenue); }
+  .rt-ve :is(.t5 .trn-schede button.scelta, .t5 .trn-conto.acceso, .l5 .chips button.scelto) { background: var(--rt-az); color: var(--rt-az-testo); box-shadow: none; } .rt-ve .t5 .trn-num, .rt-ve .t5 .trn-schede button.scelta .trn-num { background: var(--zc); color: #fff; } .rt-ve.scuro .t5 .trn-num, .rt-ve.scuro .t5 .trn-schede button.scelta .trn-num { color: #0C1430; }
+  .rt-ve .v5-inizia, .rt-ve .v5-testa .contatta a.ct-call { background: #FFC94A; color: #16204B; } .rt-ve .p5-sigla { background: var(--cat, var(--zc)); color: #fff !important; } .rt-ve.scuro .p5-sigla { color: #0C1430 !important; }
+  /* i riquadri scuri di prima (Mappa, Segni Vitali, avvisi grandi) */
+  .rt-ve.scuro :is(.mp-riquadro, .sv, .sl-riga.gruppo, .banner-grande.check) { background: var(--rt-tasto); color: #fff; } .rt-ve.scuro .banner-grande.check small { color: var(--rt-tenue); }
+  /* le tinte chiare scritte a mano */
+  .rt-ve.scuro :is(.na5-nuova, .vn5-sconti, .m5-box.warning, .m5-vp.warning) { background: #443E4B; color: #FFD98A; } .rt-ve.scuro :is(.vn5-apri, .cl5-data, .p5-riordino .p5-tit) { color: #FFD98A; }
+  .rt-ve.scuro .c5-ora { background: #4A3346; color: #FFC79E; } .rt-ve.scuro :is(.m5-box.attivo, .m5-vp.attivo) { background: #1D4640; color: #8FE3B2; } .rt-ve.scuro .m5-box.avvio { background: #39357C; color: #D9C9FF; } .rt-ve.scuro .m5-avvio { color: #D9C9FF; } .rt-ve.scuro .m5-avvio i b { background: #C3A8FF; }
+  .rt-ve.scuro :is(.m5-box.inattivo, .m5-vp.inattivo, .pill-inattivo, .mp-inattivo.fatto) { background: #333D69; color: #C6CFF3; } .rt-ve.scuro :is(.m5-box.wes, .m5-box.bbs, .m5-box.cep) { background: var(--rt-pan); } .rt-ve.scuro :is(.m5-punto i, .m5-avvio i) { background: #3A4888; }
+  .rt-ve.scuro .dt-pil button { background: var(--rt-tasto); color: #fff; } .rt-ve.scuro .dt-pil button.si { background: var(--cat); color: #0C1430; } .rt-ve.scuro .dt.cat-nessuna :is(.dt-val:not(.dt-vuota), .dt-fisso) { background: #333D69; color: #fff; } .rt-ve.scuro .card .cc-tasti.cat-nessuna { background: #333D69; }
+  .rt-ve.scuro :is(.ck-core > b, .cm-sez-testa) { background: var(--rt-tasto); color: #fff; } .rt-ve.scuro .ck-core.fatta > b { background: var(--ok); color: #0C1430; } .rt-ve.scuro :is(.cm-tab .ris, .cm-sett b, .cm-sett button) { background: var(--rt-tasto); } .rt-ve.scuro .cm-cerchi i:not(.pieno) { color: #C6CFF3; border-color: #6E7DBF; }
+  .rt-ve.scuro .mb-programma { background: var(--rt-tasto); color: #fff; } .rt-ve.scuro .mb-prog-testa svg.ic { color: #C6CFF3; }
+  .rt-ve.scuro .trn-prova { background: #443E4B; } .rt-ve.scuro .trn-arr-su b { color: #C3A8FF; } .rt-ve.scuro .trn-arr-barre i:not(.si) { background: #4B4596; } .rt-ve .mt-testo mark { background: #FFE58A; color: #16204B; } .rt-ve.scuro .ck5-trag-t span { color: #5CCFD8; } .rt-ve.scuro .ck5-barre i { background: #2B5A78; }
+  .rt-ve.scuro .interruttore input { background: #3A4888; } .rt-ve .interruttore input:checked { background: #FFC94A; } .rt-ve .interruttore input:checked::after { background: #16204B; }
+  /* Esplora: le tessere sono pannelli della notte, il colore di ogni pagina resta nell'icona */
+  .rt-ve .o5-tessera { --zt: var(--rt-testo); background: var(--rt-pan) !important; color: var(--rt-testo); border-radius: 20px; } .rt-ve .o5-tessera svg.ic { width: 44px; height: 44px; padding: 10px; border-radius: 14px; background: var(--zt); color: #fff; } .rt-ve.scuro .o5-tessera svg.ic { color: #0C1430; }
+  .rt-ve .o5-tessera[data-zona="contatti"] { --zt: var(--z-contatti); } .rt-ve .o5-tessera[data-zona="agenda"] { --zt: var(--z-agenda); } .rt-ve .o5-tessera[data-zona="lista"] { --zt: var(--z-lista); } .rt-ve .o5-tessera[data-zona="mappa"] { --zt: var(--z-mappa); } .rt-ve .o5-tessera[data-zona="segni"] { --zt: var(--z-segni); }
+  .rt-ve .o5-tessera[data-zona="training"] { --zt: var(--z-training); } .rt-ve .o5-tessera[data-zona="materiale"] { --zt: var(--z-materiale); } .rt-ve .o5-tessera[data-zona="check"] { --zt: var(--z-check); } .rt-ve .o5-tessera[data-zona="vendite"] { --zt: var(--z-clienti); } .rt-ve .o5-tessera[data-zona="report"] { --zt: var(--z-report); }
+  .rt-ve.scuro .mp-riquadro .tre small { color: var(--rt-tenue); opacity: 1; } .rt-ve .rp-mesi .futuro { color: var(--rt-tenue); opacity: .75; } .rt-ve .p6 .avv-testa b > svg.ic:first-child { color: #fff; }
+  .rt-ve.chiaro .v5-testa .o5-anello circle { stroke: #C6CFF3; } .rt-ve:is(.scuro, .chiaro) .v5-testa .o5-anello circle + circle { stroke: #FFC94A; }
+  .rt-ve > .riga-su + h1, .rt-ve > .riga-su + .riga-titolo { margin-top: 0; } .rt-ve h1 + .sotto { margin-top: 4px; } .rt-ve h1 { margin-bottom: 8px; } .rt-ve :is(.v5-titolo, .mp-testa) h1 { margin-bottom: 0; }
+  .rt-ve .ad-dettaglio textarea { width: 100%; background: var(--rt-tasto); color: var(--rt-testo); border: 1px solid var(--rt-linea); border-radius: 14px; padding: 10px 12px; font: inherit; } .rt-ve .ad-dettaglio .ad-invita button:not([class*="ct-"]) { background: var(--rt-tasto); color: var(--rt-testo); border-radius: 14px; min-height: 44px; } .rt-ve .ad-dettaglio .ad-invita button.primario { background: var(--rt-az); color: var(--rt-az-testo); }
+  .rt-ve #trn-via-ripasso { background: #FFC94A; color: #16204B; font-weight: 700; }
+  @media (min-width: 1000px) { html:has(.rt-ve) main.rt-ve { max-width: 760px; } html:has(.rt-ve) main.rt-ve:has(.o5-tessere) { max-width: 1120px; } }   /* larghe come prima della veste: righe corte, il tondo del feedback al suo posto */
+  .rt-ve .o5-tessera b { margin-top: 8px; }
+  @media (max-width: 360px) { .rt-ve .v5-titolo h1 { font-size: 25px; } .rt-ve .v5-titolo { gap: 8px; } .rt-ve .t5 .v5-titolo h1 { font-size: 21px; white-space: nowrap; } .rt-ve .t5 .v5-titolo h1 svg.ic { display: none; } .rt-ve .t5 :is(.trn-conto, .o5-ps) { padding: 0 9px; } }
+  .rt-ve .p5-card { padding-top: 6px; } .rt-ve .p5-card > :first-child { border-top: 0; }
+  .rt-ve .ck-grafico [style*="--gr-volume-tinta"] { background: #6E7DBF !important; } .rt-ve.chiaro .ck-grafico [style*="--gr-volume-tinta"] { background: #A9B6EC !important; }
   /* ── La Lista Nomi con la veste de «La rotta» (Ignazio 25/12/2026, pagina-lista-rotta.js). I colori sono quelli di `.rt-ag`. Gialli: la cometa, la fascia di
      tempo scelta e «Chiama». Da 1000 px tre colonne: ricerca e filtri, elenco, cielo (la testata si apre con display: contents). ── */
   .rt-ls > h1 { font-size: 30px; } .rt-ls > .primario { background: #FFC94A; color: #16204B; }
@@ -3620,6 +3663,7 @@
 <script src="pagina-agenda-rotta.js?v=202612252228"></script>   <!-- l'Agenda con la veste de «La rotta» (25/12/2026): solo definizioni -->
 <script src="pagina-giorno-rotta.js?v=202612252228"></script>   <!-- «Il mio giorno» con la veste de «La rotta» (25/12/2026): solo definizioni -->
 <script src="pagina-scheda-rotta.js?v=202612252228"></script>   <!-- la scheda della persona con la veste de «La rotta» (25/12/2026): solo definizioni -->
+<script src="pagina-veste-rotta.js?v=202612252228"></script>   <!-- la veste de «La rotta» per tutte le altre pagine (25/12/2026): definizioni e un ascolto -->
 <script src="pagina-libri.js?v=202612252228"></script>   <!-- pagina «I miei libri» (cantiere 40): solo definizioni -->
 <script src="pagina-mappa.js?v=202612252228"></script>   <!-- pagina Mappa: solo definizioni -->
 <script src="admin.js?v=202612252228"></script>   <!-- pagina Admin: solo definizioni, partono quando l'Admin apre la tab -->

@@ -27,7 +27,7 @@ async function scegliAspetto() {
 }
 // Il colore della barra del telefono segue la pagina: blu notte qui, quello di sempre nelle altre
 function coloreBarra() {
-  const m = document.querySelector('meta[name="theme-color"]'), qui = app.querySelector('.rt');
+  const m = document.querySelector('meta[name="theme-color"]'), qui = app.querySelector('.rt') || (String(app.className).split(' ').includes('rt') ? app : null);   // le pagine senza un disegno loro: pagina-veste-rotta.js
   if (m) m.setAttribute('content', !qui ? '#EFF1F5' : qui.classList.contains('chiaro') ? '#F1F4FC' : '#0C1430');
 }
 if (typeof MutationObserver === 'function' && typeof app !== 'undefined' && app instanceof Node) new MutationObserver(coloreBarra).observe(app, { childList: true });
