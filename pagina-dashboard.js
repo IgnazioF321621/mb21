@@ -93,7 +93,8 @@ async function caricaOggi() {
   if (typeof leggiSchedeConCodice === 'function') leggiSchedeConCodice();   // nota 196: chi è «Partner ⏸ Inattivo» (una lettura per sessione)
   const oggi = MB21Coda.oggiRoma();
   if (dashFresca(oggi)) return disegnaOggi();
-  app.innerHTML = `${testataDashboard()}<div class="sotto">${esc(dataEstesa(oggi))}</div><div class="vuoto">Carico la coda…</div>`;
+  if (typeof rottaAttesa === 'function' && ROTTA && LV.vista === 'home' && !ST.vaiA && !vediTutti()) app.innerHTML = rottaAttesa(oggi);   // «La rotta»: subito il suo cielo, senza lampo bianco
+  else app.innerHTML = `${testataDashboard()}<div class="sotto">${esc(dataEstesa(oggi))}</div><div class="vuoto">Carico la coda…</div>`;
   if (vediTutti()) {   // Partner Select «Tutti»: solo i numeri, ogni coda è di un partner
     ST.oggi = oggi; ST.offline = false;
     await caricaDashboard(oggi);
@@ -1970,7 +1971,7 @@ function testataDashboard() { return `<div class="testa-pagina"><h1>${typeof OGG
 
 // Dal 28/09 la testata (Partner Select, biglietti da segnare) resta in cima, mentre i numeri
 // del mese stanno nei livelli (`disegnaMeseLV`).
-function dashboardTesta(senzaPS) {   // senzaPS (v5, «Oggi»): il Partner Select è il chip piccolo nella testata (chipPartnerSelect, pagina-oggi.js)
+function dashboardTesta(senzaPS, senzaObiettivi) {   // senzaPS (v5, «Oggi»): il Partner Select è il chip piccolo nella testata (chipPartnerSelect, pagina-oggi.js)
   const d = DS.dati;
   let html = senzaPS ? '' : partnerSelect();
   if (!d) return html + (ST.offline ? '' : `<div class="avviso">Numeri di Oggi non disponibili: riprova più tardi.</div>`);
@@ -1980,7 +1981,8 @@ function dashboardTesta(senzaPS) {   // senzaPS (v5, «Oggi»): il Partner Selec
   const avvisi = [
     AVVISI_TEAM.messaggi && typeof bannerMessaggi === 'function' ? bannerMessaggi() : '',
     // Scaduto (Ignazio 17/09): niente Check del Giorno e niente Obiettivi, i numeri si guardano soltanto
-    d.obiettiviMancanti ? `<button class="banner-grande obiettivi" id="ds-obiettivi"><span class="ico">${ic('obiettivi')}</span>
+    // «La rotta» (25/12/2026): gli obiettivi mancanti li propone «La cosa che conta adesso» (senzaObiettivi), una volta sola
+    d.obiettiviMancanti && !senzaObiettivi ? `<button class="banner-grande obiettivi" id="ds-obiettivi"><span class="ico">${ic('obiettivi')}</span>
     <span><b>Imposta gli obiettivi del mese!</b><small>Clicca su questo banner</small></span></button>` : '',
     AVVISI_TEAM.biglietti ? riquadriBiglietto() : '',
     AVVISI_TEAM.scaricaLista && typeof bannerScaricaLista === 'function' ? bannerScaricaLista() : '',

@@ -443,7 +443,7 @@ prova('Verifica Dashboard, tappa 2b (Ignazio 22/10): messaggi, «Scarica la mia 
   assert.match(dash, /AVVISI_TEAM\.biglietti \? riquadriBiglietto\(\) : ''/);
   assert.match(dash, /AVVISI_TEAM\.scaricaLista && typeof bannerScaricaLista === 'function'/);
   assert.match(dash, /!AVVISI_TEAM\.biglietti \|\| vediTutti\(\) \|\| visto\(\)\.id !== ST\.utente\.id \? \{ data: \[\] \} : letta\('da_segnare'/);
-  assert.match(dash, /d\.obiettiviMancanti \? `<button class="banner-grande obiettivi" id="ds-obiettivi">/);
+  assert.match(dash, /d\.obiettiviMancanti && !senzaObiettivi \? `<button class="banner-grande obiettivi" id="ds-obiettivi">/);
   assert.match(fs.readFileSync(path.join(__dirname, '../../pagina-messaggi.js'), 'utf8'), /function bannerMessaggi/);   // il codice resta
 });
 
