@@ -654,11 +654,11 @@ prova('L10: nell\'Agenda di oggi chi compie gli anni, con i bottoni per scrivere
     esc, ic: n => `[${n}]`, classeCat: () => 'cat', iniziali: () => 'PA', contattaHtml: (t, solo) => `<div class="contatta${solo ? ' tre' : ''}"></div>` };
   const PA = leggi('pagina-agenda.js');
   vm.createContext(ctx);
-  vm.runInContext([PA.match(/^const chiaveCompleanni = .*$/m)[0], pezzo(PA, 'async function caricaCompleanni'), pezzo(PA, 'function compleanniHtml'), 'this.carica = caricaCompleanni; this.html = compleanniHtml;'].join('\n'), ctx);
+  vm.runInContext([PA.match(/^const chiaveCompleanni = .*$/m)[0], pezzo(PA, 'async function caricaCompleanni'), pezzo(PA, 'function compleanniHtml'), pezzo(PA, 'function compleannoHtml'), pezzo(PA, 'function compleanniScritti'), 'this.carica = caricaCompleanni; this.html = compleanniHtml;'].join('\n'), ctx);
   await ctx.carica('2026-10-23'); await ctx.carica('2026-10-23');
   assert.equal(letture, 1);
   const h = ctx.html('2026-10-23');
-  assert.match(h, /data-compleanno="b"[\s\S]*?\[compleanno\] Compie gli anni: <b>Persona A<\/b>[\s\S]*?<div class="contatta tre"><\/div>[\s\S]*?Compie gli anni: <b>Persona B<\/b>/);
+  assert.match(h, /data-compleanno="b"[\s\S]*?\[compleanno\][\s\S]*?<b>Persona A<\/b><small>Compie gli anni<\/small>[\s\S]*?<div class="contatta tre"><\/div>[\s\S]*?<b>Persona B<\/b><small>Compie gli anni<\/small>/);
   ctx.AG.giorno = '2026-10-24'; assert.equal(ctx.html('2026-10-23'), '');   // un altro giorno: niente
   ctx.AG.giorno = '2026-10-23'; ctx.tutti = true; assert.equal(ctx.html('2026-10-23'), '');
   // i bottoni per scrivere: la stessa funzione dei 4 tasti, senza la cornetta

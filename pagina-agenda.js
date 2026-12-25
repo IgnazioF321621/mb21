@@ -217,8 +217,33 @@ async function caricaCompleanni(oggi) {
 function compleanniHtml(oggi) {
   const c = AG.giorno === oggi && !vediTutti() && AG.compleanni && AG.compleanni.chiave === chiaveCompleanni(oggi) ? AG.compleanni.righe : [];
   if (!c.length) return '';
-  return `<div class="ag-compleanni">${c.map(r => `<div class="ag-compleanno"><button class="ag-comp-nome" data-compleanno="${esc(r.id)}"><span class="ts-pastiglia ${classeCat(r.categoria)}">${esc(iniziali(r.nome))}</span>
-    <span>${ic('compleanno')} Compie gli anni: <b>${esc(r.nome)}</b></span></button>${contattaHtml(r.telefono, true)}</div>`).join('')}</div>`;
+  const scritti = compleanniScritti(oggi);
+  return `<div class="ag-compleanni">${c.map(r => compleannoHtml(r, scritti.includes(r.id))).join('')}</div>`;
+}
+// Ignazio 25/12/2026: una riga stretta per persona (nome a sinistra, i tre tasti a destra); toccato un tasto per scrivere, la card si chiude e per quel giorno
+// resta solo il nome, che apre sempre la scheda. L'app sa che si è aperto il messaggio, non se è partito. Si ricorda solo su questo dispositivo, solo i codici.
+function compleannoHtml(r, scritto) {
+  const nome = `<button type="button" class="ag-comp-nome" data-compleanno="${esc(r.id)}">`;
+  return scritto ? `<div class="ag-compleanno chiusa">${nome}${ic('compleanno')}<b>${esc(r.nome)}</b></button></div>`
+    : `<div class="ag-compleanno">${nome}<span class="ag-comp-segno ${classeCat(r.categoria)}">${ic('compleanno')}</span><span><b>${esc(r.nome)}</b><small>Compie gli anni</small></span></button>${contattaHtml(r.telefono, true)}</div>`;
+}
+const CHIAVE_COMPLEANNI_SCRITTI = 'mb21_compleanni_scritti';
+function compleanniScritti(oggi) {
+  try { const x = JSON.parse(localStorage.getItem(CHIAVE_COMPLEANNI_SCRITTI)); return x && x.giorno === oggi && Array.isArray(x.id) ? x.id : []; } catch (e) { return []; }
+}
+function segnaCompleannoScritto(id, oggi) {
+  try { localStorage.setItem(CHIAVE_COMPLEANNI_SCRITTI, JSON.stringify({ giorno: oggi, id: [...new Set([...compleanniScritti(oggi), id])] })); } catch (e) { /* resta chiusa fino al prossimo disegno */ }
+}
+function collegaCompleanni() {
+  app.querySelectorAll('.ag-compleanno').forEach(card => {
+    const nome = card.querySelector('[data-compleanno]'), id = nome.dataset.compleanno, giorno = AG.giorno;
+    nome.onclick = () => apriContattoDa(id, 'agenda');   // L10: il nome apre la scheda
+    card.querySelectorAll('.contatta a:not(.spento)').forEach(a => { a.onclick = () => {
+      segnaCompleannoScritto(id, giorno);
+      const r = ((AG.compleanni && AG.compleanni.righe) || []).find(x => x.id === id);
+      if (r) setTimeout(() => { if (card.isConnected) { card.outerHTML = compleannoHtml(r, true); collegaCompleanni(); } }, 400);   // dopo che il telefono ha aperto il messaggio
+    }; });
+  });
 }
 
 // Chi torna in coda in un giorno che deve venire, senza un orario fissato (27/09): i nomi, e la scheda a un tocco.
@@ -3562,7 +3587,7 @@ function collegaAgenda(eventi) {
   app.querySelectorAll('.ag-impegni [data-spazio], .mb-crono [data-spazio]').forEach(b => { b.onclick = () => foglioSpazio(b.dataset.spazio); });
   app.querySelectorAll('.ag-impegni [data-ricevuto], .mb-crono [data-ricevuto]').forEach(b => { b.onclick = () => { const r = ricevutoDaChiave(b.dataset.ricevuto); if (r) foglioRicevuto(r); }; });
   su('ag-chi-sento', () => { ST.tab = 'oggi'; ST.vaiA = 'oggi'; mostraTab(); });   // P2: dritto all'elenco unico «Chi sento oggi?»
-  app.querySelectorAll('[data-compleanno]').forEach(b => { b.onclick = () => apriContattoDa(b.dataset.compleanno, 'agenda'); });   // L10: il nome apre la scheda
+  collegaCompleanni();
   su('ag-in-coda', codaDelGiorno);
   app.querySelectorAll('.ag-so-giorno .ag-so[data-so]').forEach(b => { b.onclick = () => foglioAzione(b.dataset.so, { ritorno: null, dopo: () => apriAgenda() }); });   // Ignazio 28/11/2026
   const scegli = document.getElementById('ag-scegli');
