@@ -130,8 +130,8 @@ function rlPunti(conti, W, H, fascia) {
       const g = (raggio[u.i] + caso() * .6) * k * folla, p = posto(u.i, g, 4, giri => (giri < 12 ? 11 * k : giri < 40 ? 6 * k : folla < 1 ? 2 * g + 1.2 : 0), 200);
       if (p) { p.f = u.f; u.resto.push(p); messe.push(p); }
     }
-    const vicini = (a, b) => a.d - b.d;
-    [...u.cerchi.sort(vicini), ...u.resto.sort(vicini)].forEach((p, j) => { p.riga = u.nomi ? u.nomi[j] : null; if (p.sigla) p.sigla = iniziali(p.riga.nome); punti.push(p); });
+    const vicini = (a, b) => a.d - b.d;   // nella sigla solo lettere e cifre: niente parentesi né mezze faccine
+    [...u.cerchi.sort(vicini), ...u.resto.sort(vicini)].forEach((p, j) => { p.riga = u.nomi ? u.nomi[j] : null; if (p.sigla) p.sigla = iniziali(String(p.riga.nome || '').replace(/[^\p{L}\p{M}\d\s]/gu, ' ').trim()); punti.push(p); });
   }
   return punti;
 }
@@ -189,7 +189,7 @@ function rlNome() {
   if (!alto) b.style.width = vuoto - 22 + 'px';
   b.onclick = () => apriScheda(p.riga.id);
 }
-if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => { rlDipingi(); const s = app.querySelector('.rl-lettere'); if (s) s.style.setProperty('--su', rlTestata() + 'px'); });   // telefono girato, finestra cambiata: stelle e tocchi con le misure nuove
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => { rlDipingi(); rlSpazioLettere(); });   // telefono girato, finestra cambiata: stelle e tocchi con le misure nuove
 
 // ── I tocchi ──
 // Con «1-6 mesi», «6-12 mesi» e «Oltre 12 mesi» l'elenco parte da chi è fermo da più tempo; con quelle della prossima azione da quella
@@ -229,13 +229,10 @@ function rlLettere(trovati) {
   if (!s) return;
   RL.lettere = LS.ordine === 'az' && !LS.esporta && trovati.length > RL_LETTERE_DA ? MB21Lista.lettereElenco(trovati) : [];
   RL.quanti = trovati.length;
-  s.hidden = RL.lettere.length < 2;
-  s.closest('.rl-centro').classList.toggle('rl-az', !s.hidden);
-  s.style.setProperty('--su', rlTestata() + 'px');
+  rlSpazioLettere();
   const scritte = RL.lettere.map(x => `<button data-lettera="${x.lettera}">${x.lettera}</button>`).join('');
   if (RL.scritte === scritte && s.firstChild) return;   // l'elenco si ridisegna anche mentre il dito è sulla striscia: lei resta ferma
   RL.scritte = scritte; s.innerHTML = scritte;
-  s.style.setProperty('--n', RL.lettere.length);
   const sotto = y => { const q = s.getBoundingClientRect(), n = RL.lettere.length; return RL.lettere[Math.max(0, Math.min(n - 1, Math.floor((y - q.top) / q.height * n)))]; };
   let giu = null;   // la lettera sotto il dito
   const segui = ev => { const x = sotto(ev.clientY); if (!x || x.lettera === giu) return; giu = x.lettera; rlVaiLettera(giu); };
@@ -244,6 +241,15 @@ function rlLettere(trovati) {
   s.onpointermove = ev => { if (giu) segui(ev); };
   s.onpointerup = s.onpointercancel = via;
   s.onclick = ev => { const b = ev.target.closest('[data-lettera]'); if (b && !ev.detail) { rlVaiLettera(b.dataset.lettera); via(); } };   // dalla tastiera
+}
+// La misura della striscia: quanto resta tra la testata e la barra in basso. Col telefono girato lo spazio non basta (meno di 9 px per lettera): allora non c'è
+function rlSpazioLettere() {
+  const s = app.querySelector('.rl-lettere'), n = (RL.lettere || []).length;
+  if (!s) return;
+  s.hidden = n < 2;
+  s.style.setProperty('--n', n); s.style.setProperty('--su', rlTestata() + 'px');
+  if (n > 1 && s.clientHeight < n * 9) s.hidden = true;
+  s.closest('.rl-centro').classList.toggle('rl-az', !s.hidden);
 }
 // Quanto spazio prende in alto la parte che resta ferma (ricerca e filtri); sul computer niente
 const rlTestata = () => { const t = app.querySelector('.ls-testa'); return t ? t.offsetHeight : 0; };
