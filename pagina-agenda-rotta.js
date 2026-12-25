@@ -111,7 +111,7 @@ function raScena(voci, giorno, ora, W, H, adesso) {
   for (const { v, p, primo, r } of [...punti].sort((x, y) => y.primo - x.primo)) {
     const dim = primo ? 16 : 14, l = v.ora.length * dim * .56, sx = p[0] < W / 2, fuori = r * .8 + 5;
     // fuori dall'arco; se lì esce dal bordo o c'è già qualcosa, sopra o dentro
-    const posti = [[sx ? p[0] - fuori - l : p[0] + fuori, p[1] - (primo ? 7 : 1)], [p[0] - l / 2, p[1] - r - 6], [sx ? p[0] - r - l * .7 : p[0] + r - l * .3, p[1] - r - 4], [sx ? p[0] + fuori : p[0] - fuori - l, p[1] + 5], [Math.max(4, Math.min(W - l - 4, p[0] - l / 2)), p[1] + r + 14]];
+    const posti = [[sx ? p[0] - fuori - l : p[0] + fuori, p[1] - (primo ? 7 : 1)], [sx ? p[0] - fuori - l - 6 : p[0] + fuori + 6, p[1] - 9], [p[0] - l / 2, p[1] - r - 6], [sx ? p[0] - r - l * .7 : p[0] + r - l * .3, p[1] - r - 4], [sx ? p[0] + fuori : p[0] - fuori - l, p[1] + 5], [Math.max(4, Math.min(W - l - 4, p[0] - l / 2)), p[1] + r + 14]];
     const q = posti.find(([x, y]) => x > 3 && x + l < W - 3 && y > dim && libero([x - 2, y - dim, x + l + 2, y + 4]));
     if (!q) continue;
     presi.push([q[0] - 2, q[1] - dim, q[0] + l + 2, q[1] + 4]);
