@@ -1268,16 +1268,16 @@ async function eliminaRisposta(r) {
 
 function disegnaScheda() {
   const c = LS.contatto;
-  app.innerHTML = `
-    ${rigaSuHtml(`<button class="indietro" id="indietro">‹ ${LS.ritorno === 'oggi' ? 'Oggi' : LS.ritorno === 'mappa' ? 'Mappa' : LS.ritorno === 'catalogo' ? 'Da catalogare' : LS.ritorno === 'check' ? 'Check' : LS.ritorno === 'agenda' ? 'Agenda' : LS.ritorno === 'vendite' ? 'Vendite' : LS.ritorno ? 'Report' : 'Lista Nomi'}</button>`)}
-    <div class="testata ${classeCat(inattivoQui(c) ? 'Partner' : c.categoria)}">
+  app.innerHTML = vesteScheda(`
+    ${rigaSuHtml(`<button class="indietro" id="indietro">‹ ${LS.ritorno === 'oggi' ? 'Oggi' : LS.ritorno === 'mappa' ? 'Mappa' : LS.ritorno === 'catalogo' ? 'Da catalogare' : LS.ritorno === 'check' ? 'Check' : LS.ritorno === 'agenda' ? 'Agenda' : LS.ritorno === 'vendite' ? 'Vendite' : LS.ritorno ? 'Report' : 'Lista Nomi'}</button>`)}`, `
+    <div class="testata ${classeCat(inattivoQui(c) ? 'Partner' : c.categoria)}">${scCielo(c)}
       <div class="corpo">
         <div class="alto">
           <span class="ts-pastiglia">${esc(iniziali(c.nome))}</span>
           <div class="ts-chi">
             <div class="cat">${esc(c.categoria ? (inattivoQui(c) ? 'Partner' : MB21Lista.nomeCategoria(c.categoria)) : 'Senza categoria')}${inattivoQui(c) ? '<span class="pill-inattivo">⏸ Inattivo</span>' : ''}</div>
             <h1>${esc(c.nome)}${nuovoBadge(c)}<span class="sv-targhe" id="sv-targhe">${targaAppHtml(c.app)}${targaAccountHtml(c.categoria, accountDellaScheda(c))}${segniInAlto(c.categoria, null) ? targheHtml(null) : ''}</span></h1>
-            <div class="sotto" style="margin:0">${esc(c.telefono || '')}</div>
+            <div class="sotto" style="margin:0">${esc(c.telefono || '')}</div>${scQuando(c)}
           </div>
         </div>
         ${contattaHtml(c.telefono)}
@@ -1289,9 +1289,9 @@ function disegnaScheda() {
       </div>
     </div>
     <div id="scheda-cose"></div>
-    <div class="sezioni">${sezioniPer(c).map(([k, t]) => `<button data-s="${k}" class="${LS.sezione === k ? 'scelto' : ''}">${t}</button>`).join('')}</div>
-    <div id="sezione"></div>
-    ${versione()}${giroHtml(c)}`;
+    `, `<div class="sezioni">${sezioniPer(c).map(([k, t]) => `<button data-s="${k}" class="${LS.sezione === k ? 'scelto' : ''}">${t}</button>`).join('')}</div>
+    <div id="sezione"></div>`, `
+    ${versione()}${giroHtml(c)}`);
   app.querySelectorAll('[data-giro]').forEach(b => { b.onclick = () => vaiNelGiro(b.dataset.giro); });
   document.getElementById('indietro').onclick = () => {
     const daId = LS.contatto && LS.contatto.id;
