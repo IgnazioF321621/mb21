@@ -1,5 +1,6 @@
 // MB21 · la Lista Nomi con la veste de «La rotta» (Ignazio 25/12/2026: «una singola pagina per volta», poi «si costruisci» al disegno della Lista Nomi).
-// Il cielo dei nomi: ogni stella è un nome, la cometa al centro è chi guarda; più la stella è vicina e luminosa, più di recente c'è stato un contatto. Toccando una stella
+// Il cielo dei nomi: ogni stella è un nome, la cometa al centro è chi guarda; più la stella è vicina e luminosa, più tempo è passato
+// dall'ultimo contatto, e vicino al centro c'è chi non è mai stato contattato (Ignazio 25/12/2026 sera; prima era il contrario). Toccando una stella
 // compare il nome, e dal nome si apre la scheda. Cinque tasti per il tempo passato (30 giorni, 1-6 mesi, 6-12 mesi, Oltre 12 mesi, Mai) lasciano nell'elenco solo
 // quei nomi; «Da riprendere adesso» propone una persona sola, con il perché. Mentre si cerca restano solo la ricerca e i nomi trovati.
 // Cambia la veste, non i dati: letture, ricerca, filtri, ordine, card, menu e «Scarica nomi e numeri» sono quelli di pagina-lista.js, che passa di qui con
@@ -12,10 +13,10 @@ function listaRotta() { return LISTA_ROTTA && typeof OGGI_V5 !== 'undefined' && 
 // `conti` = quanti nomi per fascia (con il filtro scelto); `proposta` = la persona di «Da riprendere adesso»; `mossa` = la cometa è già entrata una volta;
 // `punti` = le stelle disegnate, ognuna con la sua persona; `stella` = quella toccata
 const RL = { conti: null, proposta: null, mossa: false, punti: [], stella: null };
-const RL_FASCE = { vicini: '30 giorni', mesi: '1-6 mesi', anno: '6-12 mesi', oltre: 'Oltre 12 mesi', mai: 'Mai' };
-// Le orbite si leggono in due modi, a scelta (Ignazio 25/12/2026): da quanto tempo è passata l'ultima azione, o quanto manca alla prossima. Nel secondo le azioni
-// scadute e chi non ne ha una stanno nelle due orbite più lontane. La scelta resta su questo dispositivo.
-const RL_FASCE_PROSSIMA = { sette: '7 giorni', trenta: '8-30 giorni', dopo: 'Oltre 30', scadute: 'Scadute', senza: 'Senza' };
+const RL_FASCE = { mai: 'Mai', oltre: 'Oltre 12 mesi', anno: '6-12 mesi', mesi: '1-6 mesi', vicini: '30 giorni' };
+// Le orbite si leggono in due modi, a scelta (Ignazio 25/12/2026): da quanto tempo è passata l'ultima azione, o quanto manca alla prossima. Nel secondo al centro
+// c'è chi non ne ha una, poi le scadute, poi quelle che vengono. La scelta resta su questo dispositivo.
+const RL_FASCE_PROSSIMA = { senza: 'Senza', scadute: 'Scadute', sette: '7 giorni', trenta: '8-30 giorni', dopo: 'Oltre 30' };
 const RL_ORBITE = { ultima: "ultima azione", prossima: 'prossima azione' }, CHIAVE_ORBITE = 'mb21_orbite';
 function rlOrbite() {
   if (!LS.orbite) { let v = null; try { v = localStorage.getItem(CHIAVE_ORBITE); } catch (e) { /* vale l'ultima */ } LS.orbite = RL_ORBITE[v] ? v : 'ultima'; }
@@ -38,7 +39,7 @@ function rlFiltri(conti) {
   return `<div class="chips">${['lista', 'prospect', 'partner', 'clienti'].map(k => tasto(k)).join('')}${RL_ALTRI.map(k => tasto(k, 'rl-altro')).join('')}
     <button id="altri" class="${altro ? 'scelto' : ''}"><b class="rt-num">${rlNumero(altro ? conti[altro] : RL_ALTRI.reduce((s, k) => s + conti[k], 0))}</b>${altro ? corto[altro] : 'Altri'} ▾</button></div>`;
 }
-const rlPrima = () => Object.keys(rlNomiFasce())[0];   // la fascia che la scritta racconta quando non se n'è scelta una
+const rlPrima = () => (rlOrbite() === 'prossima' ? 'sette' : 'vicini');   // la fascia che la scritta racconta quando non se n'è scelta una
 // La scritta accanto al cielo: { n, cosa, sotto }
 function rlScritta(conti, fascia) {
   const cosa = { vicini: 'contattati negli ultimi 30 giorni', mesi: 'contattati da 1 a 6 mesi fa', anno: 'fermi da 6 a 12 mesi', oltre: 'fermi da oltre 12 mesi', mai: 'mai contattati',
@@ -85,18 +86,19 @@ function rlPagina(filtri) {
 
 // ── Il cielo dei nomi ──
 // Cinque fasce attorno alla cometa, dalla più vicina. Sul telefono e sull'iPad a sinistra c'è la scritta (`vuoto`), sul computer la scritta è sotto e il cielo è tutto per le stelle.
-// Con le orbite per prossima azione la quarta (le scadute) si allarga quanto serve se è piena più dell'ultima: di solito lì ci sono molti nomi. Mai fino
-// all'angolo, dove l'ultima ha le sue stelle.
+// Ogni orbita è larga secondo quanti nomi ha (`conti`), mai meno di 11 px: così le stelle non si ammassano, nemmeno vicino alla cometa.
 function rlMisure(W, H, conti) {
   const alto = H > 300, medio = !alto && W > 500, vuoto = alto ? 0 : medio ? 280 : Math.min(164, W * .47), m = alto ? W / 420 : medio ? H / 172 : 1, el = alto ? .86 : .8;
   const cx = alto ? W / 2 : vuoto + (W - vuoto) * .53, cy = alto ? H * .53 : H / 2, r = (alto ? [38, 62, 90, 122, 158, 206] : [29, 44, 59, 75, 92, 150]).map(x => x * m);
-  if (conti && conti.scadute) {
-    const angolo = Math.hypot(W - cx, (H / 2) / el), quota = Math.min(alto ? .6 : .48, conti.scadute / (conti.scadute + conti.senza));
-    r[4] = Math.max(r[4], Math.min(angolo * .82, Math.sqrt(r[3] ** 2 + (r[5] ** 2 - r[3] ** 2) * quota)));
+  if (conti && conti.totale) {
+    const fine = Math.min(r[5], Math.hypot(W - cx, H / 2 / el) * .9), min = 11 * m, area = fine ** 2 - r[0] ** 2, larghe = [];
+    let da = r[0];
+    for (const f of Object.keys(rlNomiFasce())) { const a = Math.sqrt(da ** 2 + area * conti[f] / conti.totale); larghe.push(a - da); da = a; }
+    for (let i = 0; i < 4; i++) r[i + 1] = r[i] + min + (fine - r[0] - 5 * min) * larghe[i] / (fine - r[0]);
   }
   return { alto, vuoto, el, k: alto ? 1.25 : medio ? 1.3 : 1, cx, cy, r };
 }
-// Le stelle: { f, x, y, g, riga }. `conti` dice quante ne ha ogni fascia, `conti.nomi` di chi sono: nella stessa fascia, la più vicina è il contatto più recente.
+// Le stelle: { f, x, y, g, riga }. `conti` dice quante ne ha ogni fascia, `conti.nomi` di chi sono: nella stessa fascia, la più vicina è il contatto più lontano nel tempo.
 // Stanno sempre nello stesso posto (caso con il seme) e, finché c'è spazio, staccate tra loro per poterle toccare.
 function rlPunti(conti, W, H) {
   const { vuoto, el, k, cx, cy, r } = rlMisure(W, H, conti), quota = Math.min(1, RL_STELLE / Math.max(1, conti.totale)), raggio = [2.7, 2.2, 1.8, 1.5, 1.2], punti = [], messe = [];
@@ -172,7 +174,7 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
 
 // ── I tocchi ──
 // Con «1-6 mesi», «6-12 mesi» e «Oltre 12 mesi» l'elenco parte da chi è fermo da più tempo; con quelle della prossima azione da quella
-// più vicina (tra le scadute, dalla più recente); tolta la fascia torna l'ordine di prima (se nel frattempo non è stato cambiato a mano)
+// più vicina (tra le scadute, da quella ferma da più tempo); tolta la fascia torna l'ordine di prima (se nel frattempo non è stato cambiato a mano)
 function rlOrdine() {
   const suo = ['mesi', 'anno', 'oltre'].includes(LS.fascia) ? 'fermi' : ['sette', 'trenta', 'dopo', 'scadute'].includes(LS.fascia) ? 'prossima' : null;
   if (suo && LS.ordinePrima == null && LS.ordine !== suo) { LS.ordinePrima = LS.ordine; LS.ordine = suo; }

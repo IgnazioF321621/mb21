@@ -24,7 +24,7 @@ prova('i conti dei tasti sono quelli dell\'elenco, con ogni filtro; la somma fa 
     assert.equal(c.vicini + c.mesi + c.anno + c.oltre + c.mai, c.totale);
     assert.equal(c.totale, L.contaFiltri(righe, { utenteId: 'io' })[filtro]);
     for (const fascia of ['vicini', 'mesi', 'anno', 'oltre', 'mai']) assert.deepEqual(L.filtraContatti(righe, { filtro, utenteId: 'io', oggi: OGGI, fascia }).map(x => x.id).sort(), c.nomi[fascia].map(x => x.id).sort());
-    assert.equal(c.nomi.mesi.length, c.mesi); for (const k of ['vicini', 'mesi', 'anno', 'oltre']) c.nomi[k].forEach((x, i, v) => assert.ok(!i || v[i - 1].ultima_il >= x.ultima_il));   // dal più recente
+    assert.equal(c.nomi.mesi.length, c.mesi); for (const k of ['vicini', 'mesi', 'anno', 'oltre']) c.nomi[k].forEach((x, i, v) => assert.ok(!i || v[i - 1].ultima_il <= x.ultima_il));   // dal più lontano nel tempo
   }
   assert.equal(L.contaFasce(righe, { utenteId: 'io', oggi: OGGI }).futuri, 4);
 });
@@ -81,12 +81,13 @@ prova('il cielo: mai NaN, dentro i bordi, al massimo 400 stelle, almeno una per 
     assert.equal(stelle.some(x => x[3] === '#FFC94A'), !!f && c[f] > 0);
   }
 });
-prova('ogni stella è una persona: tutte fino a 400, la più vicina è la più recente; il tocco prende la più vicina al dito, entro 40 px', () => {
+prova('ogni stella è una persona: tutte fino a 400, la più vicina è quella ferma da più tempo; il tocco prende la più vicina al dito, entro 40 px', () => {
   const m = mondo(); m.LS.righe = Array.from({ length: 300 }, (_, i) => r('p' + i, i % 5 === 4 ? null : i * 2, { nome: 'Persona ' + i }));
   m.pagina(); const P = m.rlPunti(m.RL.conti, 390, 172), cx = 164 + (390 - 164) * .53, d = p => Math.hypot(p.x - cx, (p.y - 86) / .8);
   assert.equal(P.length, 300); assert.equal(new Set(P.map(p => p.riga.id)).size, 300);
   for (const p of P) assert.equal(p.f, L.fasciaDi(p.riga, OGGI));
-  const v = P.filter(p => p.f === 'mesi'); v.forEach((p, i) => assert.ok(!i || (d(v[i - 1]) <= d(p) + 1e-6 && v[i - 1].riga.ultima_il >= p.riga.ultima_il)));
+  const v = P.filter(p => p.f === 'mesi'); v.forEach((p, i) => assert.ok(!i || (d(v[i - 1]) <= d(p) + 1e-6 && v[i - 1].riga.ultima_il <= p.riga.ultima_il)));
+  const media = f => { const q = P.filter(p => p.f === f); return q.reduce((s, p) => s + d(p), 0) / q.length; }; ['mai', 'oltre', 'anno', 'mesi', 'vicini'].forEach((f, i, v) => assert.ok(!i || media(v[i - 1]) < media(f), f));
   const due = [{ f: 'mesi', x: 100, y: 100, riga: { id: 'a' } }, { f: 'mai', x: 120, y: 100, riga: { id: 'b' } }], chi = (x, y, f) => { const p = m.rlVicina(due, x, y, f); return p && p.riga.id; };
   assert.equal(chi(104, 98), 'a'); assert.equal(chi(118, 100), 'b'); assert.equal(chi(112, 100), 'b'); assert.equal(chi(112, 100, 'mesi'), 'a'); assert.equal(chi(119, 100, 'mesi'), 'b'); assert.equal(chi(200, 100), null);
   assert.match(IDX, /\.rl-scelta > \.rl-riprendi, \.rt \.rl-scelta > \.rl-duo \{ display: none/);
@@ -119,7 +120,7 @@ prova('orbite per prossima azione: conti, elenco e ordine vanno insieme, dal cen
   const o = { utenteId: 'io', oggi: OGGI, orbite: 'prossima' }, c = L.contaFasce(righe, o);
   assert.deepEqual([c.totale, c.sette, c.trenta, c.dopo, c.scadute, c.senza], [9, 2, 2, 2, 2, 1]);
   for (const k of ['sette', 'trenta', 'dopo', 'scadute', 'senza']) assert.deepEqual(L.filtraContatti(righe, { ...o, fascia: k, ordine: 'prossima' }).map(x => x.id), c.nomi[k].map(x => x.id));
-  assert.deepEqual(L.filtraContatti(righe, { ...o, ordine: 'prossima' }).map(x => x.id), ['q5', 'q4', 'q3', 'q2', 'q1', 'q0', 'q6', 'q7', 'q8']);
+  assert.deepEqual(L.filtraContatti(righe, { ...o, ordine: 'prossima' }).map(x => x.id), ['q7', 'q6', 'q5', 'q4', 'q3', 'q2', 'q1', 'q0', 'q8']);
 });
 prova('la scelta delle orbite: resta sul dispositivo, toglie la fascia, cambia tasti, scritta e frase; il cielo regge i conti veri', async () => {
   const memoria = {}, localStorage = { getItem: k => memoria[k] || null, setItem: (k, v) => { memoria[k] = v; } };

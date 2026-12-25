@@ -238,9 +238,9 @@
     const il = new Intl.DateTimeFormat('it-IT', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(g > 300 ? { year: 'numeric' } : {}) }).format(new Date(p.giorno + 'T12:00:00Z'));
     return { testo: `${g === 0 ? 'Oggi' : g === 1 ? 'Domani' : `Tra ${quanto} · ${il}`}${p.cosa ? ' · ' + p.cosa : ''}`, futuro: true };
   }
-  // Prima le azioni che vengono (la più vicina in cima), poi le scadute (dalla più recente), in fondo chi non ne ha: lo stesso ordine delle orbite, dal centro
+  // Prima le scadute (da più tempo in cima), poi le azioni che vengono (la più vicina prima), in fondo chi non ne ha
   function confrontoProssima(oggi) {
-    const posto = r => { const p = prossimaAzione(r, oggi); return !p ? 2e6 : p.tra < 0 ? 1e6 - p.tra : p.tra; };
+    const posto = r => { const p = prossimaAzione(r, oggi); return p ? p.tra : 1e9; };
     return (a, b) => posto(a) - posto(b);
   }
   // Quale delle due regole: `orbite` = 'ultima' (di partenza) o 'prossima'
@@ -255,9 +255,9 @@
   }
 
   // Quanti nomi per fascia, con un filtro e senza il testo di Cerca (come contaFiltri); `futuri` = quelli di 'vicini' con qualcosa in programma;
-  // `nomi` = le persone di ogni fascia, dal contatto più recente (tra i «mai», dal nome aggiunto per ultimo): sono le stelle del cielo
+  // `nomi` = le persone di ogni fascia, dal contatto più lontano nel tempo (tra i «mai», dal nome aggiunto per primo): sono le stelle del cielo, dal centro in fuori
   function contaFasce(righe, { filtro = 'lista', utenteId, admin = false, codici, oggi, orbite } = {}) {
-    const f = FILTRI[filtro] || FILTRI.lista, prossima = orbite === 'prossima', chiavi = prossima ? ['sette', 'trenta', 'dopo', 'scadute', 'senza'] : ['vicini', 'mesi', 'anno', 'oltre', 'mai'];
+    const f = FILTRI[filtro] || FILTRI.lista, prossima = orbite === 'prossima', chiavi = prossima ? ['senza', 'scadute', 'sette', 'trenta', 'dopo'] : ['mai', 'oltre', 'anno', 'mesi', 'vicini'];
     const conti = { totale: 0, futuri: 0, ...Object.fromEntries(chiavi.map(k => [k, 0])) }, nomi = Object.fromEntries(chiavi.map(k => [k, []]));
     for (const r of righe) {
       if (!((f.tutti && admin) || diChi(r, utenteId)) || !f.prova(r, codici)) continue;
@@ -266,8 +266,8 @@
       if (giorniFermo(r, oggi) < 0) conti.futuri++;
     }
     const quando = r => String(r.ultima_il || r.creato_il || '');
-    const recenti = (a, b) => (quando(a) < quando(b) ? 1 : quando(a) > quando(b) ? -1 : 0), vicine = prossima && confrontoProssima(oggi);
-    for (const k in nomi) nomi[k].sort(vicine ? (a, b) => vicine(a, b) || recenti(a, b) : recenti);
+    const lontani = (a, b) => (quando(a) < quando(b) ? -1 : quando(a) > quando(b) ? 1 : 0), vicine = prossima && confrontoProssima(oggi);
+    for (const k in nomi) nomi[k].sort(vicine ? (a, b) => vicine(a, b) || lontani(a, b) : lontani);
     return { ...conti, nomi };
   }
   // «Da riprendere adesso»: un Prospect col numero, fermo da 1 mese a 2 anni, con cui l'ultimo esito era aperto (mai dopo un «No Interesse» o un «No BuonFine»).
