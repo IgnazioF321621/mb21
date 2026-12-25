@@ -107,7 +107,8 @@ prova('«Incontri» (controllo del 25/12): il prossimo anche se ricevuto; mai «
   const W = mondo(), O = W.ctx.O5, fra = h => new Date(Date.now() + h * 3600000).toISOString();
   const f = (incontri, ricevuti, ap) => { O.incontri = incontri; O.ricevutiOggi = ricevuti; return W.ctx.prossimo(ap); };
   const poi = fra(0.01);
-  assert.ok(f([], [{ inizio: poi, tipo_azione: 'Piano Marketing' }], { totale: 1, fatti: 0 }).endsWith(' Piano'));
+  // il campo è `tipo` (impegni_ricevuti, migrazione 20261005170000); per le serate è 'Team', 'LOS'…
+  assert.deepEqual(['Piano Marketing', 'Consulenza PRD', 'LOS', 'Team'].map(tipo => f([], [{ inizio: poi, tipo }], { totale: 1, fatti: 0 }).slice(6)), ['Piano', 'Consulenza', 'LdS', 'Team']);
   assert.equal(f([{ ora: '', tipo: 'Appuntamento', chiuso: false }], [], { totale: 1, fatti: 0 }), 'senza orario');
   assert.equal(f([{ ora: '00:00', tipo: 'Appuntamento', chiuso: false }], [], { totale: 1, fatti: 0 }), 'da chiudere');
   assert.equal(f([], [{ inizio: fra(-0.5), fine: fra(1) }], { totale: 1, fatti: 0 }), 'in corso');

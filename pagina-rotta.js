@@ -191,10 +191,10 @@ const rtRapide = () => (ST.offline ? '' : `<div class="rt-rapide">${[['oggi', 'f
 // Sotto «Incontri»: il prossimo di oggi, mio o ricevuto (O5.ricevutiOggi, contato nel totale); se non ce ne sono, perché il conto non è pieno
 function rtProssimo(ap) {
   const A = MB21Agenda, ora = Date.now(), adesso = A.partiRoma(new Date(ora).toISOString()).ora, ricevuti = O5.ricevutiOggi || [], aperti = (O5.incontri || []).filter(x => !x.chiuso);
-  const poi = [...aperti.filter(x => x.ora && x.ora >= adesso), ...ricevuti.filter(r => !r.senza_ora && Date.parse(r.inizio) > ora).map(r => ({ ora: A.partiRoma(r.inizio).ora, tipo: r.tipo_azione }))].sort((a, b) => (a.ora < b.ora ? -1 : 1))[0];
+  const poi = [...aperti.filter(x => x.ora && x.ora >= adesso), ...ricevuti.filter(r => Date.parse(r.inizio) > ora).map(r => ({ ora: A.partiRoma(r.inizio).ora, tipo: r.tipo === 'LOS' ? 'LdS' : r.tipo }))].sort((a, b) => (a.ora < b.ora ? -1 : 1))[0];
   if (poi) return `${poi.ora}${poi.tipo ? ` ${poi.tipo === 'Piano Marketing' ? 'Piano' : A.tipoCorto(poi.tipo)}` : ''}`;
   if (ap.fatti >= ap.totale) return 'finiti per oggi';
-  if (aperti.some(x => !x.ora) || ricevuti.some(r => r.senza_ora)) return 'senza orario';
+  if (aperti.some(x => !x.ora)) return 'senza orario';
   return aperti.length ? 'da chiudere' : ricevuti.length ? 'in corso' : 'esito da dare';
 }
 function rtGiornata() {
