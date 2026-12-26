@@ -38,7 +38,7 @@ prova('Il giro: copia dentro il tocco, poi Claude senza dati nell\'indirizzo, po
   assert.equal(p.split('testo.includes(MB21Lista.RICHIESTA_IN_BREVE)').length, 3);
 });
 prova('La migrazione: solo 3 update dei prompt Prospect', () => {
-  const m = leggi('supabase/migrations/20261226223000_prompt_attivita_e_ultimo_messaggio.sql').split('\n').filter(r => !r.startsWith('--')).join('\n');
+  const m = leggi('supabase/migrations/20261226214908_prompt_attivita_e_ultimo_messaggio.sql').split('\n').filter(r => !r.startsWith('--')).join('\n');
   assert.equal((m.match(/^update public\.prompt_templates/gm) || []).length, 3); assert.doesNotMatch(m, /\b(create|alter|drop|grant|insert|delete)\b/i);
 });
 prova('La risposta da leggere: «In breve» in cima, titoli e grassetti, niente codice di fuori', () => {
