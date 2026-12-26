@@ -34,6 +34,10 @@ prova('un mese sotto zero e un bonus mai visto, con il suo nome', () => {
   const r = EBS.leggi(finto({ bonus: [['Premio Nuovo Speciale', '50,00']], importi: '50,00', dopo: [['Bonus Vari (A/R e/o ricalcoli vari)', '80,00-']], totale: '30,00-' }));
   assert.deepEqual([r.altri, r.altri_nomi, r.rettifiche, r.incassato, r.premio], [50, 'Premio Nuovo Speciale', -80, -30, 0]);
 });
+prova('un mese senza bonus: il totale dei bonus non c\'è, «Bonus Vari» resta una rettifica', () => {
+  const senza = finto({ bonus: [], importi: '', dopo: [['Bonus Vari (A/R e/o ricalcoli vari)', '3,00-']], totale: '3,00-' }).filter(p => p.t !== 'Importi');
+  const r = EBS.leggi(senza); assert.deepEqual([r.altri, r.altri_nomi, r.rettifiche, r.incassato], [0, null, -3, -3]);
+});
 prova('se qualcosa non torna ci si ferma: conti sbagliati, importo illeggibile, un altro documento', () => {
   errore(finto({ totale: '1.426,51' }), 'conti'); errore(finto({ importi: '1.300,01' }), 'conti');
   errore(finto({ bonus: [['Premio Attivita', '1.200,1O'], ['Retail Sales Commission', '19,90x']] }), 'conti');
