@@ -44,9 +44,9 @@ prova('il premio netto porta solo la sua parte di ritenute; senza bonus nessuna 
   assert.equal(EBS.netto({ premio: 0, rsc: 0, bronze: 0, csi: 0, altri: 0, rit_acconto: 0, rit_previdenza: 0 }), 0);
 });
 prova('la strada verso l\'obiettivo: cresce ogni mese e la somma è precisa', () => {
-  for (const [manca, n] of [[1000, 4], [999.01, 3], [50, 1], [7, 5]]) {
+  for (const [manca, n] of [[1000, 4], [999.01, 3], [50, 1], [7, 5], [1, 12], [0.4, 3], [23.7, 11], [3999.99, 7]]) {
     const p = EBS.piano(manca, n);
-    assert.equal(p.length, n); assert.equal(p.reduce((a, b) => a + b, 0), Math.ceil(manca)); assert.ok(p.every((v, i) => !i || v >= p[i - 1]), p.join());
+    assert.equal(p.length, n); assert.equal(p.reduce((a, b) => a + b, 0), Math.ceil(manca)); assert.ok(p.every((v, i) => v >= (i ? p[i - 1] : 0)), p.join());
   }
   assert.deepEqual([EBS.piano(0, 4), EBS.piano(100, 0)], [[], []]);
 });
@@ -55,6 +55,7 @@ prova('l\'anno: mesi mancanti, totali, quota e mesi che restano dopo l\'ultimo c
   const y = EBS.anno([M('2031-01-01', 100), M('2031-03-01', 200), M('2030-12-01', 999)], 2031, 1200);
   assert.deepEqual([y.mesi.filter(Boolean).length, y.ultimo, y.totali.netto, y.manca, y.quota, y.piano.map(p => p.mese)], [2, 2, 300, 900, 25, [3, 4, 5, 6, 7, 8, 9, 10, 11]]);
   const fatto = EBS.anno([M('2031-01-01', 100)], 2031, 50); assert.deepEqual([fatto.manca, fatto.quota, fatto.piano], [0, 100, []]);
+  assert.equal(EBS.anno([M('2031-01-01', 2900)], 2031, 5000).quota, 58);
   const senza = EBS.anno([M('2031-01-01', 100)], 2031); assert.deepEqual([senza.obiettivo, senza.manca, senza.quota, senza.piano], [null, null, null, []]);
 });
 
@@ -71,7 +72,8 @@ prova('la pagina: obiettivo, barre, voci, tabella e anni; il mese sotto zero in 
   assert.match(boObiettivo(EBS.anno(righe, 2031), [2030, 2031]), /Scegli l'obiettivo/);
   const b = boBarre(y); assert.equal(b.match(/data-bo-mese/g).length, 2); assert.match(b, /data-bo-mese="2031-1" aria-pressed="true" aria-label="Febbraio: −20,00 €"><span>−20<\/span><i class="bo-neg"/);
   assert.match(boDettaglio(y), /Febbraio 2031.*−20,00 €/s); assert.match(boVoci(y.mesi[0]), /Altri bonus<small>&lt;b&gt;Nuovo/); assert.doesNotMatch(boVoci(y.mesi[0]), /<b>Nuovo/);
-  const t = boTabella([2030, 2031]); assert.match(t, /class="g5" data-bo-mese="2030-11"[^>]*>1\.501</); assert.match(t, /class="bo-neg" data-bo-mese="2031-1"/); assert.equal(t.match(/class="manca"/g).length, 21);
+  assert.match(b, /bo-barre"/); assert.match(boBarre(EBS.anno([M('2031-01-01', 0), M('2031-02-01', 1234)], 2031)), /bo-barre lunghi".*<span>0<\/span><i style.*<span>1234<\/span>/s);   // zero non è rosso
+  const t = boTabella([2030, 2031]); assert.match(t, /class="g5" data-bo-mese="2030-11"[^>]*>1501</); assert.match(t, /class="bo-neg" data-bo-mese="2031-1"/); assert.equal(t.match(/class="manca"/g).length, 21);
   assert.match(boConfronto([2030, 2031]), /data-bo-anno="2031" class="scelto".*data-bo-anno="2030"/s);
 });
 prova('collegata ovunque: script, pagina, Esplora, icona, nome in «Segnala»; il PDF non viene mai spedito', () => {

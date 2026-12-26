@@ -2,7 +2,7 @@
 // approvato lo stesso giorno). Una tessera di Esplora. Ognuno vede i suoi importi, l'Admin col Partner Select anche quelli della persona scelta.
 // Il PDF si legge qui, sul dispositivo (pdf.js da jsdelivr, solo quando serve): nel database vanno solo gli importi, mai il file né i nomi del gruppo.
 // I conti sono in ebs.js (MB21Ebs), lo stile `.rt-bo` in index.html. Solo definizioni. Tabelle: bonus_mese, bonus_obiettivi.
-const BO = { di: null, righe: null, obiettivi: {}, anno: null, mese: null, giro: 0 };   // mese: indice 0-11, null = tutto l'anno
+const BO = { di: null, righe: null, obiettivi: {}, anno: null, mese: null, giro: 0, legge: '' };   // mese: indice 0-11, null = tutto l'anno · legge: «Leggo…» mentre si leggono i PDF
 const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
 const BO_CAMPI = 'mese, premio, rsc, bronze, csi, altri, altri_nomi, rettifiche, rit_acconto, rit_previdenza, iva, incassato';
 
@@ -31,6 +31,8 @@ async function apriBonus() {
   if (prima !== JSON.stringify([BO.righe, BO.obiettivi])) disegnaBonus();
 }
 const boRiga = r => ({ ...r, ...Object.fromEntries(MB21Ebs.CAMPI.map(k => [k, Number(r[k] || 0)])) });
+// si sta ancora guardando la stessa persona, sulla pagina «Bonus»? (dopo ogni attesa: intanto si può aver cambiato pagina o persona)
+const boAncora = di => ST.tab === 'bonus' && !vediTutti() && visto().id === di && BO.di === di;
 const boAnni = () => [...new Set(BO.righe.map(r => Number(r.mese.slice(0, 4))))].sort((a, b) => a - b);
 
 // ── La pagina ──
@@ -43,7 +45,7 @@ function boVeste(corpo, carica = '') {
 function boCarica() {
   const ultimo = BO.righe.length ? BO.righe[BO.righe.length - 1].mese : null;
   return `<div class="bo-su"><button type="button" class="bo-carica" id="bo-carica">Carica l'EBS</button><input type="file" id="bo-file" accept="application/pdf,.pdf" multiple hidden>
-    <span id="bo-stato" role="status">${ultimo ? `Ultimo caricato: ${boMeseDi(ultimo)}` : ''}</span></div>`;
+    <span id="bo-stato" role="status">${BO.legge || (ultimo ? `Ultimo caricato: ${boMeseDi(ultimo)}` : '')}</span></div>`;
 }
 // la scelta a scendere del telefono e del computer, vestita come «Tu ▾»
 const boScelta = (id, nome, voci, scelta) => `<span class="bo-scelta"><select id="${id}" aria-label="${nome}">${voci.map(([v, t]) => `<option value="${v}"${v === scelta ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><i aria-hidden="true">▾</i></span>`;
@@ -87,9 +89,10 @@ function boObiettivo(y, anni) {
       <div class="bo-riga"><span>premio netto in ${mesi}${y.obiettivo ? `, su ${boTondo(y.obiettivo)} €` : ''}</span>${cambia ? `<button type="button" id="bo-obiettivo">${y.obiettivo ? 'Cambia' : 'Scegli l\'obiettivo'}</button>` : ''}</div>${strada}</div></section>`;
 }
 function boBarre(y) {
-  const alto = Math.max(1, ...y.mesi.map(r => (r ? r.incassato : 0)));
-  return `<section><div class="bo-tit"><h3>Incassato nel ${y.anno}</h3><b>${boEuro(y.totali.incassato)}</b></div><div class="bo-pan bo-barre">${y.mesi.map((r, i) => {
-    const dentro = `<span>${r ? String(Math.round(r.incassato) || 0).replace('-', '−') : ''}</span><i${r && r.incassato <= 0 ? ' class="bo-neg"' : ''} style="height:${r ? Math.max(3, Math.round(Math.max(0, r.incassato) / alto * 130)) : 3}px"></i><small>${boMeseCorto(i)}</small>`;
+  const alto = Math.max(1, ...y.mesi.map(r => (r ? r.incassato : 0))), numero = r => String(Math.round(r.incassato) || 0).replace('-', '−');
+  const lunghi = y.mesi.some(r => r && numero(r).length > 3);   // sul telefono 12 colonne strette: i numeri lunghi si scrivono in piedi
+  return `<section><div class="bo-tit"><h3>Incassato nel ${y.anno}</h3><b>${boEuro(y.totali.incassato)}</b></div><div class="bo-pan bo-barre${lunghi ? ' lunghi' : ''}">${y.mesi.map((r, i) => {
+    const dentro = `<span>${r ? numero(r) : ''}</span><i${r && r.incassato < 0 ? ' class="bo-neg"' : ''} style="height:${r ? Math.max(3, Math.round(Math.max(0, r.incassato) / alto * 130)) : 3}px"></i><small>${boMeseCorto(i)}</small>`;
     return r ? `<button type="button" data-bo-mese="${y.anno}-${i}" aria-pressed="${BO.mese === i}" aria-label="${boMeseLungo(i)}: ${boEuro(r.incassato)}">${dentro}</button>` : `<div>${dentro}</div>`;
   }).join('')}</div></section>`;
 }
@@ -111,13 +114,14 @@ function boDettaglio(y) {
 // Tutti i mesi di tutti gli anni: più è chiaro, più il mese è alto (di giorno il contrario: più è scuro)
 function boTabella(anni) {
   const alto = Math.max(1, ...BO.righe.map(r => r.incassato)), di = new Map(BO.righe.map(r => [r.mese, r]));
+  const numero = r => boTondo(r.incassato).replace(/\./g, ''), lungo = Math.max(...BO.righe.map(r => numero(r).length));
   const cella = (a, i) => {
     const r = di.get(`${a}-${String(i + 1).padStart(2, '0')}-01`);
     if (!r) return '<td><span class="manca">–</span></td>';
-    const g = r.incassato <= 0 ? 'bo-neg' : 'g' + Math.min(5, Math.floor(r.incassato / alto * 6));
-    return `<td><button type="button" class="${g}" data-bo-mese="${a}-${i}" aria-label="${boMeseLungo(i)} ${a}: ${boEuro(r.incassato)}">${boTondo(r.incassato)}</button></td>`;
+    const g = r.incassato < 0 ? 'bo-neg' : 'g' + Math.min(5, Math.floor(r.incassato / alto * 6));
+    return `<td><button type="button" class="${g}" data-bo-mese="${a}-${i}" aria-label="${boMeseLungo(i)} ${a}: ${boEuro(r.incassato)}">${numero(r)}</button></td>`;
   };
-  return `<section><div class="bo-tit"><h3>Mese per mese, tutti gli anni</h3></div><div class="bo-pan bo-tab"><table style="--anni:${anni.length}"><thead><tr><td></td>${anni.map(a => `<th scope="col">${a}</th>`).join('')}</tr></thead>
+  return `<section><div class="bo-tit"><h3>Mese per mese, tutti gli anni</h3></div><div class="bo-pan bo-tab"><table style="--anni:${anni.length};--cella:${Math.max(36, 6 + lungo * 7.5)}px"><thead><tr><td></td>${anni.map(a => `<th scope="col">${a}</th>`).join('')}</tr></thead>
     <tbody>${MB21Ebs.MESI.map((_, i) => `<tr><th scope="row">${boMeseCorto(i)}</th>${anni.map(a => cella(a, i)).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="bo-nota">Incassato in euro. Più il colore è <span class="di-notte">chiaro</span><span class="di-giorno">scuro</span>, più il mese è alto; in rosso i mesi sotto zero.</p></section>`;
 }
@@ -132,27 +136,28 @@ function boConfronto(anni) {
 function foglioObiettivoBonus(y) {
   const velo = document.createElement('div'), di = BO.di;
   velo.className = 'velo';
-  velo.innerHTML = `<div class="foglio"><h3>Obiettivo ${y.anno}${esc(aNome())}</h3><label>Premio netto dell'anno, in euro<input id="bo-imp" inputmode="numeric" autocomplete="off" placeholder="es. 6000" value="${y.obiettivo ? Math.round(y.obiettivo) : ''}"></label>
+  velo.innerHTML = `<div class="foglio"><h3>Obiettivo ${y.anno}${esc(aNome())}</h3><label>Premio netto dell'anno, in euro<input id="bo-imp" inputmode="numeric" autocomplete="off" placeholder="es. 5000" value="${y.obiettivo ? Math.round(y.obiettivo) : ''}"></label>
     <div class="errore" id="bo-err"></div><button class="primario" id="bo-si">Salva</button><button class="link" id="bo-no">Annulla</button></div>`;
   document.body.appendChild(velo);
   velo.onclick = e => { if (e.target === velo) velo.remove(); };
   velo.querySelector('#bo-no').onclick = () => velo.remove();
   velo.querySelector('#bo-si').onclick = async e => {
     const importo = Number(velo.querySelector('#bo-imp').value.replace(/[\s.€]/g, '').replace(',', '.')), tasto = e.currentTarget;
-    if (!(importo >= 1 && importo < 10000000)) { velo.querySelector('#bo-err').textContent = 'Scrivi un importo, per esempio 6000.'; return; }
+    if (!(importo >= 1 && importo < 10000000)) { velo.querySelector('#bo-err').textContent = 'Scrivi un importo, per esempio 5000.'; return; }
     tasto.disabled = true;
     const { error } = await dbqAvvisa('obiettivo dei bonus', supa.from('bonus_obiettivi').upsert({ user_id: di, anno: y.anno, importo: Math.round(importo) }, { onConflict: 'user_id,anno' }));
     if (error) { tasto.disabled = false; return; }
     velo.remove();
     if (BO.di === di) BO.obiettivi[y.anno] = Math.round(importo);
-    if (ST.tab === 'bonus' && BO.di === di) boRidisegna();
+    if (boAncora(di) && BO.righe) boRidisegna();
   };
 }
 
 // ── Caricare l'EBS ──
 let pdfInArrivo = null;
 function caricaPdfJs() {
-  if (!pdfInArrivo) pdfInArrivo = import(PDFJS_URL + 'pdf.min.mjs').then(p => { p.GlobalWorkerOptions.workerSrc = PDFJS_URL + 'pdf.worker.min.mjs'; return p; }, e => { pdfInArrivo = null; throw e; });
+  // tutti e due i pezzi subito: il secondo, già caricato, lavora nella pagina, così se manca la rete lo si sa qui e non a metà di un file
+  if (!pdfInArrivo) pdfInArrivo = Promise.all([import(PDFJS_URL + 'pdf.min.mjs'), import(PDFJS_URL + 'pdf.worker.min.mjs')]).then(([p]) => p, e => { pdfInArrivo = null; throw e; });
   return pdfInArrivo;
 }
 // solo la prima pagina: le altre hanno i nomi del gruppo e non servono
@@ -163,36 +168,40 @@ async function leggiEbs(pdfjs, file) {
     return MB21Ebs.leggi(t.items.filter(i => i.str != null).map(i => ({ x: i.transform[4], y: i.transform[5], t: i.str })));
   } finally { lavoro.destroy(); }
 }
-const BO_ERRORI = { altro: 'non sembra un EBS', conti: 'i conti non tornano, non lo salvo', codice: 'è di un altro codice Amway', doppio: 'lo stesso mese c\'è già in un altro file scelto' };
+const BO_ERRORI = { altro: 'non sembra un EBS', conti: 'i conti non tornano, non lo salvo', codice: 'è di un altro codice Amway', senza: 'non trovo il codice Amway, non lo salvo', aprire: 'non riesco ad aprirlo, riprova', doppio: 'lo stesso mese c\'è già in un altro file scelto' };
 function boCollegaCarica() {
   const b = document.getElementById('bo-carica'), f = document.getElementById('bo-file');
-  b.disabled = !!ST.offline;
+  b.disabled = !!ST.offline || !!BO.legge;
   b.onclick = () => f.click();
   f.onchange = () => { const file = [...f.files]; f.value = ''; if (file.length) boLeggiFile(file); };
 }
 async function boLeggiFile(file) {
-  const di = BO.di, codice = String(visto().partner_id || '').replace(/\D/g, ''), dice = t => { const s = document.getElementById('bo-stato'); if (s) s.textContent = t; };
-  const tasto = document.getElementById('bo-carica'), prima = document.getElementById('bo-stato').textContent;
-  tasto.disabled = true; dice('Leggo…');
-  const fine = t => { if (tasto.isConnected) { tasto.disabled = false; dice(t); } };
+  const di = BO.di, codice = String(visto().partner_id || '').replace(/\D/g, ''), prima = document.getElementById('bo-stato').textContent;
+  // la pagina può ridisegnarsi mentre si legge: lo stato sta in BO.legge, non nel tasto
+  const dice = t => { BO.legge = t; const s = document.getElementById('bo-stato'), b = document.getElementById('bo-carica'); if (s) s.textContent = t || (boAncora(di) ? prima : ''); if (b) b.disabled = !!t || !!ST.offline; };
+  dice('Leggo…');
   let pdfjs;
-  try { pdfjs = await caricaPdfJs(); } catch (e) { return fine('Per leggere il PDF serve la connessione: riprova.'); }
+  try { pdfjs = await caricaPdfJs(); } catch (e) { dice(''); mostraToast('Per leggere il PDF serve la connessione: riprova.'); return; }
   const letti = [], no = [];
   for (const [i, f] of file.entries()) {
     if (file.length > 1) dice(`Leggo ${i + 1} di ${file.length}…`);
     try {
       const r = await leggiEbs(pdfjs, f);
-      if (codice && r.codice && Number(r.codice) !== Number(codice)) no.push([f.name, 'codice']);
+      if (!r.codice) no.push([f.name, 'senza']);
+      else if (codice && Number(r.codice) !== Number(codice)) no.push([f.name, 'codice']);
       else if (letti.some(x => x.mese === r.mese)) no.push([f.name, 'doppio']);
       else letti.push(r);
-    } catch (e) { if (!e.ebs) console.error('[MB21] lettura EBS', e); no.push([f.name, e.ebs || 'altro']); }
+    } catch (e) {
+      if (!e.ebs) console.error('[MB21] lettura EBS', e);
+      no.push([f.name, e.ebs || (/InvalidPDF|Password|FormatError/.test(e.name) ? 'altro' : 'aprire')]);
+    }
   }
-  fine(prima);
-  if (ST.tab !== 'bonus' || BO.di !== di) return;
+  dice('');
+  if (!boAncora(di) || !BO.righe) return;   // intanto si guarda un'altra persona: il foglio non si apre
   letti.sort((a, b) => (a.mese < b.mese ? -1 : 1));
-  foglioEbs(letti, no, di);
+  foglioEbs(letti, no, di, codice);
 }
-function foglioEbs(letti, no, di) {
+function foglioEbs(letti, no, di, codice) {
   const uno = letti.length === 1 ? letti[0] : null, ci = new Set(BO.righe.map(r => r.mese)), rifatti = letti.filter(r => ci.has(r.mese)).length;
   const titolo = uno ? boMeseDi(uno.mese).replace(/^./, c => c.toUpperCase()) : letti.length ? `${letti.length} mesi letti` : 'Nessun EBS letto';
   const nota = !letti.length ? '' : `<p>${uno ? 'Letto dall\'EBS, da confermare.' : `Da ${boMeseDi(letti[0].mese)} a ${boMeseDi(letti[letti.length - 1].mese)}, da confermare.`}${
@@ -201,6 +210,7 @@ function foglioEbs(letti, no, di) {
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto bo-foglio"><h3>${esc(titolo)}${esc(aNome())}</h3>${nota}${letti.length ? `<div class="bo-elenco">${elenco}</div>` : ''}
+    ${letti.length && !codice ? `<div class="avviso">Nel profilo manca il codice Amway: non posso controllare che l'EBS sia della persona giusta (codice ${esc(letti[0].codice)}).</div>` : ''}
     ${no.length ? `<div class="avviso">${no.map(([nome, k]) => `<div><b>${esc(nome)}</b>: ${BO_ERRORI[k]}.</div>`).join('')}</div>` : ''}
     ${letti.length ? `<button class="primario" id="bo-salva">Salva ${uno ? MB21Ebs.MESI[Number(uno.mese.slice(5, 7)) - 1] : `${letti.length} mesi`}</button>` : ''}<button class="link" id="bo-via">${letti.length ? 'Annulla' : 'Chiudi'}</button></div>`;
   document.body.appendChild(velo);
@@ -214,11 +224,12 @@ function foglioEbs(letti, no, di) {
     if (error) { salva.disabled = false; return; }
     velo.remove();
     if (BO.di !== di) return;
+    if (!boAncora(di) || !BO.righe) { BO.di = null; if (ST.tab === 'bonus') apriBonus(); return; }   // si guarda altro: alla prossima apertura si rilegge tutto
     BO.giro++;   // una lettura partita prima di questo salvataggio non conta più
     const nuovi = new Set(letti.map(r => r.mese));
     BO.righe = [...BO.righe.filter(r => !nuovi.has(r.mese)), ...letti.map(({ codice, ...r }) => r)].sort((a, b) => (a.mese < b.mese ? -1 : 1));
     const ultimo = letti[letti.length - 1].mese;
     BO.anno = Number(ultimo.slice(0, 4)); BO.mese = Number(ultimo.slice(5, 7)) - 1;
-    if (ST.tab === 'bonus') { disegnaBonus(); window.scrollTo(0, 0); mostraToast(uno ? `${boMeseDi(ultimo).replace(/^./, c => c.toUpperCase())} salvato.` : `${letti.length} mesi salvati.`); }
+    disegnaBonus(); window.scrollTo(0, 0); mostraToast(uno ? `${boMeseDi(ultimo).replace(/^./, c => c.toUpperCase())} salvato.` : `${letti.length} mesi salvati.`);
   };
 }

@@ -77,16 +77,16 @@
   function piano(manca, quanti) {
     if (!(manca > 0) || !(quanti > 0)) return [];
     const media = manca / quanti, passo = quanti > 1 ? media * .7 / (quanti - 1) : 0;
-    const p = Array.from({ length: quanti }, (_, i) => Math.round(media + (i - (quanti - 1) / 2) * passo));
-    p[quanti - 1] += Math.ceil(manca) - p.reduce((a, b) => a + b, 0);
-    return p;
+    const p = Array.from({ length: quanti }, (_, i) => Math.floor(media + (i - (quanti - 1) / 2) * passo));
+    const resto = Math.ceil(manca) - p.reduce((a, b) => a + b, 0);   // gli euro persi arrotondando, uno a testa agli ultimi mesi: non cala mai
+    return p.map((v, i) => v + (i >= quanti - resto ? 1 : 0));
   }
   // Tutto quello che serve alla pagina per un anno: i 12 mesi (null = non caricato), i totali, l'obiettivo e la strada che resta
   function anno(righeMesi, n, obiettivo) {
     const mesi = Array.from({ length: 12 }, (_, i) => righeMesi.find(r => r.mese === `${n}-${String(i + 1).padStart(2, '0')}-01`) || null);
     const ultimo = mesi.reduce((u, r, i) => (r ? i : u), -1), totali = somma(mesi.filter(Boolean));
     const manca = obiettivo ? Math.max(0, euro(cent(obiettivo) - cent(totali.netto))) : null;
-    return { anno: n, mesi, ultimo, totali, obiettivo: obiettivo || null, manca, quota: obiettivo ? Math.max(0, Math.min(100, Math.floor(totali.netto / obiettivo * 100))) : null,
+    return { anno: n, mesi, ultimo, totali, obiettivo: obiettivo || null, manca, quota: obiettivo ? Math.max(0, Math.min(100, Math.floor(cent(totali.netto) * 100 / cent(obiettivo)))) : null,
       piano: obiettivo ? piano(manca, 11 - ultimo).map((importo, i) => ({ mese: ultimo + 1 + i, importo })) : [] };
   }
   const api = { MESI, CAMPI, importo, righe, leggi, netto, somma, piano, anno };
