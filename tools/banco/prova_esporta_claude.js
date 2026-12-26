@@ -66,15 +66,16 @@ const ora = new Date().toISOString(), vecchia = new Date(Date.now() - 3 * 864000
   await prova('Una persona sola: si toglie e si riscrive solo la sua richiesta; le altre restano; i contatti di altri no', async () => {
     const m = mondo({ richieste: [{ contatto_id: 'b', risposta_il: ora, creata_il: ora }] }); await m.ctx.leggi();
     assert.equal(m.ctx.richiesta('a'), null); assert.ok(m.ctx.conChat({ id: 'a', user_id: 'io' })); assert.ok(!m.ctx.conChat({ id: 'z', user_id: 'altro' }));
-    const fatti = []; m.ctx.supa.from = t => { const c = { then: (s, n) => Promise.resolve({ data: [], error: null }).then(s, n) }; for (const k of ['select', 'eq', 'gte', 'order', 'limit', 'is', 'delete', 'upsert']) c[k] = (...a) => { if (k !== 'select') fatti.push([k, ...a]); return c; }; return c; };
+    const fatti = []; let scritte = [{ id: 'n' }]; m.ctx.supa.from = t => { const c = { then: (s, n) => Promise.resolve({ data: scritte, error: null }).then(s, n) }; for (const k of ['select', 'eq', 'gte', 'order', 'limit', 'is', 'delete', 'upsert']) c[k] = (...a) => { if (k !== 'select') fatti.push([k, ...a]); return c; }; return c; };
     assert.equal(await m.ctx.manda([{ user_id: 'io', contatto_id: 'a', testo: 't' }], 'a'), true);
     assert.deepEqual(m.ctx.CL.richieste.map(r => r.contatto_id).join(), 'b,a'); assert.ok(m.ctx.richiesta('a'));
     assert.equal(fatti.slice(0, 4).map(x => x.slice(0, 3).join(' ')).join('|'), 'delete|eq user_id io|is risposta |eq contatto_id a');
+    scritte = []; assert.equal(await m.ctx.manda([{ user_id: 'io', contatto_id: 'a', testo: 't' }], 'a'), 'pronta');   // c'era una risposta pronta: non scritta, e si dice
   });
   await prova('I tasti copiano e basta: chi ha la chat non apre niente e non incolla risposte', () => {
     const PC = leggi('pagina-claude.js'), PL = leggi('pagina-lista.js'); assert.doesNotMatch(PC, /window\.open|location\.href|href=/);
-    const con = PL.slice(PL.indexOf('if (conChat) {'), PL.indexOf('return foglioImporta(copiata);')); assert.match(con, /copiaSubito\(FRASE_CLAUDE\)/); assert.doesNotMatch(con, /apriClaude/);
-    assert.match(PL, /if \(clConChat\(c\)\) return null;/);
+    const con = PL.slice(PL.indexOf('if (conChat) {'), PL.indexOf('foglioImporta(copiata && riuscito')); assert.match(con, /copiaSubito\(FRASE_CLAUDE\)/); assert.doesNotMatch(con, /apriClaude/);
+    assert.match(PL, /if \(clConChat\(c\)\) return null;/); assert.match(con, /DA INCOLLARE/); assert.match(PL, /sopra !== velo \|\| \(e\.target\.closest/);
   });
   console.log(`${ok} prove superate`);
 })().catch(e => { console.error(e); process.exit(1); });

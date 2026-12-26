@@ -893,6 +893,14 @@ function aggiornaRighePrompt(c) {
   mostraPrompt(c);
   document.querySelectorAll('[data-prompt-posto]').forEach(p => { if (p.dataset.promptPosto === c.id) rigaPromptIn(p, c, false); });
 }
+// Le righe «Prompt» che si vedono adesso (scheda, impegno, persona), dopo una lettura delle richieste a Claude
+async function aggiornaTutteLeRighe() {
+  if (LS.contatto && document.getElementById('sezione')) mostraPrompt(LS.contatto);
+  for (const p of document.querySelectorAll('[data-prompt-posto]')) {
+    const c = await rigaPerPrompt(p.dataset.promptPosto);
+    if (c && p.isConnected) rigaPromptIn(p, c, false);
+  }
+}
 // I dati del partner per i segnaposto: si leggono al primo tocco, una volta per scheda (LS.promptDati)
 let PROMPT_AMWAY = null;   // nota 244: partner Amway, squadra e volumi dell'ultima scheda letta (livelloPromptDi)
 // Se una lettura non riesce lancia l'errore (26/12/2026): meglio fermarsi che dare a Claude un prompt senza il momento delicato o senza la storia
@@ -980,6 +988,7 @@ const platPerVoce = (plat, voce, c) => MB21Lista.scegliPlat(plat, voce.codice, v
 async function foglioPrompt(c, subito) {
   await clLeggi();   // si sa se ha la chat del progetto anche entrando dalla scheda, senza passare da Oggi
   const voci = MB21Lista.vociPrompt(await leggiPrompt(), statoPromptDi(c)), conChat = clConChat(c);
+  if (conChat && (clRichiestaDi(c.id) || {}).risposta_il) { foglioImporta(); return mostraToast(CL_PRONTA); }   // un prompt nuovo non la sostituirebbe
   // con un prompt solo (nota 229, «Il primo contatto») si apre subito, senza elenco
   const scelta = voci.length === 1 || (subito && voci.length) ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
   if (!scelta) return;
@@ -997,7 +1006,7 @@ async function foglioPrompt(c, subito) {
   const vuoti = testo.split(MB21Lista.DA_COMPILARE).length - 1, daIncollare = (testo.match(/\[DA INCOLLARE[^\]]*\]/g) || []).length;
   const aiuto = pv ? ' Scegli quello che sai, anche più d\'una voce: quello che lasci vuoto arriva a Claude come «non noto».'
     : (vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): se ${vuoti === 1 ? 'la lasci' : 'le lasci'}, a Claude arriva «non noto».` : '')
-    + (daIncollare ? ` ${daIncollare === 1 ? 'Una parte da incollare' : daIncollare + ' parti da incollare'} (tra parentesi quadre): qui o dopo, in Claude.` : '');
+    + (daIncollare ? ` ${daIncollare === 1 ? 'Una parte da incollare' : daIncollare + ' parti da incollare'} (tra parentesi quadre): qui${conChat ? '' : ' o dopo, in Claude'}.` : '');
   // nota 246: la riga 📚 dice cosa entra con «Copia»: la traccia scelta, se c'è, se no il materiale automatico di sempre
   let traccia = null;
   const rigaPlat = () => (traccia ? `📚 Con la copia imposto tutto su: ${esc(MB21Lista.nomeTraccia(traccia))}`
@@ -1051,14 +1060,20 @@ async function foglioPrompt(c, subito) {
     const testo = pronto();
     // Con la chat del progetto (Ignazio 26/12/2026: «non mi deve aprire l'app sul web, l'app sarà già aperta»): si copia soltanto, la risposta si importa
     if (conChat) {
-      const tasto = velo.querySelector('#pr-claude'), copiata = copiaSubito(FRASE_CLAUDE);
+      if (/\[DA INCOLLARE/.test(testo)) {   // a Claude arriva da solo: dopo non si può più completare
+        if (pv && t.hidden) velo.querySelector('#pr-intero').click();
+        t.focus();
+        return mostraToast('Prima si incolla il testo che manca, al posto di [DA INCOLLARE].');
+      }
       if (testo.length > 60000) return mostraToast('Testo troppo lungo: scegli una traccia più corta.');
+      const tasto = velo.querySelector('#pr-claude'), copiata = copiaSubito(FRASE_CLAUDE);
       tasto.disabled = true;
       const riuscito = await clManda([{ user_id: c.user_id, contatto_id: c.id, prompt_codice: scelta.voce.codice, prompt_titolo: scelta.voce.titolo, testo }], c.id);
       tasto.disabled = false;
       if (!riuscito) return mostraToast('Non riuscito: riprova.');
       chiudi(); aggiornaRighePrompt(c);
-      return foglioImporta(copiata);
+      foglioImporta(copiata && riuscito === true);
+      return riuscito === 'pronta' ? mostraToast(CL_PRONTA) : undefined;
     }
     if (copiaSubito(testo)) { apriClaude(); copiato(); return aspetta(); }
     if (await copiaTesto(testo, 'Prompt copiato: ora apri Claude')) { copiato(); aspetta(); }
@@ -1307,7 +1322,8 @@ function foglioIncolla(c, cp) {
   };
   function incollato(e) {   // ⌘V in qualsiasi punto del foglio; nel riquadro si incolla come sempre
     if (!velo.isConnected) return document.removeEventListener('paste', incollato);
-    if (e.target === t || !t.hidden) return;
+    const sopra = [...document.querySelectorAll('.velo')].pop();   // un altro foglio aperto sopra, o un campo («Segnala»): non è la risposta
+    if (!t.hidden || sopra !== velo || (e.target.closest && e.target.closest('input, textarea, [contenteditable]'))) return;
     e.preventDefault(); prendi(e.clipboardData && e.clipboardData.getData('text/plain'));
   }
   document.addEventListener('paste', incollato);

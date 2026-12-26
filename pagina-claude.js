@@ -5,6 +5,7 @@
 // Si vede solo a chi ha `utenti.chat_claude`, sulla propria giornata. Solo definizioni e un ascolto.
 const FRASE_CLAUDE = 'Prepara i contatti di oggi';
 const MAX_ESPORTA = 10;   // già scelte all'apertura; le altre si aggiungono con un tocco
+const CL_PRONTA = 'C\'è già una risposta pronta: prima si importa quella.';
 const CL = { chi: null, chat: null, il: 0, giorno: null, richieste: [], risposte: [], corsa: null };
 
 const clPossibile = () => !!ST.utente && !ST.offline && !guardoAltri() && !vediTutti();
@@ -56,8 +57,8 @@ async function clLeggiOra(subito) {
   if (clTastoHtml() + CL.risposte.map(r => r.id) !== prima) clAggiorna();
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !clAttivo() || !CL.richieste.length || ST.tab !== 'oggi') return;
-  clLeggi(true).then(() => { const s = document.getElementById('cl-stato'); if (s) s.textContent = clStato(); });
+  if (document.visibilityState !== 'visible' || !clAttivo() || !CL.richieste.length) return;
+  clLeggi(true).then(() => { aggiornaTutteLeRighe(); const s = document.getElementById('cl-stato'); if (s) s.textContent = clStato(); });
 });
 const clStato = () => { const n = CL.richieste.length, p = clPronte(); return p === n ? (n === 1 ? 'La risposta è pronta.' : `Le ${n} risposte sono pronte.`) : p ? `Pronte ${p} su ${n}.` : 'Claude non ha ancora finito.'; };
 
@@ -125,19 +126,22 @@ async function foglioEsporta() {
       const testi = await Promise.all(scelte.map(v => v.testo));
       nuove = scelte.map((v, i) => ({ user_id: io, contatto_id: v.c.id, prompt_codice: v.voce.codice, prompt_titolo: v.voce.titolo, testo: testi[i] }));
     } catch (e) { disegna(); return mostraToast('Dati non letti: riprova.'); }
-    if (!await clManda(nuove)) { disegna(); return mostraToast('Non esportate: riprova.'); }
+    const esito = await clManda(nuove);
+    if (!esito) { disegna(); return mostraToast('Non esportate: riprova.'); }
     chiudi(); foglioImporta(copiata);
+    if (esito === 'pronta') mostraToast(CL_PRONTA);
   };
 }
 // Scrive le richieste. `solo` = una persona («Prepara»): quelle delle altre restano. Prima si tolgono quelle senza risposta; una risposta già pronta
-// e non importata (altro dispositivo) resta: ignoreDuplicates non la tocca
+// e non importata resta: ignoreDuplicates non la tocca, e chi chiama lo dice ('pronta'). false = non riuscito
 async function clManda(nuove, solo) {
   const adesso = new Date().toISOString();
   let via = supa.from('claude_richieste').delete().eq('user_id', ST.utente.id).is('risposta', null);
   if (solo) via = via.eq('contatto_id', solo);
   const vecchie = await dbq('togli richieste vecchie', via);
-  const { error } = vecchie.error ? vecchie : await dbq('esporta per Claude', supa.from('claude_richieste').upsert(nuove.map(r => ({ ...r, creata_il: adesso })), { onConflict: 'user_id,contatto_id', ignoreDuplicates: true }).select('id'));
+  const { data, error } = vecchie.error ? vecchie : await dbq('esporta per Claude', supa.from('claude_richieste').upsert(nuove.map(r => ({ ...r, creata_il: adesso })), { onConflict: 'user_id,contatto_id', ignoreDuplicates: true }).select('id'));
   if (error) return false;
+  if ((data || []).length < nuove.length) { await clLeggi(true); clAggiorna(); return 'pronta'; }
   const altre = solo ? CL.richieste.filter(r => r.contatto_id !== solo) : [];
   CL.richieste = [...altre, ...nuove.map(r => ({ contatto_id: r.contatto_id, risposta_il: null, creata_il: adesso }))];
   clAggiorna(); clLeggi(true);
@@ -157,7 +161,7 @@ function foglioImporta(copiata) {
     if (error) return mostraToast('Non riuscito: riprova.');
     await clLeggi(true);
     chiudi(); clAggiorna();
-    if (LS.contatto && document.getElementById('sezione')) mostraPrompt(LS.contatto);
+    aggiornaTutteLeRighe();
     if (CL.richieste.length) foglioImporta(); else if (n > 1) foglioEsporta();
   };
   const tasto = velo.querySelector('#cl-importa');
@@ -173,7 +177,8 @@ function foglioImporta(copiata) {
     chiudi(); clAggiorna();
     if (LS.contatto && document.getElementById('sezione') && nuove.some(r => r.contatto_id === LS.contatto.id)) { LS.sezione = 'azioni'; disegnaScheda(); }   // nella scheda aperta si vede subito
     const una = nuove.length === 1 && await rigaPerPrompt(nuove[0].contatto_id);
-    if (una) { aggiornaRighePrompt(una); return leggiRisposta(nuove[0], una); }   // una sola: si apre da leggere, pronta per chiamare
+    aggiornaTutteLeRighe();
+    if (una) return leggiRisposta(nuove[0], una);   // una sola: si apre da leggere, pronta per chiamare
     foglioImportate(nuove);
   };
 }

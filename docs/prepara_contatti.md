@@ -16,8 +16,8 @@ Ignazio 26/12/2026: «esporta per Claude, importa da Claude», come in Neatnik. 
    Nessun'altra tabella e nessun altro campo: nelle schede le porta Ignazio con «Importa da Claude».
 4. **Controllare** (con la lettura del punto 1) che non resti nessuna sua richiesta senza risposta e dire: «Pronte N: in MB21 c'è "Importa da Claude"». Le risposte non si ricopiano in chat.
 
-**Se al posto della frase arriva il testo intero di un prompt** (comincia con «Oggi è il …» e ha la riga «Persona:» o «Partner:»), vuol dire la stessa cosa: si cerca tra le richieste
-del punto 1 quella con lo stesso `testo` e si va avanti dal punto 2, solo per quella. Se non c'è, la risposta si scrive in chat e si dice in una riga che
+**Se al posto della frase arriva il testo intero di un prompt** (comincia con «Oggi è il …» e ha la riga «Persona:», «Partner:» o «Nuovo partner:»), vuol dire la stessa cosa: si cerca tra le richieste
+del punto 1 quella con lo stesso `testo` (senza badare a spazi e a capo in fondo) e si va avanti dal punto 2, solo per quella. Se non c'è, la risposta si scrive in chat e si dice in una riga che
 in MB21 «Prepara» → «Copia per Claude» la fa arrivare da sola nella scheda. Non si creano righe e non si tocca nient'altro.
 
 Le risposte sono dati di persone: mai nell'archivio, in un file, in una pull request o nella memoria del progetto.
