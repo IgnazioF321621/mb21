@@ -76,6 +76,12 @@ prova('la pagina: obiettivo, barre, voci, tabella e anni; il mese sotto zero in 
   const t = boTabella([2030, 2031]); assert.match(t, /class="g5" data-bo-mese="2030-11"[^>]*>1501</); assert.match(t, /class="bo-neg" data-bo-mese="2031-1"/); assert.equal(t.match(/class="manca"/g).length, 21);
   assert.match(boConfronto([2030, 2031]), /data-bo-anno="2031" class="scelto".*data-bo-anno="2030"/s);
 });
+prova('la pagina vuota dice di chi mancano gli EBS', () => {
+  const c = { ...ctx, guardoAltri: () => true, nomeVisto: () => 'Persona Finta', o5Primo: n => n.split(' ')[0], html: '' };
+  vm.createContext(c); vm.runInContext(SRC + '\nboVeste = h => { html = h; }; boCollegaCarica = () => {}; BO.righe = []; disegnaBonus();', c);
+  assert.match(c.html, /<h2>Di Persona non c'è ancora nessun EBS<\/h2>/);
+  c.guardoAltri = () => false; vm.runInContext('disegnaBonus();', c); assert.match(c.html, /<h2>Da qui segui i tuoi bonus/);
+});
 prova('collegata ovunque: script, pagina, Esplora, icona, nome in «Segnala»; il PDF non viene mai spedito', () => {
   assert.match(IDX, /<script src="ebs\.js\?v=\d+"><\/script>[\s\S]*<script src="pagina-bonus\.js\?v=\d+"><\/script>/);
   assert.match(IDX, /const PAGINE = \[[^\]]*'bonus'/); assert.match(IDX, /if \(ST\.tab === 'bonus'\) return apriBonus\(\);/);
