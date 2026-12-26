@@ -53,7 +53,9 @@ const boScelta = (id, nome, voci, scelta) => `<span class="bo-scelta"><select id
 function disegnaBonus() {
   const anni = boAnni();
   if (!anni.length) {
-    boVeste(`<div class="bo-pan bo-inizio"><h2>Da qui segui i tuoi bonus, mese per mese</h2><p>Carica il PDF dell'EBS, il riepilogo che arriva ogni mese: i numeri si riempiono da soli. Puoi scegliere anche più file insieme.</p></div>`, boCarica());
+    // guardando un altro si dice di chi mancano gli EBS (Ignazio 26/12/2026: la pagina vuota sembrava un permesso mancante)
+    const titolo = guardoAltri() ? `Di ${esc(o5Primo(nomeVisto()))} non c'è ancora nessun EBS` : 'Da qui segui i tuoi bonus, mese per mese';
+    boVeste(`<div class="bo-pan bo-inizio"><h2>${titolo}</h2><p>Carica il PDF dell'EBS, il riepilogo che arriva ogni mese: i numeri si riempiono da soli. Puoi scegliere anche più file insieme.</p></div>`, boCarica());
     return boCollegaCarica();
   }
   if (!anni.includes(BO.anno)) { BO.anno = anni[anni.length - 1]; BO.mese = undefined; }
