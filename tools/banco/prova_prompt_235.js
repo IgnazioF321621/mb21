@@ -28,7 +28,7 @@ prova('Il testo copiato: prompt, ultima risposta (data di Roma e prompt), materi
   assert.ok(t.includes(L.bloccoPlat(plat)) && t.indexOf(L.bloccoPlat(plat)) > t.indexOf('Ultima risposta'));
   assert.ok(t.endsWith('\n\n' + L.RICHIESTA_IN_BREVE));
   // senza risposta e senza materiale: il prompt e la richiesta, niente righe vuote
-  assert.equal(L.testoDaCopiare('Prompt finto', [], null), 'Prompt finto\n\n' + L.RICHIESTA_IN_BREVE);
+  assert.equal(L.testoDaCopiare('Prompt finto', [], null), 'Prompt finto\n\n' + L.REGOLE_RISPOSTA + '\n\n' + L.RICHIESTA_IN_BREVE);
   assert.equal(L.MAX_RISPOSTA, 8000);
 });
 
@@ -57,7 +57,7 @@ prova('Nella scheda: interruttore, riga «Incolla» dopo «Copia», foglio con �
   assert.match(pag, /chiediConferma\('Eliminare questa risposta di Claude\?', 'Non si può tornare indietro\.', 'Elimina', true\)/);
   assert.match(pag, /LS\.promptDati = null; LS\.risposte = null;/);   // una scheda nuova rilegge
   // con l'interruttore spento: niente lettura, niente riga, testo copiato come prima
-  assert.match(pag, /async function leggiRisposte\(c\) \{\n  if \(!RISPOSTE_CLAUDE\) return \[\];/);
+  assert.match(pag, /async function leggiRisposte\(c, tutto\) \{\n  if \(!RISPOSTE_CLAUDE\) return \[\];/);
   assert.match(pag, /function copiatoDi\(c\) \{\n  if \(!RISPOSTE_CLAUDE\) return null;/);
   // non tocca Agenda e Oggi
   for (const f of ['index.html', 'agenda.js']) if (fs.existsSync(path.join(__dirname, '../..', f))) assert.doesNotMatch(leggi(f), /claude_risposte/);
