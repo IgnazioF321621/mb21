@@ -2616,7 +2616,7 @@
   .versione { text-align: center; color: var(--grigio-chiaro); font-size: 11px; margin-top: 28px; padding: 8px 0; }   /* nota 252: non si tocca */
   /* ── v5 (nota 095, Ignazio 25/10/2026): «Oggi» a riquadri pieni del colore della zona, ed «Esplora» a tessere (pagina-oggi.js) ── */
   :root { --z-contatti: #F26B00; --z-agenda: #0866D6; --z-lista: #2E9E3E; --z-clienti: #D99A00; --z-training: #9333EA; --z-segni: #E11D48;
-    --z-check: #0098A3; --z-report: #3D4451; --z-mappa: #1E3A8A; --z-materiale: #4F46E5; }
+    --z-check: #0098A3; --z-report: #3D4451; --z-mappa: #1E3A8A; --z-materiale: #4F46E5; --z-bonus: #0F8A5F; }
   /* una schermata sola: i riquadri si distribuiscono fino alla barra (altezza visibile del telefono, 100dvh); sotto restano la versione e «Da seguire» */
   .o5 { display: flex; flex-direction: column; min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 170px); }
   .o5-testa { display: flex; justify-content: space-between; align-items: flex-start; margin: 2px 0 10px; }   /* nota 111: «Tu ▾» e il profilo all'altezza della data */
@@ -3558,7 +3558,7 @@
   /* ── Tutte le altre pagine con la veste de «La rotta» (Ignazio 25/12/2026, pagina-veste-rotta.js: la classe `.rt-ve` sta su #app). I colori sono quelli di
      `.rt-ag`; qui le tinte che le pagine non prendono dalle variabili. Giallo: solo il tasto da toccare in cima («Inizia da…», «Chiama») e le barre. ── */
   .rt-ve.scuro { --gr-volume-tinta: #2B3C82; --gr-azione-tinta: #4A3346; --gr-segni: #6FD39A; --gr-segni-tinta: #1D4640; --gr-crescita: #C3A8FF; --gr-crescita-tinta: #39357C; --bbs: #7C9DFF; --bbs-tinta: #2B3C82; --wes: #FF9A93; --cep: #6FD39A;
-    --brand-altro: #6E7DBF; --z-contatti: #FF8A3D; --z-clienti: #E8B33A; --z-training: #C3A8FF; --z-segni: #FF8CA3; --z-check: #5CCFD8; --z-report: #A3B3D9; --z-mappa: #7C9DFF; --z-materiale: #A39DFF; }
+    --brand-altro: #6E7DBF; --z-contatti: #FF8A3D; --z-clienti: #E8B33A; --z-training: #C3A8FF; --z-segni: #FF8CA3; --z-check: #5CCFD8; --z-report: #A3B3D9; --z-mappa: #7C9DFF; --z-materiale: #A39DFF; --z-bonus: #5FD6A4; }
   .rt-ve .riga-su { border: 0; } .rt-ve .indietro { color: var(--rt-tenue); min-height: 44px; } .rt-ve h1 { font-size: 27px; line-height: 1.12; } .rt-ve .v5-titolo h1 { font-size: 30px; }
   html:has(.rt-ve.scuro) .segnala-bottone:not(.in-foglio) { background: #26326A; border-color: transparent; color: #fff; }
   .rt-ve.scuro ::placeholder { color: #8E9BD3; opacity: 1; }
@@ -3587,7 +3587,7 @@
   /* Esplora: le tessere sono pannelli della notte, il colore di ogni pagina resta nell'icona */
   .rt-ve .o5-tessera { --zt: var(--rt-testo); background: var(--rt-pan) !important; color: var(--rt-testo); border-radius: 20px; } .rt-ve .o5-tessera svg.ic { width: 44px; height: 44px; padding: 10px; border-radius: 14px; background: var(--zt); color: #fff; } .rt-ve.scuro .o5-tessera svg.ic { color: #0C1430; }
   .rt-ve .o5-tessera[data-zona="contatti"] { --zt: var(--z-contatti); } .rt-ve .o5-tessera[data-zona="agenda"] { --zt: var(--z-agenda); } .rt-ve .o5-tessera[data-zona="lista"] { --zt: var(--z-lista); } .rt-ve .o5-tessera[data-zona="mappa"] { --zt: var(--z-mappa); } .rt-ve .o5-tessera[data-zona="segni"] { --zt: var(--z-segni); }
-  .rt-ve .o5-tessera[data-zona="training"] { --zt: var(--z-training); } .rt-ve .o5-tessera[data-zona="materiale"] { --zt: var(--z-materiale); } .rt-ve .o5-tessera[data-zona="check"] { --zt: var(--z-check); } .rt-ve .o5-tessera[data-zona="vendite"] { --zt: var(--z-clienti); } .rt-ve .o5-tessera[data-zona="report"] { --zt: var(--z-report); }
+  .rt-ve .o5-tessera[data-zona="training"] { --zt: var(--z-training); } .rt-ve .o5-tessera[data-zona="materiale"] { --zt: var(--z-materiale); } .rt-ve .o5-tessera[data-zona="bonus"] { --zt: var(--z-bonus); } .rt-ve .o5-tessera[data-zona="check"] { --zt: var(--z-check); } .rt-ve .o5-tessera[data-zona="vendite"] { --zt: var(--z-clienti); } .rt-ve .o5-tessera[data-zona="report"] { --zt: var(--z-report); }
   .rt-ve.scuro .mp-riquadro .tre small { color: var(--rt-tenue); opacity: 1; } .rt-ve .rp-mesi .futuro { color: var(--rt-tenue); opacity: .75; } .rt-ve .p6 .avv-testa b > svg.ic:first-child { color: #fff; }
   .rt-ve.chiaro .v5-testa .o5-anello circle { stroke: #C6CFF3; } .rt-ve:is(.scuro, .chiaro) .v5-testa .o5-anello circle + circle { stroke: #FFC94A; }
   .rt-ve > .riga-su + h1, .rt-ve > .riga-su + .riga-titolo { margin-top: 0; } .rt-ve h1 + .sotto { margin-top: 4px; } .rt-ve h1 { margin-bottom: 8px; } .rt-ve :is(.v5-titolo, .mp-testa) h1 { margin-bottom: 0; }
@@ -3662,6 +3662,32 @@
     .rl-scelto .rl-scritta { display: none; } .rt .rl-nome { position: static; transform: none; display: block; width: 100%; min-height: 64px; margin: 4px 0 12px; } .rt-ls.chiaro .rl-nome { width: calc(100% - 28px); margin: 4px 14px 0; }
     .rt .rl-riprendi { display: block; padding: 18px; } .rl-riprendi h2 { font-size: 24px; margin: 3px 0 6px; } .rl-riprendi .rt-tasti { display: flex; } .rt .rl-riprendi .rt-tasti > button { margin: 0; padding: 0 14px; min-height: 48px; background: var(--rt-az-tasto); font-size: 15px; } .rt .rl-riprendi .rt-si { min-height: 48px; }
   }
+
+  /* ── La pagina «Bonus» (Ignazio 26/12/2026, pagina-bonus.js). Giallo: il tasto che carica, la strada verso l'obiettivo, il mese e l'anno scelti, l'incassato. ── */
+  .rt-bo { --bo-barra: #7C9DFF; --bo-fondo: #33407F; } .rt-bo.chiaro { --bo-barra: #7F95EC; --bo-fondo: #DDE4F9; } .rt-bo .di-giorno, .rt-bo.chiaro .di-notte { display: none; } .rt-bo.chiaro .di-giorno { display: inline; }
+  .rt-bo .v5-testa { margin-bottom: 0; } .bo-su { display: grid; gap: 7px; margin-top: 12px; text-align: center; } .bo-su span { font-size: 14px; color: var(--rt-tenue); min-height: 19px; } .rt .bo-carica { min-height: 52px; padding: 0 26px; border: 0; border-radius: 16px; background: #FFC94A; color: #16204B; font-size: 17px; font-weight: 700; } .rt .bo-carica:disabled { opacity: .55; }
+  .rt-bo section { margin-top: 24px; scroll-margin-top: 12px; } .bo-tit { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; margin-bottom: 8px; } .rt-bo h3 { margin: 0; font-size: 17px; font-weight: 700; color: var(--rt-testo); } .bo-tit > b { white-space: nowrap; }
+  .bo-pan { background: var(--rt-pan); border-radius: 20px; padding: 16px; } .bo-inizio { margin-top: 20px; } .bo-inizio h2 { font-size: 21px; margin: 0 0 8px; } .bo-inizio p { margin: 0; color: var(--rt-tenue); }
+  .bo-scelta { position: relative; flex: none; } .bo-scelta i { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 13px; pointer-events: none; }
+  .rt-bo .bo-scelta select { appearance: none; -webkit-appearance: none; width: auto; min-height: 40px; margin: 0; padding: 0 32px 0 15px; border: 0; border-radius: 20px; background: var(--rt-tasto); color: var(--rt-testo); font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer; } .rt-bo.scuro .bo-scelta option { background: #1D2859; color: #fff; } .rt-bo .bo-scelta select:focus-visible { outline: 3px solid #8FA2F0; outline-offset: 2px; }
+  .bo-grande { font-size: 44px; line-height: 1.05; white-space: nowrap; } .bo-grande small { font-size: .52em; } .bo-riga { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14.5px; color: var(--rt-tenue); } .rt .bo-riga button { flex: none; min-height: 44px; margin: -8px 0; padding: 0 0 0 8px; border: 0; background: none; color: var(--blu); font-size: 14.5px; font-weight: 700; }
+  .bo-strada { height: 12px; margin: 14px 0 8px; border-radius: 6px; background: var(--bo-fondo); overflow: hidden; } .bo-strada i { display: block; height: 100%; border-radius: 6px; background: #FFC94A; } .bo-nota { margin: 9px 2px 0; font-size: 14px; color: var(--rt-tenue); }
+  .bo-piano { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 6px; margin-top: 14px; } .bo-piano div { padding: 9px 2px; border-radius: 13px; background: var(--rt-tasto); text-align: center; font-size: 13px; color: var(--rt-tenue); } .bo-piano b { display: block; font-size: 15px; color: var(--rt-testo); white-space: nowrap; }
+  .bo-barre { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; align-items: end; padding: 16px 12px 10px; } .rt .bo-barre > * { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; height: 178px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--rt-tenue); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .bo-barre i { width: 100%; max-width: 44px; border-radius: 5px 5px 0 0; background: var(--bo-barra); } .bo-barre div i { background: var(--bo-fondo); } .bo-barre i.bo-neg { background: var(--rosso); } .bo-barre small { font-size: 12px; } .rt .bo-barre [aria-pressed="true"] { color: var(--rt-testo); font-weight: 700; } .bo-barre [aria-pressed="true"] i:not(.bo-neg) { background: #FFC94A; }
+  .bo-voce { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rt-linea); font-size: 16px; } .bo-voce:first-child { border-top: 0; padding-top: 0; } .bo-voce:last-child { padding-bottom: 0; } .bo-voce small { display: block; font-size: 13.5px; color: var(--rt-tenue); overflow-wrap: anywhere; } .bo-voce b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bo-voce.zero { color: var(--rt-tenue); } .bo-voce.meno b { color: var(--rosso); } .bo-voce.totale { border-top: 2px solid var(--rt-barre); font-size: 18px; font-weight: 700; } .scuro .bo-voce.totale b { color: #FFC94A; }
+  .rt-bo .bo-tab { padding: 10px 8px; overflow-x: auto; } .bo-tab table { width: 100%; min-width: calc(30px + var(--anni) * 36px); border-collapse: separate; border-spacing: 3px; table-layout: fixed; font-size: 12px; font-variant-numeric: tabular-nums; } .bo-tab thead td { width: 26px; } .bo-tab th { padding: 4px 0; font-weight: 600; color: var(--rt-tenue); text-align: center; } .bo-tab th[scope="row"], .bo-tab thead td { position: sticky; left: -8px; padding-left: 4px; background: var(--rt-pan); text-align: left; } .bo-tab td { padding: 0; text-align: center; }
+  .rt .bo-tab button, .bo-tab .manca { display: grid; place-items: center; width: 100%; height: 32px; padding: 0; border: 0; border-radius: 6px; font-size: 12px; font-weight: 600; } .bo-tab .manca { color: var(--rt-tenue); }
+  .rt .bo-tab .g0 { background: #2B3873; color: #fff; } .rt .bo-tab .g1 { background: #394A8E; color: #fff; } .rt .bo-tab .g2 { background: #4A5EAB; color: #fff; } .rt .bo-tab .g3 { background: #7C9DFF; color: #0C1430; } .rt .bo-tab .g4 { background: #A2B9FF; color: #0C1430; } .rt .bo-tab .g5 { background: #C8D4FF; color: #0C1430; } .rt .bo-tab .bo-neg { background: #6B2E46; color: #FFD0D0; }
+  .rt-bo.chiaro .bo-tab .g0 { background: #E9EDFB; color: #16204B; } .rt-bo.chiaro .bo-tab .g1 { background: #D3DBF8; color: #16204B; } .rt-bo.chiaro .bo-tab .g2 { background: #B4C2F4; color: #16204B; } .rt-bo.chiaro .bo-tab .g3 { background: #5B72C9; color: #fff; } .rt-bo.chiaro .bo-tab .g4 { background: #3B4FA8; color: #fff; } .rt-bo.chiaro .bo-tab .g5 { background: #1E2C6B; color: #fff; } .rt-bo.chiaro .bo-tab .bo-neg { background: #FBDCDC; color: #9B1C1C; }
+  .rt .bo-anni button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 3px 12px; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--rt-linea); background: none; text-align: left; font-size: 16px; } .rt .bo-anni button:first-child { border-top: 0; padding-top: 0; } .rt .bo-anni button:last-child { padding-bottom: 0; }
+  .bo-lunga { height: 14px; } .bo-lunga i { display: block; height: 100%; border-radius: 0 5px 5px 0; background: var(--bo-barra); } .bo-anni .scelto i { background: #FFC94A; } .bo-anni small { grid-column: 2 / 4; font-size: 13.5px; color: var(--rt-tenue); } .bo-anni b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bo-elenco { max-height: 52vh; max-height: 52dvh; overflow-y: auto; margin: 12px 0; padding: 14px; border-radius: 18px; background: var(--rt-tasto); } .bo-foglio .avviso { text-align: left; overflow-wrap: anywhere; } .rf.chiaro .bo-elenco { background: #F1F4FC; }
+  @media (max-width: 480px) { .bo-anni small { grid-column: 1 / 4; } }
+  @media (max-width: 360px) { .bo-grande { font-size: 37px; } .bo-pan { padding: 14px 12px; } .bo-barre { gap: 2px; padding: 14px 8px 8px; } .rt .bo-barre > * { font-size: 9.5px; } .bo-barre small { font-size: 10.5px; } }
+  @media (min-width: 700px) { .bo-su { display: flex; align-items: center; gap: 16px; } .rt .bo-barre > * { font-size: 13px; } .bo-tab table, .rt .bo-tab button { font-size: 14px; } .rt .bo-tab button, .bo-tab .manca { height: 38px; } .bo-tab thead td { width: 36px; } }
+  @media (min-width: 1000px) { .bo-due { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; align-items: start; } }
 
   /* ── Le finestre sopra le pagine con la veste de «La rotta» (Ignazio 25/12/2026). `.rf` la mette vestiFinestra (pagina-rotta.js) su ogni `.velo`, insieme a
      `.rt .rt-ag`, che danno colori e caratteri (per questo lo sfondo e le larghezze delle pagine guardano `:where(main) .rt…`): qui solo la cornice e ciò che nelle finestre ha un colore suo. Giallo: il tasto che conferma. ── */
@@ -3738,6 +3764,8 @@
 <script src="pagina-coach.js?v=202612260959"></script>   <!-- il coach dopo l'esito (cantiere 42): la chat e il promemoria «Ti eri detto…»: solo definizioni -->
 <script src="pagina-training.js?v=202612260959"></script>   <!-- la pagina Training (cantiere 42): per ora solo nell'anteprima; solo definizioni -->
 <script src="pagina-materiale.js?v=202612260959"></script>   <!-- la pagina «Materiale BSM» (Ignazio 23/12/2026): solo definizioni -->
+<script src="ebs.js?v=202612260959"></script>   <!-- l'EBS, il riepilogo mensile dei bonus: lettura e conti (Ignazio 26/12/2026) -->
+<script src="pagina-bonus.js?v=202612260959"></script>   <!-- la pagina «Bonus», da Esplora: solo definizioni -->
 <script src="pagina-dashboard.js?v=202612260959"></script>   <!-- pagina Dashboard: solo definizioni -->
 <script src="pagina-oggi.js?v=202612260959"></script>   <!-- v5: le pagine «Oggi» ed «Esplora» (nota 095): solo definizioni -->
 <script src="pagina-rotta.js?v=202612260959"></script>   <!-- «La rotta» (25/12/2026): la pagina «Oggi» come cruscotto; solo definizioni -->
@@ -4297,7 +4325,7 @@ function accendiTab() {
 // più veloce): ricaricando (⌘R sul Mac, «Aggiorna ora») si riapre la stessa pagina invece della Dashboard.
 // Si ricorda solo in questa finestra (sessionStorage): aprendo l'app da capo si parte dalla Dashboard. La scrive accendiTab, la legge dopoAccesso.
 const CHIAVE_PAGINA = 'mb21-pagina-admin';
-const PAGINE = ['oggi', 'lista', 'agenda', 'report', 'mappa', 'check', 'admin', 'profilo', 'training', 'materiale', 'esplora'];
+const PAGINE = ['oggi', 'lista', 'agenda', 'report', 'mappa', 'check', 'admin', 'profilo', 'training', 'materiale', 'bonus', 'esplora'];
 function ricordaPagina(pagina) {
   if (eAdmin()) try { sessionStorage.setItem(CHIAVE_PAGINA, pagina); } catch (e) {}
 }
@@ -4371,6 +4399,7 @@ function mostraTab() {
   if (ST.tab === 'profilo') return apriProfilo();   // cantiere 25: dal cerchietto in Dashboard
   if (ST.tab === 'training') return apriTraining();   // cantiere 42: pagina-training.js
   if (ST.tab === 'materiale') return apriMateriale();   // Ignazio 23/12/2026: da Esplora, pagina-materiale.js
+  if (ST.tab === 'bonus') return apriBonus();   // Ignazio 26/12/2026: da Esplora, pagina-bonus.js
   if (ST.tab === 'esplora') return apriEsplora();   // v5: pagina-oggi.js
 }
 

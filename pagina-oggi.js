@@ -393,6 +393,7 @@ const ZONE_V5 = [
   { k: 'materiale', nome: 'Materiale BSM', icona: 'libro', colore: 'var(--z-materiale)' },   // Ignazio 23/12/2026: tracce BSM e libri elaborati, per tutti (pagina-materiale.js)
   { k: 'check', nome: 'Check e traguardi', icona: 'traguardo', colore: 'var(--z-check)' },
   { k: 'vendite', nome: 'Vendite', icona: 'vendite', colore: 'var(--z-clienti)' },   // nota 098 (Ignazio 27/10): le provvigioni escono dal Report
+  { k: 'bonus', nome: 'Bonus', icona: 'bonus', colore: 'var(--z-bonus)' },   // Ignazio 26/12/2026: i bonus Amway dall'EBS, ognuno i suoi (pagina-bonus.js)
   { k: 'report', nome: 'Report', icona: 'report', colore: 'var(--z-report)' },
   { k: 'admin', nome: 'Admin', icona: 'admin', colore: 'var(--testo)', soloAdmin: true },
 ];

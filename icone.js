@@ -128,6 +128,7 @@
     // nota Pagine 162 (Ignazio 01/11, «ok» sulla foto frecce_162.png): le due frecce «indietro / avanti», come nell'editor di Evernote
     'indietro': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     'avanti': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    'bonus': '<circle cx="12" cy="12" r="8.6"/><path d="M15.6 8.6a4.6 4.6 0 1 0 0 6.8M6.9 10.9h5.6M6.9 13.3h5.1"/>',   // Ignazio 26/12/2026: la moneta con l'euro, pagina «Bonus»
     'diario': '<rect x="4.5" y="3.5" width="11.5" height="17" rx="2"/><path d="M8 8h4.5M8 11.5h4.5"/><path d="m14 18.6 5.8-5.8 1.6 1.6-5.8 5.8H14z"/>',   // il quaderno con la matita: «Com'è andata oggi?»
   };
   const ha = nome => Object.prototype.hasOwnProperty.call(DISEGNI, nome);
