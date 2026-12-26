@@ -809,7 +809,8 @@ async function avvioDellaScheda(c) {
 async function leggiPlat() {
   if (LS.plat) return LS.plat;
   const { data, error } = await dbq('materiale N21', supa.from('n21_plat').select('id, tipo, oratore, titolo, capitolo, bsm, temi, plat, aggiornata_il').eq('attivo', true));
-  return (LS.plat = error || !data ? [] : data);
+  if (error || !data) return [];   // non si tiene: la prossima volta si rilegge
+  return (LS.plat = data);
 }
 // Nota Pagine 247 (Ignazio 07/12/2026, «A»): il PLAT intero di una riga (colonna `plat_intero`), letto solo quando la si sceglie in «Basati su una
 // traccia» e tenuto sulla riga (una lettura per traccia per sessione). Colonna vuota, assente o lettura non riuscita → resta il PLAT corto.
@@ -822,7 +823,8 @@ async function leggiPlatIntero(r) {
 async function leggiPrompt() {
   if (LS.prompt) return LS.prompt;
   const { data, error } = await dbq('prompt', supa.from('prompt_templates').select('codice, titolo, categoria, testo, ordine').eq('attivo', true).order('ordine'));
-  return (LS.prompt = error || !data ? [] : data.slice().sort((a, b) => (a.ordine || 0) - (b.ordine || 0)));
+  if (error || !data) return [];   // non si tiene: la prossima volta si rilegge
+  return (LS.prompt = data.slice().sort((a, b) => (a.ordine || 0) - (b.ordine || 0)));
 }
 // Nota Pagine 229: anche nelle schede Prospect, con i prompt del suo momento (MB21Lista.statoPrompt: mai contattato → «Il primo contatto»;
 // no, rimandato o «Non ora» → «Riprendere un no» e «Perché ha detto no»; in corso, dalla nota 230 → «Prepara la telefonata» e «Il primo contatto»).
@@ -889,6 +891,8 @@ function aggiornaRighePrompt(c) {
 }
 // I dati del partner per i segnaposto: si leggono al primo tocco, una volta per scheda (LS.promptDati)
 let PROMPT_AMWAY = null;   // nota 244: partner Amway, squadra e volumi dell'ultima scheda letta (livelloPromptDi)
+// Se una lettura non riesce lancia l'errore (26/12/2026): meglio fermarsi che dare a Claude un prompt senza il momento delicato o senza la storia
+const letteTutte = (...r) => { if (r.some(x => x && x.error)) throw new Error('dati non letti'); };
 async function datiPromptDi(c) {
   if (LS.promptDati && LS.promptDati.id === c.id) { if (LS.promptDati.amway) PROMPT_AMWAY = LS.promptDati.amway; return LS.promptDati.dati; }
   const oggi = MB21Coda.oggiRoma(), adesso = new Date().toISOString();
@@ -897,6 +901,7 @@ async function datiPromptDi(c) {
       dbq('lavoro del contatto', supa.from('contatti').select('lavoro, sesso, compleanno, quello_che_so').eq('id', c.id).maybeSingle()),   // nota 236: anche il sesso (non è nella Lista); nota 253: compleanno e «Quello che so»
       dbq('azioni del contatto', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, senza_ora, note, punti, riflessione').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
     ]);
+    letteTutte(sch, az);
     const contatto = { ...c, ...(sch.data || {}), lavoro: sch.data ? sch.data.lavoro : null, sesso: sch.data ? sch.data.sesso : null }, azioni = az.error ? [] : az.data;
     // nota 249: con i pezzi di «Riprendere la relazione» (categoria, ultimo contatto, contatti recenti, note)
     const dati = { ...MB21Lista.datiPromptProspect({ contatto, azioni, oggi, adesso }), ...MB21Lista.datiRelazione({ contatto, azioni, oggi, adesso }) };
@@ -908,6 +913,7 @@ async function datiPromptDi(c) {
     dbq('squadra', supa.from('squadra').select('partner_id, sponsor_id, nome, data_ingresso')),
     dbq('azioni del partner', supa.from('azioni').select('tipo_azione, modalita, esito, inizio, completata, punti, riflessione, note').eq('contatto_id', c.id).order('inizio', { ascending: false }).limit(30)),
   ]);
+  letteTutte(sch, sq, az);
   const squadra = sq.error ? [] : sq.data || [];
   const p = squadra.length ? MB21Mappa.partnerDellaScheda({ nome: c.nome, codice_amway: sch.data && sch.data.codice_amway }, squadra) : null;
   let volumi = [], traguardo = null;
@@ -917,6 +923,7 @@ async function datiPromptDi(c) {
       // il prossimo traguardo lo salva l'app di chi la usa; lo legge solo l'Admin (regole di `utenti`)
       eAdmin() ? dbq('traguardo del partner', supa.from('utenti').select('prossimo_traguardo').eq('partner_id', p.partner_id).limit(1)) : Promise.resolve({ data: [] }),
     ]);
+    letteTutte(vo, ut);
     volumi = vo.error ? [] : vo.data || [];
     traguardo = !ut.error && ut.data && ut.data[0] ? ut.data[0].prossimo_traguardo : null;
   }
@@ -935,7 +942,7 @@ async function datiPromptDi(c) {
 // Si leggono solo quando si sceglie quel prompt: i volumi del ramo dall'inizio dell'anno di performance (settembre), i Piani Marketing del ramo e i segni
 // del ramo (la stessa lettura della Mappa). Il conto è quello del Check (MB21Check.livelliDelPartner) sul partner_id della scheda: vale anche per chi non
 // usa l'app. Senza file Amway per lui i pezzi restano vuoti e a Claude arrivano come «non noto».
-async function livelloPromptDi(c) {
+async function livelloPromptDi(c, tutto) {   // `tutto`: anche qui una lettura non riuscita ferma («Esporta per Claude», dove il testo non si vede)
   const oggi = MB21Coda.oggiRoma(), mese = Number(oggi.slice(0, 4) + oggi.slice(5, 7));
   const a = PROMPT_AMWAY && PROMPT_AMWAY.id === c.id ? PROMPT_AMWAY : null;
   if (!a || !a.p) return MB21Lista.testiLivello({ volumi: [], lv: null, oggi });
@@ -943,8 +950,9 @@ async function livelloPromptDi(c) {
   const [vo, pm, g] = await Promise.all([
     dbq('volumi del ramo', supa.from('volumi_mese').select('partner_id, mese, vpp, vpg, bonus, al_livello_successivo, dimensioni_gruppo').gte('mese', inizio)),
     dbq('Piani Marketing del ramo', supa.rpc('pm_del_ramo', { da: inizio })),
-    leggiSegniGrezzi().catch(() => null),
+    leggiSegniGrezzi().catch(e => { if (tutto) throw e; return null; }),
   ]);
+  if (tutto) letteTutte(vo, pm);
   let segni = null;
   try { segni = g ? MB21Mappa.segniAl(g, a.p.partner_id, oggi, visto().id) : null; } catch (e) { segni = null; }
   const lv = vo.error ? null : MB21Check.livelliDelPartner({ pid: a.p.partner_id, mese, squadra: a.squadra, volumi: vo.data || [], segni, pm: pm.error ? null : pm.data || [] });
@@ -969,7 +977,8 @@ async function foglioPrompt(c, subito) {
   // con un prompt solo (nota 229, «Il primo contatto») si apre subito, senza elenco
   const scelta = voci.length === 1 || (subito && voci.length) ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
   if (!scelta) return;
-  let dati = datiPerVoce(scelta.voce, await datiPromptDi(c));
+  let dati;
+  try { dati = datiPerVoce(scelta.voce, await datiPromptDi(c)); } catch (e) { return mostraToast('Dati non letti: riprova.'); }
   if (scelta.voce.codice === 'verso_livello') dati = { ...dati, ...await livelloPromptDi(c) };   // nota 244
   // nota 239: ogni [DA COMPILARE] scritto nel prompt è un campo con le sue scelte a tendina (prompt_voci); i prompt senza campi restano come prima
   const { marcato, campi } = MB21Lista.campiPrompt(scelta.voce.testo);
@@ -1219,11 +1228,12 @@ function campiAScelta(posto, voce, campi, dati, pv, c) {
 // al testo copiato (le risposte restano nel database).
 const RISPOSTE_CLAUDE = true;
 const CHIAVE_COPIATO = 'mb21_prompt_copiato';
-async function leggiRisposte(c) {
+async function leggiRisposte(c, tutto) {
   if (!RISPOSTE_CLAUDE) return [];
   if (LS.risposte && LS.risposte.id === c.id) return LS.risposte.righe;
   const { data, error } = await dbq('risposte di Claude', supa.from('claude_risposte')
     .select('id, prompt_codice, prompt_titolo, testo, creata_il').eq('contatto_id', c.id).order('creata_il', { ascending: false }).limit(20));
+  if (tutto && error) throw new Error('risposte non lette');
   const righe = error || !data ? [] : data;
   if (LS.contatto && LS.contatto.id === c.id) LS.risposte = { id: c.id, righe };
   return righe;
@@ -1287,6 +1297,7 @@ function foglioIncolla(c, cp) {
     dimenticaCopiato();
     LS.risposte = null;
     aggiornaRighePrompt(c);   // nota 238
+    if (typeof clLeggi === 'function') clLeggi(true);   // Oggi: «Leggi la risposta», e «Esporta» non la conta più
     chiudi();
     if (!data || !data.id) mostraToast('Risposta salvata nella scheda.');   // se si apre da leggere lo dice già il foglio, senza coprire i tasti
     if (LS.contatto && LS.contatto.id === c.id) { LS.sezione = 'azioni'; disegnaScheda(); }   // la si vede subito, in «Azioni»

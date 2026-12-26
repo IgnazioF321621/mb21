@@ -1019,7 +1019,7 @@
   // la riga «In breve» (l'ultima, anche in grassetto o in un elenco); se manca, le prime 300 lettere tagliate a una parola
   function inBreve(testo) {
     const righe = String(testo || '').split('\n').map(r => r.replace(/[*_#>`]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[-•]\s*/, '')).filter(Boolean);
-    for (let i = righe.length - 1; i >= 0; i--) { const m = righe[i].match(/^in breve\s*:\s*(.+)$/i); if (m) return m[1].trim(); }
+    for (let i = righe.length - 1; i >= 0; i--) { const m = righe[i].match(/^in breve\s*:\s*(.+)$/i); if (m) return m[1].trim(); if (/^in breve\s*:?$/i.test(righe[i]) && righe[i + 1]) return righe[i + 1]; }
     const tutto = righe.join(' ');
     if (tutto.length <= 300) return tutto;
     const t = tutto.slice(0, 300);
@@ -1029,9 +1029,10 @@
   function rispostaHtml(testo) {
     const p = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const b = s => p(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(«])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
-    const righe = String(testo || '').split('\n').map(r => r.trim()), eBreve = r => /^in breve\s*:/i.test(r.replace(/[*_#>`]+/g, '').replace(/^[-•]\s*/, '').trim());
+    const righe = String(testo || '').split('\n').map(r => r.trim()).filter(Boolean), nudo = r => r.replace(/[*_#>`]+/g, '').replace(/^[-•]\s*/, '').trim(), solo = r => /^in breve\s*:?$/i.test(nudo(r));
+    const eBreve = (r, i, l) => /^in breve\s*:/i.test(nudo(r)) || solo(r) || (i > 0 && solo(l[i - 1]));   // anche con il testo sotto, sulla riga dopo
     const breve = righe.some(eBreve) ? `<p class="ri-breve"><b>In breve</b>${p(inBreve(testo))}</p>` : '';
-    return breve + righe.filter(r => r && !eBreve(r) && !/^([-*_]\s*){3,}$/.test(r)).map(r => {
+    return breve + righe.filter((r, i, l) => !eBreve(r, i, l) && !/^([-*_]\s*){3,}$/.test(r)).map(r => {
       const t = r.match(/^#{1,6}\s+(.+)$/) || r.match(/^\*\*([^*]+)\*\*:?$/);
       if (t) return `<h4>${p(t[1].replace(/\*\*/g, ''))}</h4>`;
       const v = r.match(/^[-•*]\s+(.+)$/);
@@ -1149,7 +1150,9 @@
       persona: [g.chi, linea].filter(Boolean).join(', '),
       ruolo: ruolo.join(' · '),
       target, azioni_recenti: recenti, report, fatti,
-      note_scheda: contatto && contatto.note ? String(contatto.note).trim() : '',
+      // 26/12/2026: anche ai Partner arriva che è un momento delicato (mai il motivo)
+      note_scheda: [contatto && contatto.note ? String(contatto.note).trim() : '', contatto && quelloCheSo(contatto.quello_che_so).delicato
+        ? `Momento delicato: prima viene la persona, tono delicato, di lavoro solo se è ${g.lui_lei} a parlarne` : ''].filter(Boolean).join('\n'),
       da_quanto: partner && partner.data_ingresso ? entratoDa(partner.data_ingresso, oggi) : '',
       data_ingresso: partner && partner.data_ingresso ? ggmmaaaa(partner.data_ingresso) : '',
       sponsor: sponsor || '',

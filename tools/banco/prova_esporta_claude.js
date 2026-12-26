@@ -36,5 +36,32 @@ const ora = new Date().toISOString(), vecchia = new Date(Date.now() - 3 * 864000
     assert.match(SQL, /delete from public\.claude_richieste[\s\S]*insert into public\.claude_risposte/);
   });
   await prova('Nell\'archivio nessun indirizzo vero di chat', () => { for (const f of ['pagina-claude.js', 'docs/prepara_contatti.md', 'supabase/migrations/20261226230000_esporta_per_claude.sql']) assert.doesNotMatch(leggi(f), /claude\.ai\/(code|project|chat)\/\w/); });
+  await prova('Un ritorno nell\'app durante una lettura rilegge dopo, non esce', async () => {
+    const m = mondo(); const a = m.ctx.leggi(); await m.ctx.leggi(true); await a; assert.equal(m.letture.filter(t => t === 'claude_richieste').length, 2);
+  });
+  await prova('Un prompt con letture non riuscite non parte: datiPromptDi lancia l\'errore, «Esporta» e «Prepara» lo dicono', async () => {
+    const PL = leggi('pagina-lista.js'), PC = leggi('pagina-claude.js');
+    const pezzo = PL.slice(PL.indexOf('const letteTutte'), PL.indexOf('// Nota Pagine 244 (Ignazio 06/12/2026, «A»): i pezzi'));
+    for (const rotta of ['contatti', 'azioni', 'squadra']) {
+      const q = t => { const c = { then: (s, n) => Promise.resolve(t === rotta ? { data: null, error: {} } : { data: [], error: null }).then(s, n) }; for (const k of ['select', 'eq', 'order', 'limit', 'maybeSingle']) c[k] = () => c; return c; };
+      const ctx = { Promise, Date, Error, LS: {}, PROMPT_AMWAY: null, supa: { from: q }, dbq: (n, p) => p, MB21Coda: { oggiRoma: () => '2026-12-26' }, MB21Lista: { datiPromptProspect: () => ({}), datiRelazione: () => ({}) } };
+      vm.createContext(ctx); vm.runInContext(pezzo + ';this.dati = datiPromptDi;', ctx);
+      await assert.rejects(ctx.dati({ id: 'a', categoria: rotta === 'squadra' ? 'Partner' : 'Prospect' }), /dati non letti/);
+    }
+    assert.match(PC, /leggiRisposte\(c, true\)/); assert.match(PC, /if \(!LS\.plat\) throw/); assert.match(PL, /catch \(e\) \{ return mostraToast\('Dati non letti: riprova\.'\)/);
+  });
+  await prova('Le risposte pronte non si perdono: né con «Ricomincia» né esportando da un altro dispositivo', () => {
+    const PC = leggi('pagina-claude.js'); assert.equal((PC.match(/\.delete\(\)/g) || []).length, 2); assert.equal((PC.match(/\.delete\(\)\.eq\('user_id', [\w.]+\)\.is\('risposta', null\)/g) || []).length, 2);
+    assert.match(PC, /ignoreDuplicates: true/);
+  });
+  await prova('Scrive solo chi ha una chat, e Claude lavora solo per il proprietario della chat', () => {
+    assert.match(SQL, /u\.chat_claude is not null/); const D = leggi('docs/prepara_contatti.md');
+    assert.match(D, /where user_id = '<io>' and risposta is null/); assert.match(D, /and user_id = '<io>' and risposta is null;/);
+  });
+  await prova('Momento delicato anche nei prompt dei Partner, senza il motivo; «In breve» con il testo sotto', () => {
+    const L = require('../../lista.js'), d = L.datiPrompt({ nome: 'Prova', volumi: [], azioni: [], oggi: '2026-12-26', adesso: '2026-12-26T10:00:00Z', contatto: { note: 'Una nota', quello_che_so: { delicato: true, delicato_nota: 'segreto' } } });
+    assert.match(d.note_scheda, /^Una nota\nMomento delicato/); assert.doesNotMatch(d.note_scheda, /segreto/);
+    assert.equal(L.inBreve('# A\nciao\n**In breve:**\n\nPrima chiedi.'), 'Prima chiedi.'); assert.equal(L.rispostaHtml('ciao\n**In breve:**\nPrima chiedi.').split('Prima chiedi').length, 2);
+  });
   console.log(`${ok} prove superate`);
 })().catch(e => { console.error(e); process.exit(1); });

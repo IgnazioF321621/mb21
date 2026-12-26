@@ -8,6 +8,8 @@
 -- Per togliere tutto: drop function public.claude_importa(); drop table public.claude_richieste; alter table public.utenti drop column chat_claude;
 -- ═══════════════════════════════════════════════════════════
 
+alter table public.utenti add column chat_claude text check (chat_claude like 'https://claude.ai/%');
+
 create table public.claude_richieste (
   id            uuid primary key default gen_random_uuid(),
   user_id       uuid not null references public.utenti(id) on delete cascade,
@@ -23,15 +25,15 @@ create table public.claude_richieste (
 
 alter table public.claude_richieste enable row level security;
 
+-- Scrive solo chi ha una chat (la mette l'Admin): il testo di una richiesta lo legge un Claude che può aprire il database
 create policy "claude_richieste_own" on public.claude_richieste
   for all using (user_id = public.utente_corrente())
   with check (user_id = public.utente_corrente()
+    and exists (select 1 from public.utenti u where u.id = claude_richieste.user_id and u.chat_claude is not null)
     and exists (select 1 from public.contatti k where k.id = contatto_id and k.user_id = claude_richieste.user_id));
 
 revoke all on public.claude_richieste from anon;
 grant select, insert, update, delete on public.claude_richieste to authenticated, service_role;
-
-alter table public.utenti add column chat_claude text check (chat_claude like 'https://claude.ai/%');
 
 -- Le risposte pronte passano nelle schede e le richieste si cancellano, tutto insieme: un doppio tocco o due dispositivi non fanno doppioni.
 -- Con i permessi di chi chiama: valgono le regole delle due tabelle.

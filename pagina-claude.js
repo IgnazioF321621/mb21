@@ -4,7 +4,7 @@
 // Si vede solo a chi ha `utenti.chat_claude`, sulla propria giornata. Solo definizioni e un ascolto.
 const FRASE_CLAUDE = 'Prepara i contatti di oggi';
 const MAX_ESPORTA = 10;   // già scelte all'apertura; le altre si aggiungono con un tocco
-const CL = { chi: null, chat: null, il: 0, giorno: null, richieste: [], risposte: [], leggo: false };
+const CL = { chi: null, chat: null, il: 0, giorno: null, richieste: [], risposte: [], corsa: null };
 
 const clPossibile = () => !!ST.utente && !ST.offline && !guardoAltri() && !vediTutti();
 const clAttivo = () => clPossibile() && CL.chi === ST.utente.id && !!CL.chat;
@@ -29,24 +29,27 @@ function clAggiorna() {   // solo la card, il resto della pagina sta fermo
 }
 // Le letture sono piccole: l'indirizzo della chat una volta per sessione, il resto all'apertura di Oggi (non più di una volta al minuto) o tornando nell'app
 async function clLeggi(subito) {
-  if (!clPossibile() || CL.leggo) return;
+  if (CL.corsa) { await CL.corsa; if (!subito) return; }   // chi vuole i dati di adesso rilegge dopo la lettura in corso
+  const mia = CL.corsa = clLeggiOra(subito).catch(() => {});
+  await mia;
+  if (CL.corsa === mia) CL.corsa = null;
+}
+async function clLeggiOra(subito) {
+  if (!clPossibile()) return;
   const io = ST.utente.id, prima = clTastoHtml() + CL.risposte.map(r => r.id);
-  CL.leggo = true;
-  try {
-    if (CL.chi !== io) {
-      const { data, error } = await dbq('chat di Claude', supa.from('utenti').select('chat_claude').eq('id', io).maybeSingle());
-      if (error) return;
-      Object.assign(CL, { chi: io, chat: data && /^https:\/\/claude\.ai\//.test(data.chat_claude || '') ? data.chat_claude : null, il: 0, richieste: [], risposte: [] });
-    }
-    if (!CL.chat || (!subito && CL.giorno === ST.oggi && Date.now() - CL.il < 60000)) return;
-    const [ri, rs] = await Promise.all([
-      dbq('richieste per Claude', supa.from('claude_richieste').select('id, contatto_id, risposta_il, creata_il').eq('user_id', io)),
-      dbq('risposte di oggi', supa.from('claude_risposte').select('id, contatto_id, prompt_titolo, testo, creata_il').eq('user_id', io)
-        .gte('creata_il', MB21Agenda.isoDaRoma(ST.oggi, '00:00')).order('creata_il', { ascending: false }).limit(40)),
-    ]);
-    if (ri.error || rs.error) return;
-    Object.assign(CL, { il: Date.now(), giorno: ST.oggi, richieste: (ri.data || []).filter(clViva), risposte: rs.data || [] });
-  } finally { CL.leggo = false; }
+  if (CL.chi !== io) {
+    const { data, error } = await dbq('chat di Claude', supa.from('utenti').select('chat_claude').eq('id', io).maybeSingle());
+    if (error) return;
+    Object.assign(CL, { chi: io, chat: data && /^https:\/\/claude\.ai\//.test(data.chat_claude || '') ? data.chat_claude : null, il: 0, richieste: [], risposte: [] });
+  }
+  if (!CL.chat || (!subito && CL.giorno === ST.oggi && Date.now() - CL.il < 60000)) return;
+  const [ri, rs] = await Promise.all([
+    dbq('richieste per Claude', supa.from('claude_richieste').select('id, contatto_id, risposta_il, creata_il').eq('user_id', io)),
+    dbq('risposte di oggi', supa.from('claude_risposte').select('id, contatto_id, prompt_titolo, testo, creata_il').eq('user_id', io)
+      .gte('creata_il', MB21Agenda.isoDaRoma(ST.oggi, '00:00')).order('creata_il', { ascending: false }).limit(40)),
+  ]);
+  if (ri.error || rs.error) return;
+  Object.assign(CL, { il: Date.now(), giorno: ST.oggi, richieste: (ri.data || []).filter(clViva), risposte: rs.data || [] });
   if (clTastoHtml() + CL.risposte.map(r => r.id) !== prima) clAggiorna();
 }
 document.addEventListener('visibilitychange', () => {
@@ -69,19 +72,22 @@ async function clRighe(ids) {
   const { data, error } = ids.length ? await dbq('persone per Claude', supa.from('contatti_lista').select(COLONNE_LISTA).in('id', ids)) : { data: [] };
   return error ? null : ids.map(id => (data || []).find(c => c.id === id)).filter(Boolean);
 }
-// Il testo che «Copia» darebbe senza toccare le scelte: quello che non si sa arriva come «non noto»
+// Il testo che «Copia» darebbe senza toccare le scelte: quello che non si sa arriva come «non noto». Qui il testo non si vede: se una lettura
+// non riesce ci si ferma (errore), altrimenti partirebbe senza dirlo un prompt con pezzi mancanti, anche il momento delicato
 async function clTesto(c, voce) {
   let dati = await datiPromptDi(c);
-  if (voce.codice === 'verso_livello') dati = { ...dati, ...await livelloPromptDi(c) };
+  if (voce.codice === 'verso_livello') dati = { ...dati, ...await livelloPromptDi(c, true) };
   dati = datiPerVoce(voce, dati);
   const L = MB21Lista, { marcato } = L.campiPrompt(voce.testo);
   const testo = L.nonNoto(L.riempiPrompt(L.compilaPrompt(marcato, dati), {}));
-  return L.testoDaCopiare(testo, platPerVoce(await leggiPlat(), voce, c), (await leggiRisposte(c))[0] || null, null);
+  const plat = await leggiPlat(), ultima = (await leggiRisposte(c, true))[0] || null;
+  if (!LS.plat) throw new Error('materiale N21 non letto');
+  return L.testoDaCopiare(testo, platPerVoce(plat, voce, c), ultima, null);
 }
 
 async function foglioEsporta() {
   const io = ST.utente.id, [righe, prompt] = await Promise.all([clRighe(clPersone()), leggiPrompt()]);
-  if (!righe) return mostraToast('Persone non caricate: riprova.');
+  if (!righe || !LS.prompt) return mostraToast('Persone non caricate: riprova.');
   const voci = righe.filter(c => c.user_id === io).map(c => {
     const stato = statoPromptDi(c), pr = (stato ? MB21Lista.vociPrompt(prompt, stato) : []).filter(v => !/\[DA INCOLLARE/.test(v.testo));   // niente prompt che aspettano un testo da incollare
     return pr.length ? { c, pr, voce: pr[0], si: false, testo: null } : null;
@@ -113,15 +119,17 @@ async function foglioEsporta() {
     let nuove;
     try {
       const testi = await Promise.all(scelte.map(v => v.testo)), adesso = new Date().toISOString();
-      nuove = scelte.map((v, i) => ({ user_id: io, contatto_id: v.c.id, prompt_codice: v.voce.codice, prompt_titolo: v.voce.titolo, testo: testi[i], creata_il: adesso, risposta: null, risposta_il: null }));
+      nuove = scelte.map((v, i) => ({ user_id: io, contatto_id: v.c.id, prompt_codice: v.voce.codice, prompt_titolo: v.voce.titolo, testo: testi[i], creata_il: adesso }));
     } catch (e) { scelte.forEach(prepara); disegna(); return mostraToast('Dati non letti: riprova.'); }
-    await dbq('togli richieste vecchie', supa.from('claude_richieste').delete().eq('user_id', io).is('risposta', null));
-    const { error } = await dbq('esporta per Claude', supa.from('claude_richieste').upsert(nuove, { onConflict: 'user_id,contatto_id' }).select('id'));
+    // Prima si tolgono quelle senza risposta; una risposta già pronta e non importata (altro dispositivo) resta: ignoreDuplicates non la tocca
+    const vecchie = await dbq('togli richieste vecchie', supa.from('claude_richieste').delete().eq('user_id', io).is('risposta', null));
+    const { error } = vecchie.error ? vecchie : await dbq('esporta per Claude', supa.from('claude_richieste').upsert(nuove, { onConflict: 'user_id,contatto_id', ignoreDuplicates: true }).select('id'));
     if (error) { disegna(); return mostraToast('Non esportate: riprova.'); }
     CL.richieste = nuove.map(r => ({ contatto_id: r.contatto_id, risposta_il: null, creata_il: r.creata_il }));
     chiudi(); clAggiorna(); foglioImporta(copiata);
     const w = window.open(CL.chat, '_blank');   // se il telefono non la apre da sola c'è «Apri la chat» nel foglio
     if (w) try { w.opener = null; } catch (e) {}
+    clLeggi(true);
   };
 }
 
@@ -132,11 +140,13 @@ function foglioImporta(copiata) {
     <button class="primario" id="cl-importa">Importa da Claude</button><button class="link pr-solo" id="cl-copia">Copia la frase</button>
     <div class="pr-sotto"><a class="link" href="${esc(CL.chat)}" target="_blank" rel="noopener">Apri la chat ›</a><button class="link" id="cl-daccapo">Ricomincia</button><button class="link cl-chiudi">Chiudi</button></div>`);
   velo.querySelector('#cl-copia').onclick = () => copiaTesto(FRASE_CLAUDE, 'Frase copiata');
-  velo.querySelector('#cl-daccapo').onclick = async () => {   // si tolgono solo le richieste; le risposte già nelle schede restano
-    if (!await chiediConferma('Ricominciare?', 'Le richieste mandate a Claude si tolgono e si sceglie di nuovo.', 'Ricomincia')) return;
-    const { error } = await dbq('togli richieste per Claude', supa.from('claude_richieste').delete().eq('user_id', ST.utente.id));
+  velo.querySelector('#cl-daccapo').onclick = async () => {   // si tolgono solo le richieste senza risposta; quelle pronte restano da importare
+    if (!await chiediConferma('Ricominciare?', 'Le richieste ancora senza risposta si tolgono e si sceglie di nuovo. Le risposte pronte restano da importare.', 'Ricomincia')) return;
+    const { error } = await dbq('togli richieste per Claude', supa.from('claude_richieste').delete().eq('user_id', ST.utente.id).is('risposta', null));
     if (error) return mostraToast('Non riuscito: riprova.');
-    CL.richieste = []; chiudi(); clAggiorna(); foglioEsporta();
+    await clLeggi(true);
+    chiudi(); clAggiorna();
+    if (CL.richieste.length) foglioImporta(); else foglioEsporta();
   };
   const tasto = velo.querySelector('#cl-importa');
   tasto.onclick = async () => {
