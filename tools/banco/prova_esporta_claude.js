@@ -9,7 +9,7 @@ function mondo({ altro = false, offline = false, chat = 'https://claude.ai/x', r
   const q = t => { letture.push(t); const c = { then: (s, n) => Promise.resolve({ data: tab[t], error: null }).then(s, n) }; for (const k of ['select', 'eq', 'gte', 'order', 'limit', 'in', 'is', 'maybeSingle']) c[k] = () => c; return c; };
   const ctx = { console, Promise, Date, Set, Object, document: { addEventListener() {} }, ST: { utente: { id: 'io' }, offline, oggi: '2026-12-26', risultato: {}, tab: 'altro' }, supa: { from: q }, dbq: (n, p) => p,
     guardoAltri: () => altro, vediTutti: () => false, MB21Agenda: { isoDaRoma: g => g }, elencoDiOggi: () => ({ gruppi: [{ righe: ids.map(contatto_id => ({ contatto_id })) }, { righe: [{ contatto_id: null }] }] }) };
-  vm.createContext(ctx); vm.runInContext(leggi('pagina-claude.js') + ';this.CL = CL; this.tasto = clTastoHtml; this.persone = clPersone; this.leggi = clLeggi; this.di = clRispostaDi;', ctx);
+  vm.createContext(ctx); vm.runInContext(leggi('pagina-claude.js') + ';this.CL = CL; this.tasto = clTastoHtml; this.persone = clPersone; this.leggi = clLeggi; this.di = clRispostaDi; this.manda = clManda; this.richiesta = clRichiestaDi; this.conChat = clConChat;', ctx);
   return { ctx, letture };
 }
 const ora = new Date().toISOString(), vecchia = new Date(Date.now() - 3 * 86400000).toISOString();
@@ -62,6 +62,19 @@ const ora = new Date().toISOString(), vecchia = new Date(Date.now() - 3 * 864000
     const L = require('../../lista.js'), d = L.datiPrompt({ nome: 'Prova', volumi: [], azioni: [], oggi: '2026-12-26', adesso: '2026-12-26T10:00:00Z', contatto: { note: 'Una nota', quello_che_so: { delicato: true, delicato_nota: 'segreto' } } });
     assert.match(d.note_scheda, /^Una nota\nMomento delicato/); assert.doesNotMatch(d.note_scheda, /segreto/);
     assert.equal(L.inBreve('# A\nciao\n**In breve:**\n\nPrima chiedi.'), 'Prima chiedi.'); assert.equal(L.rispostaHtml('ciao\n**In breve:**\nPrima chiedi.').split('Prima chiedi').length, 2);
+  });
+  await prova('Una persona sola: si toglie e si riscrive solo la sua richiesta; le altre restano; i contatti di altri no', async () => {
+    const m = mondo({ richieste: [{ contatto_id: 'b', risposta_il: ora, creata_il: ora }] }); await m.ctx.leggi();
+    assert.equal(m.ctx.richiesta('a'), null); assert.ok(m.ctx.conChat({ id: 'a', user_id: 'io' })); assert.ok(!m.ctx.conChat({ id: 'z', user_id: 'altro' }));
+    const fatti = []; m.ctx.supa.from = t => { const c = { then: (s, n) => Promise.resolve({ data: [], error: null }).then(s, n) }; for (const k of ['select', 'eq', 'gte', 'order', 'limit', 'is', 'delete', 'upsert']) c[k] = (...a) => { if (k !== 'select') fatti.push([k, ...a]); return c; }; return c; };
+    assert.equal(await m.ctx.manda([{ user_id: 'io', contatto_id: 'a', testo: 't' }], 'a'), true);
+    assert.deepEqual(m.ctx.CL.richieste.map(r => r.contatto_id).join(), 'b,a'); assert.ok(m.ctx.richiesta('a'));
+    assert.equal(fatti.slice(0, 4).map(x => x.slice(0, 3).join(' ')).join('|'), 'delete|eq user_id io|is risposta |eq contatto_id a');
+  });
+  await prova('I tasti copiano e basta: chi ha la chat non apre niente e non incolla risposte', () => {
+    const PC = leggi('pagina-claude.js'), PL = leggi('pagina-lista.js'); assert.doesNotMatch(PC, /window\.open|location\.href|href=/);
+    const con = PL.slice(PL.indexOf('if (conChat) {'), PL.indexOf('return foglioImporta(copiata);')); assert.match(con, /copiaSubito\(FRASE_CLAUDE\)/); assert.doesNotMatch(con, /apriClaude/);
+    assert.match(PL, /if \(clConChat\(c\)\) return null;/);
   });
   console.log(`${ok} prove superate`);
 })().catch(e => { console.error(e); process.exit(1); });

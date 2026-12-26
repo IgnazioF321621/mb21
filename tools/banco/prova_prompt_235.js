@@ -49,7 +49,7 @@ prova('Nella scheda: interruttore, riga «Incolla» dopo «Copia», foglio con �
   const pag = leggi('pagina-lista.js');
   assert.match(pag, /^const RISPOSTE_CLAUDE = true;$/m);
   assert.match(pag, /if \(RISPOSTE_CLAUDE\) ricordaCopiato\(c, traccia \? \{ \.\.\.scelta\.voce, titolo: /);   // dalla 246 il titolo ricorda la traccia scelta
-  assert.match(pag, /Incolla la risposta di Claude<small>/);
+  assert.match(pag, /Risposta di Claude<small>/);
   assert.match(pag, /navigator\.clipboard\.readText\(\)/);
   assert.match(pag, /supa\.from\('claude_risposte'\)\s*\.insert\(\{ user_id: c\.user_id, contatto_id: c\.id, prompt_codice: cp\.codice, prompt_titolo: cp\.titolo, testo \}\)/);
   assert.match(pag, /select\('id, prompt_codice, prompt_titolo, testo, creata_il'\)\.eq\('contatto_id', c\.id\)/);

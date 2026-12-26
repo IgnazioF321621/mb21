@@ -1,6 +1,7 @@
 // MB21 · «Esporta per Claude» e «Importa da Claude» in Oggi (Ignazio 26/12/2026: «come già facciamo nelle altre app»).
 // Per tutte le persone di oggi insieme: i prompt vanno nella tabella claude_richieste, Claude li legge dalla chat del progetto e scrive le risposte
-// (docs/prepara_contatti.md), «Importa» le porta nelle schede (rpc claude_importa). Per una persona sola resta «Prepara» (pagina-lista.js).
+// (docs/prepara_contatti.md), «Importa» le porta nelle schede (rpc claude_importa). Per una persona sola «Prepara» (pagina-lista.js) fa lo stesso giro.
+// I tasti copiano la frase e basta: non aprono niente (Ignazio: «l'app sarà già aperta»). Chi non ha la chat resta col copia e incolla.
 // Si vede solo a chi ha `utenti.chat_claude`, sulla propria giornata. Solo definizioni e un ascolto.
 const FRASE_CLAUDE = 'Prepara i contatti di oggi';
 const MAX_ESPORTA = 10;   // già scelte all'apertura; le altre si aggiungono con un tocco
@@ -12,6 +13,8 @@ const clAttivo = () => clPossibile() && CL.chi === ST.utente.id && !!CL.chat;
 const clViva = r => !!r.risposta_il || Date.now() - Date.parse(r.creata_il) < 2 * 86400000;
 const clPronte = () => CL.richieste.filter(r => r.risposta_il).length;
 const clRispostaDi = id => (clAttivo() && CL.giorno === ST.oggi && CL.risposte.find(r => r.contatto_id === id)) || null;
+const clRichiestaDi = id => (clAttivo() && CL.richieste.find(r => r.contatto_id === id)) || null;
+const clConChat = c => clAttivo() && (c.user_id === undefined || c.user_id === ST.utente.id);
 // Le persone dell'elenco di oggi (lo stesso dei Contatti del giorno), una volta sola, senza chi ha già la risposta di oggi
 function clPersone() {
   const e = ST.risultato ? elencoDiOggi() : null;
@@ -105,7 +108,7 @@ async function foglioEsporta() {
     velo.querySelector('#cl-righe').innerHTML = voci.map((v, i) => `<div class="cl-riga"><button class="cl-si" role="checkbox" aria-checked="${v.si}" data-cl-si="${i}"><i>${v.si ? '✓' : ''}</i><b>${esc(v.c.nome)}</b></button>
       ${v.pr.length > 1 ? `<button class="cl-prompt" data-cl-prompt="${i}">${esc(v.voce.titolo)}\u00a0▾</button>` : `<span class="cl-prompt">${esc(v.voce.titolo)}</span>`}</div>`).join('');
     const n = voci.filter(v => v.si).length;
-    tasto.textContent = `Esporta ${n === 1 ? '1 persona' : `${n} persone`} e apri la chat`; tasto.disabled = !n;
+    tasto.textContent = `Esporta ${n === 1 ? '1 persona' : `${n} persone`} · copia per Claude`; tasto.disabled = !n;
     velo.querySelectorAll('[data-cl-si]').forEach(b => { b.onclick = () => { const v = voci[b.dataset.clSi]; v.si = !v.si; if (v.si && !v.testo) prepara(v); disegna(); }; });
     velo.querySelectorAll('[data-cl-prompt]').forEach(b => { b.onclick = async () => {
       const v = voci[b.dataset.clPrompt], s = await sceltaDa('Quale prompt?', v.pr.map(x => ({ etichetta: x.titolo, voce: x })));
@@ -119,35 +122,43 @@ async function foglioEsporta() {
     let nuove;
     scelte.filter(v => !v.testo).forEach(prepara);
     try {
-      const testi = await Promise.all(scelte.map(v => v.testo)), adesso = new Date().toISOString();
-      nuove = scelte.map((v, i) => ({ user_id: io, contatto_id: v.c.id, prompt_codice: v.voce.codice, prompt_titolo: v.voce.titolo, testo: testi[i], creata_il: adesso }));
+      const testi = await Promise.all(scelte.map(v => v.testo));
+      nuove = scelte.map((v, i) => ({ user_id: io, contatto_id: v.c.id, prompt_codice: v.voce.codice, prompt_titolo: v.voce.titolo, testo: testi[i] }));
     } catch (e) { disegna(); return mostraToast('Dati non letti: riprova.'); }
-    // Prima si tolgono quelle senza risposta; una risposta già pronta e non importata (altro dispositivo) resta: ignoreDuplicates non la tocca
-    const vecchie = await dbq('togli richieste vecchie', supa.from('claude_richieste').delete().eq('user_id', io).is('risposta', null));
-    const { error } = vecchie.error ? vecchie : await dbq('esporta per Claude', supa.from('claude_richieste').upsert(nuove, { onConflict: 'user_id,contatto_id', ignoreDuplicates: true }).select('id'));
-    if (error) { disegna(); return mostraToast('Non esportate: riprova.'); }
-    CL.richieste = nuove.map(r => ({ contatto_id: r.contatto_id, risposta_il: null, creata_il: r.creata_il }));
-    chiudi(); clAggiorna(); foglioImporta(copiata);
-    const w = window.open(CL.chat, '_blank');   // se il telefono non la apre da sola c'è «Apri la chat» nel foglio
-    if (w) try { w.opener = null; } catch (e) {}
-    clLeggi(true);
+    if (!await clManda(nuove)) { disegna(); return mostraToast('Non esportate: riprova.'); }
+    chiudi(); foglioImporta(copiata);
   };
+}
+// Scrive le richieste. `solo` = una persona («Prepara»): quelle delle altre restano. Prima si tolgono quelle senza risposta; una risposta già pronta
+// e non importata (altro dispositivo) resta: ignoreDuplicates non la tocca
+async function clManda(nuove, solo) {
+  const adesso = new Date().toISOString();
+  let via = supa.from('claude_richieste').delete().eq('user_id', ST.utente.id).is('risposta', null);
+  if (solo) via = via.eq('contatto_id', solo);
+  const vecchie = await dbq('togli richieste vecchie', via);
+  const { error } = vecchie.error ? vecchie : await dbq('esporta per Claude', supa.from('claude_richieste').upsert(nuove.map(r => ({ ...r, creata_il: adesso })), { onConflict: 'user_id,contatto_id', ignoreDuplicates: true }).select('id'));
+  if (error) return false;
+  const altre = solo ? CL.richieste.filter(r => r.contatto_id !== solo) : [];
+  CL.richieste = [...altre, ...nuove.map(r => ({ contatto_id: r.contatto_id, risposta_il: null, creata_il: adesso }))];
+  clAggiorna(); clLeggi(true);
+  return true;
 }
 
 function foglioImporta(copiata) {
   const n = CL.richieste.length;
-  const { velo, chiudi } = clFoglio(`<h3>Claude prepara ${n === 1 ? '1 persona' : `${n} persone`}</h3><p class="pr-aiuto" id="cl-stato">${copiata ? 'La frase è già copiata.' : clStato()}</p>
-    <ol class="ri-passi"><li>Nella chat del progetto incolla «${FRASE_CLAUDE}» e invia</li><li>Quando Claude ha finito, torna qui</li></ol>
-    <button class="primario" id="cl-importa">Importa da Claude</button><button class="link pr-solo" id="cl-copia">Copia la frase</button>
-    <div class="pr-sotto"><a class="link" href="${esc(CL.chat)}" target="_blank" rel="noopener">Apri la chat ›</a><button class="link" id="cl-daccapo">Ricomincia</button><button class="link cl-chiudi">Chiudi</button></div>`);
-  velo.querySelector('#cl-copia').onclick = () => copiaTesto(FRASE_CLAUDE, 'Frase copiata');
+  const { velo, chiudi } = clFoglio(`<h3>Claude prepara ${n === 1 ? '1 persona' : `${n} persone`}</h3><p class="pr-aiuto" id="cl-stato">${copiata ? 'Copiato: ora si incolla nel progetto.' : clStato()}</p>
+    <ol class="ri-passi"><li>Nella chat del progetto incolla e invia</li><li>Quando Claude ha finito, torna qui e importa</li></ol>
+    <button class="primario" id="cl-importa">Importa da Claude</button><button class="link pr-solo" id="cl-copia">Copia di nuovo</button>
+    <div class="pr-sotto"><button class="link" id="cl-daccapo">Ricomincia</button><button class="link cl-chiudi">Chiudi</button></div>`);
+  velo.querySelector('#cl-copia').onclick = () => copiaTesto(FRASE_CLAUDE, 'Copiato');
   velo.querySelector('#cl-daccapo').onclick = async () => {   // si tolgono solo le richieste senza risposta; quelle pronte restano da importare
-    if (!await chiediConferma('Ricominciare?', 'Le richieste ancora senza risposta si tolgono e si sceglie di nuovo. Le risposte pronte restano da importare.', 'Ricomincia')) return;
+    if (!await chiediConferma('Ricominciare?', 'Le richieste ancora senza risposta si tolgono. Le risposte pronte restano da importare.', 'Ricomincia')) return;
     const { error } = await dbq('togli richieste per Claude', supa.from('claude_richieste').delete().eq('user_id', ST.utente.id).is('risposta', null));
     if (error) return mostraToast('Non riuscito: riprova.');
     await clLeggi(true);
     chiudi(); clAggiorna();
-    if (CL.richieste.length) foglioImporta(); else foglioEsporta();
+    if (LS.contatto && document.getElementById('sezione')) mostraPrompt(LS.contatto);
+    if (CL.richieste.length) foglioImporta(); else if (n > 1) foglioEsporta();
   };
   const tasto = velo.querySelector('#cl-importa');
   tasto.onclick = async () => {
@@ -160,6 +171,9 @@ function foglioImporta(copiata) {
     if (!nuove.length) { velo.querySelector('#cl-stato').textContent = CL.richieste.length ? clStato() : 'Le risposte sono già nelle schede.'; return; }
     LS.risposte = null;
     chiudi(); clAggiorna();
+    if (LS.contatto && document.getElementById('sezione') && nuove.some(r => r.contatto_id === LS.contatto.id)) { LS.sezione = 'azioni'; disegnaScheda(); }   // nella scheda aperta si vede subito
+    const una = nuove.length === 1 && await rigaPerPrompt(nuove[0].contatto_id);
+    if (una) { aggiornaRighePrompt(una); return leggiRisposta(nuove[0], una); }   // una sola: si apre da leggere, pronta per chiamare
     foglioImportate(nuove);
   };
 }

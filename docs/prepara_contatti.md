@@ -1,7 +1,7 @@
 # «Prepara i contatti di oggi»: cosa fa Claude
 
 Ignazio 26/12/2026: «esporta per Claude, importa da Claude», come in Neatnik. In MB21, in Oggi, «Esporta per Claude» scrive nella tabella
-`claude_richieste` un prompt pronto per ogni persona. Poi arriva nella chat del progetto la frase **«Prepara i contatti di oggi»**.
+`claude_richieste` un prompt pronto per ogni persona; «Prepara» → «Copia per Claude» fa lo stesso per una persona sola. Poi arriva nella chat del progetto la frase **«Prepara i contatti di oggi»**.
 
 0. **Di chi è la chat:** si lavora solo per la persona che usa questa chat, mai per le altre. Il suo `id` è quello di `utenti` con
    `chat_claude` = l'indirizzo di questa chat (`select id from utenti where chat_claude = '…'`). Se non esce una riga sola, ci si ferma e lo si dice.
@@ -15,6 +15,10 @@ Ignazio 26/12/2026: «esporta per Claude, importa da Claude», come in Neatnik. 
    `update claude_richieste set risposta = $r$…$r$, risposta_il = now() where id = '…' and user_id = '<io>' and risposta is null;`
    Nessun'altra tabella e nessun altro campo: nelle schede le porta Ignazio con «Importa da Claude».
 4. **Controllare** (con la lettura del punto 1) che non resti nessuna sua richiesta senza risposta e dire: «Pronte N: in MB21 c'è "Importa da Claude"». Le risposte non si ricopiano in chat.
+
+**Se al posto della frase arriva il testo intero di un prompt** (comincia con «Oggi è il …» e ha la riga «Persona:» o «Partner:»), vuol dire la stessa cosa: si cerca tra le richieste
+del punto 1 quella con lo stesso `testo` e si va avanti dal punto 2, solo per quella. Se non c'è, la risposta si scrive in chat e si dice in una riga che
+in MB21 «Prepara» → «Copia per Claude» la fa arrivare da sola nella scheda. Non si creano righe e non si tocca nient'altro.
 
 Le risposte sono dati di persone: mai nell'archivio, in un file, in una pull request o nella memoria del progetto.
 
