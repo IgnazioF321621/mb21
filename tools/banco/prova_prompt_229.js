@@ -121,7 +121,7 @@ prova('Nella scheda: il posto della riga anche per i Prospect; un prompt solo si
   assert.match(pag, /c\.categoria !== 'Partner' && c\.categoria !== 'Archiviato' \? '<span id="prompt-posto"><\/span>' : ''/);   // nota 249: ogni categoria tranne gli Archiviati
   assert.match(pag, /<span id="avvio-posto"><\/span><span id="prompt-posto"><\/span>/);   // Partner: come nella 228
   assert.match(pag, /MB21Lista\.vociPrompt\(await leggiPrompt\(\), statoPromptDi\(c\)\)/);
-  assert.match(pag, /voci\.length === 1 \? \{ voce: voci\[0\] \}/);
+  assert.match(pag, /voci\.length === 1 \|\| \(subito && voci\.length\) \? \{ voce: voci\[0\] \}/);
   assert.match(pag, /select\('codice, titolo, categoria, testo, ordine'\)\.eq\('attivo', true\)/);
 });
 

@@ -28,7 +28,7 @@ prova('Il testo copiato: prompt, ultima risposta (data di Roma e prompt), materi
   assert.ok(t.includes(L.bloccoPlat(plat)) && t.indexOf(L.bloccoPlat(plat)) > t.indexOf('Ultima risposta'));
   assert.ok(t.endsWith('\n\n' + L.RICHIESTA_IN_BREVE));
   // senza risposta e senza materiale: il prompt e la richiesta, niente righe vuote
-  assert.equal(L.testoDaCopiare('Prompt finto', [], null), 'Prompt finto\n\n' + L.RICHIESTA_IN_BREVE);
+  assert.equal(L.testoDaCopiare('Prompt finto', [], null), 'Prompt finto\n\n' + L.REGOLE_RISPOSTA + '\n\n' + L.RICHIESTA_IN_BREVE);
   assert.equal(L.MAX_RISPOSTA, 8000);
 });
 

@@ -1005,6 +1005,16 @@
   // Con «Copia» l'app aggiunge, dopo il prompt, l'ultima risposta salvata su quella persona (solo la riga «In breve», con data e prompt),
   // poi il materiale N21, e in fondo chiede a Claude di chiudere con una riga «In breve:». Il testo dei prompt nel database non cambia.
   const RICHIESTA_IN_BREVE = 'Chiudi la risposta con una riga che comincia con «In breve:» (al massimo 2 frasi), così la salvo nella sua scheda.';
+  // Ignazio 26/12/2026 (specifica «Coach Contatti», §6 e §7): le regole della risposta, una volta sola per tutti i prompt. Le mette l'app con «Copia»
+  const REGOLE_RISPOSTA = `Regole per la risposta:
+- Se i dati qui sopra si contraddicono, dillo all'inizio e segui la strada più prudente (sul lavoro vale sempre la più prudente).
+- Quello che non viene dal materiale segnalo come «mio consiglio»; separa i fatti dalle ipotesi.
+- In fondo, prima dell'ultima riga, elenca in breve le informazioni che mancano.
+- Con un momento delicato: niente lavoro, lutti, salute o feste, se non è la persona a parlarne.
+- Con amici stretti e parenti usa un tono personale e lascia […] dove serve un ricordo che so solo io. Con chi mi conosce poco, di' perché scrivo partendo da un fatto vero.
+- Il nuovo messaggio non deve contraddire quello che ho già scritto. Un messaggio solo, mai una sequenza.
+- Dopo 2 o più tentativi senza risposta consiglia un solo messaggio e poi di aspettare un momento naturale, non un'altra telefonata.
+- Italiano semplice, titoli corti, date GG/MM. Consigli, mai ordini; niente promesse di guadagno né urgenza. Non aggiungere passi che non ho chiesto.`;
   const MAX_RISPOSTA = 8000;   // come il controllo della tabella
   // la riga «In breve» (l'ultima, anche in grassetto o in un elenco); se manca, le prime 300 lettere tagliate a una parola
   function inBreve(testo) {
@@ -1015,12 +1025,25 @@
     const t = tutto.slice(0, 300);
     return t.slice(0, Math.max(t.lastIndexOf(' '), 200)).trim() + '…';
   }
+  // La risposta di Claude da leggere (26/12/2026): «In breve» in cima, titoli, elenchi e grassetti al posto dei segni. Il testo è di fuori: tutto protetto
+  function rispostaHtml(testo) {
+    const p = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const b = s => p(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(«])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
+    const righe = String(testo || '').split('\n').map(r => r.trim()), eBreve = r => /^in breve\s*:/i.test(r.replace(/[*_#>`]+/g, '').replace(/^[-•]\s*/, '').trim());
+    const breve = righe.some(eBreve) ? `<p class="ri-breve"><b>In breve</b>${p(inBreve(testo))}</p>` : '';
+    return breve + righe.filter(r => r && !eBreve(r) && !/^([-*_]\s*){3,}$/.test(r)).map(r => {
+      const t = r.match(/^#{1,6}\s+(.+)$/) || r.match(/^\*\*([^*]+)\*\*:?$/);
+      if (t) return `<h4>${p(t[1].replace(/\*\*/g, ''))}</h4>`;
+      const v = r.match(/^[-•*]\s+(.+)$/);
+      return v ? `<p class="ri-voce">${b(v[1])}</p>` : `<p>${b(r.replace(/^>\s*/, ''))}</p>`;
+    }).join('');
+  }
   const dataRoma = iso => new Date(iso).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric' });
   const bloccoRisposta = r => (r && r.testo ? `Ultima risposta di Claude su questa persona (${dataRoma(r.creata_il)}, «${r.prompt_titolo}»): ${inBreve(r.testo)}` : '');
   // nota 236: le parti [DA COMPILARE] lasciate vuote arrivano a Claude come «non noto» (tutti gli 8 prompt; le [DA INCOLLARE …] restano)
   const nonNoto = testo => String(testo || '').split(DA_COMPILARE).join('non noto');
   // nota 246: con una traccia scelta (`traccia`) al posto del materiale automatico va solo lei
-  const testoDaCopiare = (testo, scelte, ultima, traccia) => [String(testo || ''), bloccoRisposta(ultima), traccia ? bloccoTraccia(traccia) : bloccoPlat(scelte), RICHIESTA_IN_BREVE].filter(Boolean).join('\n\n');
+  const testoDaCopiare = (testo, scelte, ultima, traccia) => [String(testo || ''), bloccoRisposta(ultima), traccia ? bloccoTraccia(traccia) : bloccoPlat(scelte), REGOLE_RISPOSTA, RICHIESTA_IN_BREVE].filter(Boolean).join('\n\n');
   const MESI_PROMPT = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
   const ggmm = iso => (iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) : '');
   const ggmmaaaa = iso => (iso ? ggmm(iso) + '/' + String(iso).slice(0, 4) : '');
@@ -1264,7 +1287,14 @@
   }
   // Il testo per {{note_persona}}: le righe che si sanno, la nota della scheda e l'ultima nota di un'azione, il momento delicato, le domande suggerite.
   // `note`: la parte di prima (nota della scheda — ultima azione), che resta identica quando la scheda non ha niente della 253.
-  function testoQuelloCheSo(c, note) {
+  // `opz` (26/12/2026): `oggi` → accanto al compleanno vicino i giorni che mancano; `senzaMotivo` → del momento delicato solo che c'è, non la nota
+  function giorniAlCompleanno(iso, oggi) {
+    if (!iso || !oggi) return null;
+    const g = a => Date.parse(`${a}-${String(iso).slice(5, 10)}T12:00:00Z`), o = Date.parse(oggi + 'T12:00:00Z'), anno = Number(oggi.slice(0, 4));
+    const n = Math.round(((g(anno) >= o ? g(anno) : g(anno + 1)) - o) / 864e5);
+    return Number.isFinite(n) ? n : null;
+  }
+  function testoQuelloCheSo(c, note, opz = {}) {
     const q = quelloCheSo(c.quello_che_so), scheda = cosaSoDallaScheda(c);
     const so = k => (k === 'famiglia' ? famigliaScritta(q, c.sesso) : COSA_SO_DALLA_SCHEDA.includes(k) ? scheda[k] : q.so[k]) || '';
     const haQualcosa = q.relazione || q.lavoro || q.personalita.length || q.famiglia_stato || q.figli || Object.keys(q.so).length || q.delicato !== null;
@@ -1275,9 +1305,11 @@
     if (RELAZIONI_DA_RIPRESENTARSI[q.relazione]) righe.push(`Forse non si ricorda di me (${RELAZIONI_DA_RIPRESENTARSI[q.relazione]}): meglio partire presentandomi e dicendo da dove ci conosciamo, senza dare per scontato un rapporto`);
     if (q.lavoro) righe.push('Parlare di lavoro: ' + { si: 'sì', se_chiede: `solo se è ${g.lui_lei} a chiederlo`, no: 'no, mai' }[q.lavoro]);
     if (q.personalita.length) righe.push('Personalità (i 4 temperamenti): ' + q.personalita.map((k, i) => nomePersonalita(k, c.sesso) + (q.personalita.length > 1 ? (i ? ' (secondo)' : ' (principale)') : '')).join(', '));
-    for (const [k, nome] of COSA_SO) if (so(k)) righe.push(`${nome}: ${so(k)}`);
+    const mancaAlCompleanno = giorniAlCompleanno(c.compleanno, opz.oggi);
+    const vicino = mancaAlCompleanno === null || mancaAlCompleanno > 30 ? '' : mancaAlCompleanno === 0 ? ' (è oggi)' : mancaAlCompleanno === 1 ? ' (è domani)' : ` (tra ${mancaAlCompleanno} giorni)`;
+    for (const [k, nome] of COSA_SO) if (so(k)) righe.push(`${nome}: ${so(k)}${k === 'compleanno' ? vicino : ''}`);
     if (note) righe.push(note);
-    if (q.delicato) righe.push(`Momento delicato${q.delicato_nota ? ' (' + q.delicato_nota + ')' : ''}: niente lavoro e tono delicato, anche se il lavoro è permesso`);
+    if (q.delicato) righe.push(`Momento delicato${q.delicato_nota && !opz.senzaMotivo ? ' (' + q.delicato_nota + ')' : ''}: niente lavoro e tono delicato, anche se il lavoro è permesso`);
     const mancano = COSA_SO.filter(([k]) => !so(k)).map(x => x[2]);
     if (mancano.length) righe.push('Da scoprire, con domande naturali (suggeriscimene alcune): ' + mancano.join('; '));
     return righe.map(r => '\n- ' + r).join('');
@@ -1296,7 +1328,7 @@
       ultimo_contatto: ultima ? `${ggmmaaaa(giornoRoma(ultima.inizio))}, ${fa} · ${nomeAzione(ultima)} · ${ultima.esito ? 'esito ' + ultima.esito : ultima.completata ? 'fatto' : 'senza esito'}`
         : 'nessun contatto registrato',
       contatti_recenti: passate.slice(0, 5).map(a => [ggmmaaaa(giornoRoma(a.inizio)), nomeAzione(a), a.esito || (a.completata ? 'fatto' : 'senza esito')].join(' · ')).join('; '),
-      note_persona: testoQuelloCheSo(c, [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — ')),   // nota 253
+      note_persona: testoQuelloCheSo(c, [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — '), { oggi }),   // nota 253
     };
   }
   // I dati di una scheda Prospect per i segnaposto. `contatto`: la riga della Lista più `lavoro` · `azioni`: le sue azioni (note, punti, riflessione)
@@ -1318,7 +1350,11 @@
     const prossimoContatto = prossima ? quando(prossima) + (prossima.senza_ora ? ' (senza orario)' : ' alle ' + ora(prossima.inizio)) + ' · ' + (prossima.modalita || prossima.tipo_azione) : '';
     const storia = passate.slice(0, 5).map(a => [ggmm(giornoRoma(a.inizio)), nomeAzione(a), a.esito || (a.completata ? 'fatto' : 'senza esito')].join(' · ')).join('; ');
     const ultimaNota = (passate.find(a => a.note && String(a.note).trim()) || {}).note;
-    const note = [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — ');
+    // Ignazio 26/12/2026: anche qui «Quello che so» (connessione, personalità, parlare di lavoro, momento delicato…), prima solo in «Riprendere la relazione»
+    const note = testoQuelloCheSo(c, [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — '), { oggi, senzaMotivo: true });
+    // i tentativi di fila senza risposta, dal più recente (da 2 in su lo si dice a Claude)
+    const chiamate = passate.filter(a => a.tipo_azione === 'Contatto' && a.esito), primaRisposta = chiamate.findIndex(a => !['No Risposta', 'Telefono spento'].includes(a.esito));
+    const senzaRisposta = primaRisposta < 0 ? chiamate.length : primaRisposta;
     // l'ultimo incontro (un appuntamento, non una telefonata o un messaggio) con i suoi punti da trattare e il feedback
     const incontro = passate.find(a => a.tipo_azione && a.tipo_azione !== 'Contatto');
     const punti = incontro && Array.isArray(incontro.punti) ? incontro.punti.map(p => p && p.t).filter(Boolean) : [];
@@ -1337,7 +1373,7 @@
       contatti_fatti: String(passate.length),
       // nota 234 (Ignazio 03/12/2026): la riga intera, in ordine: esito e sua data · quante volte · «Non ora» e data di rientro; il pezzo che manca non compare
       com_e_andata: [ultimoEsito ? ultimoEsito.esito + ' il ' + quando(ultimoEsito) : '',
-        passate.length ? 'contattat' + g.o_a + ' ' + passate.length + (passate.length === 1 ? ' volta' : ' volte') : '', nonOra].filter(Boolean).join(' · '),
+        passate.length ? 'contattat' + g.o_a + ' ' + passate.length + (passate.length === 1 ? ' volta' : ' volte') : '', senzaRisposta > 1 ? `ultimi ${senzaRisposta} tentativi senza risposta` : '', nonOra].filter(Boolean).join(' · '),
       storia, note, ultimo_incontro: ultimoIncontro, motivo_no: motivo ? motivo.risposta : '', prossimo_contatto: prossimoContatto,
     };
   }
@@ -1397,7 +1433,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { rispostaHtml, REGOLE_RISPOSTA, giorniAlCompleanno, DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, fasciaDi, prossimaAzione, fasciaProssima, fraseProssima, lettereElenco, contaFasce, daRiprendere, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, motivoDoppione, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

@@ -883,6 +883,7 @@ async function foglioPromptDi(contattoId) {
 }
 // dopo «Copia» e dopo «Salva nella scheda»: la riga si aggiorna dove si vede (compare o sparisce «Incolla la risposta di Claude»)
 function aggiornaRighePrompt(c) {
+  document.querySelectorAll('[data-rt-prepara]').forEach(b => { if (b.dataset.rtPrepara === c.id) b.querySelector('span').textContent = rtPreparaTesto(c.id); });   // Oggi
   mostraPrompt(c);
   document.querySelectorAll('[data-prompt-posto]').forEach(p => { if (p.dataset.promptPosto === c.id) rigaPromptIn(p, c, false); });
 }
@@ -949,12 +950,23 @@ async function livelloPromptDi(c) {
   const lv = vo.error ? null : MB21Check.livelliDelPartner({ pid: a.p.partner_id, mese, squadra: a.squadra, volumi: vo.data || [], segni, pm: pm.error ? null : pm.data || [] });
   return MB21Lista.testiLivello({ volumi: a.volumi, lv, oggi });
 }
-async function foglioPrompt(c) {
+// Da Oggi (26/12/2026): il primo prompt del suo momento già aperto, senza elenco («‹ Altri prompt» resta); con un prompt già copiato, la risposta da incollare
+async function preparaDi(contattoId) {
+  const c = await rigaPerPrompt(contattoId);
+  if (!c) return mostraToast('Prompt non caricati: riprova.');
+  const cp = copiatoDi(c);
+  if (cp) return foglioIncolla(c, cp);
+  const stato = statoPromptDi(c), voci = stato ? MB21Lista.vociPrompt(await leggiPrompt(), stato) : [];
+  if (!voci.length) return mostraToast('Per questa persona adesso non ci sono prompt');
+  return foglioPrompt(c, c.categoria !== 'Partner');
+}
+async function foglioPrompt(c, subito) {
   const voci = MB21Lista.vociPrompt(await leggiPrompt(), statoPromptDi(c));
   // con un prompt solo (nota 229, «Il primo contatto») si apre subito, senza elenco
-  const scelta = voci.length === 1 ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
+  const scelta = voci.length === 1 || (subito && voci.length) ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
   if (!scelta) return;
   let dati = await datiPromptDi(c);
+  if (scelta.voce.codice === 'perche_no') dati = { ...dati, note: String(dati.note || '').replace(/\n- Da scoprire,[^\n]*/, '') };   // qui si rilegge un incontro: niente domande da suggerire
   if (scelta.voce.codice === 'verso_livello') dati = { ...dati, ...await livelloPromptDi(c) };   // nota 244
   // nota 239: ogni [DA COMPILARE] scritto nel prompt è un campo con le sue scelte a tendina (prompt_voci); i prompt senza campi restano come prima
   const { marcato, campi } = MB21Lista.campiPrompt(scelta.voce.testo);
@@ -971,8 +983,8 @@ async function foglioPrompt(c) {
     + (daIncollare ? ` ${daIncollare === 1 ? 'Una parte da incollare' : daIncollare + ' parti da incollare'} (tra parentesi quadre): qui o dopo, in Claude.` : '');
   // nota 246: la riga 📚 dice cosa entra con «Copia»: la traccia scelta, se c'è, se no il materiale automatico di sempre
   let traccia = null;
-  const rigaPlat = () => (traccia ? `📚 Con «Copia» imposto tutto su: ${esc(MB21Lista.nomeTraccia(traccia))}`
-    : `📚 Con «Copia» aggiungo il materiale N21: ${plat.map(r => esc(r.oratore + ' «' + (r.tipo === 'libro' && r.capitolo ? r.titolo + ', ' + r.capitolo : r.titolo) + '»')).join(' · ')}`);
+  const rigaPlat = () => (traccia ? `📚 Con la copia imposto tutto su: ${esc(MB21Lista.nomeTraccia(traccia))}`
+    : `📚 Con la copia aggiungo il materiale N21: ${plat.map(r => esc(r.oratore + ' «' + (r.tipo === 'libro' && r.capitolo ? r.titolo + ', ' + r.capitolo : r.titolo) + '»')).join(' · ')}`);
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>${ic('lampo')} ${esc(scelta.voce.titolo)}</h3>
@@ -981,7 +993,7 @@ async function foglioPrompt(c) {
     <textarea class="pr-testo" id="pr-testo" rows="14"${pv ? ' hidden' : ''}>${esc(testo)}</textarea>
     <div id="pr-traccia"></div>
     <p class="pr-plat" id="pr-plat"${plat.length ? '' : ' hidden'}>${rigaPlat()}</p>
-    <button class="primario" id="pr-copia">${ic('copia')} Copia</button><div class="pr-sotto">${voci.length > 1 ? '<button class="link" id="pr-altri">‹ Altri prompt</button>' : '<span></span>'}<button class="link" id="pr-chiudi">Chiudi</button></div></div>`;
+    <button class="primario" id="pr-claude">${ic('copia')} Copia e apri Claude</button><button class="link pr-solo" id="pr-copia">Copia soltanto</button><div class="pr-sotto">${voci.length > 1 ? '<button class="link" id="pr-altri">‹ Altri prompt</button>' : '<span></span>'}<button class="link" id="pr-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
   const chiudi = () => velo.remove();
   velo.onclick = e => { if (e.target === velo) chiudi(); };
@@ -1003,19 +1015,44 @@ async function foglioPrompt(c) {
     t.hidden = aperto; velo.querySelector('#pr-campi').hidden = !aperto;
     velo.querySelector('#pr-intero').textContent = aperto ? 'Vedi il testo intero ›' : '‹ Torna alle scelte';
   };
-  velo.querySelector('#pr-copia').onclick = async () => {
-    if (pv && t.hidden) t.value = MB21Lista.riempiPrompt(compilato, sc.valori());   // nota 239: le scelte delle tendine al posto dei campi
-    // con il materiale N21 il testo copiato è più lungo del riquadro: se il telefono non lascia copiare, si apre il foglio con tutto il testo
-    // nota 235: dopo il prompt l'ultima risposta salvata («In breve») e, in fondo, la richiesta della riga «In breve:»
-    // nota 236: le parti [DA COMPILARE] lasciate vuote diventano «non noto»
+  // il testo da copiare, con le scelte delle tendine (nota 239), «non noto» (236), l'ultima risposta e la richiesta di «In breve» (235), la traccia (246)
+  const pronto = () => {
+    if (pv && t.hidden) t.value = MB21Lista.riempiPrompt(compilato, sc.valori());
     const scritto = MB21Lista.nonNoto(t.value);
-    if (traccia && traccia.plat_intero === undefined) await leggiPlatIntero(traccia);   // nota 247: «Copia» toccato prima che arrivasse
-    // nota 246: con una traccia scelta va solo lei (Ignazio, «A»), e la risposta da incollare la ricorda nel titolo
     const daCopiare = RISPOSTE_CLAUDE ? MB21Lista.testoDaCopiare(scritto, plat, ultima, traccia) : MB21Lista.conPlat(scritto, plat, traccia);
+    return daCopiare;
+  };
+  const copiato = () => {
     if (RISPOSTE_CLAUDE) ricordaCopiato(c, traccia ? { ...scelta.voce, titolo: `${scelta.voce.titolo} · con «${traccia.tipo === 'libro' && traccia.capitolo ? traccia.capitolo : traccia.titolo}»` } : scelta.voce);
-    if (await copiaTesto(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t.value && !t.hidden ? t : null, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
     if (RISPOSTE_CLAUDE) aggiornaRighePrompt(c);   // nota 238: anche nel foglio dell'impegno e nella pagina della persona
   };
+  // Ignazio 26/12/2026 («miglioro il copia e incolla»): un tocco copia e apre Claude; qui resta già aperto il foglio che aspetta la risposta.
+  // La copia è immediata (copiaSubito) perché la pagina passa in secondo piano; se il telefono non lascia, Claude non si apre e si copia come prima.
+  const aspetta = () => { const cp = copiatoDi(c); chiudi(); if (cp && !soloLettura()) foglioIncolla(c, cp); };
+  velo.querySelector('#pr-claude').onclick = async () => {
+    if (traccia && traccia.plat_intero === undefined) { await leggiPlatIntero(traccia); return mostraToast('La traccia è pronta: tocca di nuovo.'); }
+    const testo = pronto();
+    if (copiaSubito(testo)) { apriClaude(); copiato(); return aspetta(); }
+    if (await copiaTesto(testo, 'Prompt copiato: ora apri Claude')) { copiato(); aspetta(); }
+  };
+  velo.querySelector('#pr-copia').onclick = async () => {
+    if (traccia && traccia.plat_intero === undefined) await leggiPlatIntero(traccia);   // nota 247: «Copia» toccato prima che arrivasse
+    const daCopiare = pronto();
+    if (await copiaTesto(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t.value && !t.hidden ? t : null, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
+    copiato();
+  };
+}
+const CLAUDE_NUOVA = 'https://claude.ai/new';   // una chat nuova; il testo non va mai nell'indirizzo (ci sono dati di persone)
+const apriClaude = () => window.open(CLAUDE_NUOVA, '_blank', 'noopener');
+// Copia senza attese, dentro il tocco: serve quando subito dopo si apre un'altra app. true se è riuscita
+function copiaSubito(testo) {
+  const t = document.createElement('textarea');
+  t.value = testo; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px';
+  document.body.appendChild(t);
+  let ok = false;
+  try { t.focus({ preventScroll: true }); t.select(); t.setSelectionRange(0, testo.length); ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  t.remove();
+  return ok;
 }
 
 // ── Nota Pagine 246 (Ignazio 07/12/2026, «A»: nel prompt va solo la traccia scelta): «Basati su una traccia» ──
@@ -1097,7 +1134,7 @@ function campiAScelta(posto, voce, campi, dati, pv, c) {
   const disegna = () => {
     posto.innerHTML = st.map(f => {
       const vv = vociDi(f);
-      const riga = `<input class="pr-scrivi" data-pr-scrivi="${f.n}" maxlength="${L.MAX_VOCE * 2}" autocomplete="off" placeholder="Scrivi qui" value="${esc(f.scritto)}">`;
+      const riga = `<input class="pr-scrivi" data-pr-scrivi="${f.n}" maxlength="${/parole esatte/.test(f.campo) ? 600 : L.MAX_VOCE * 2}" autocomplete="off" placeholder="Scrivi qui" value="${esc(f.scritto)}">`;
       if (!vv.length) return `<div class="campo pr-campo"><label>${esc(f.etichetta)}</label>${riga}</div>`;
       f.scelte = f.scelte.filter(x => vv.some(v => v.testo === x));
       const sunto = [...f.scelte, f.scrivo && f.scritto.trim() ? '«' + f.scritto.trim() + '»' : ''].filter(Boolean);
@@ -1210,44 +1247,60 @@ function foglioIncolla(c, cp) {
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>↩︎ Risposta di Claude</h3>
-    <p class="pr-aiuto">Per ${esc(c.nome)} · «${esc(cp.titolo)}» · ${esc(quandoCopiato(cp.il))}. Tocca «Incolla» oppure incolla nel riquadro.</p>
-    <button class="primario" id="ri-incolla" style="margin-bottom:10px">Incolla</button>
-    <textarea class="pr-testo" id="ri-testo" rows="9" placeholder="Qui la risposta di Claude"></textarea>
-    <button class="primario" id="ri-salva">Salva nella scheda</button>
-    <div class="pr-sotto"><span></span><button class="link" id="ri-chiudi">Chiudi</button></div></div>`;
+    <p class="pr-aiuto">Per ${esc(c.nome)} · «${esc(cp.titolo)}» · ${esc(quandoCopiato(cp.il))}. </p>
+    <ol class="ri-passi"><li>In Claude incolla e invia</li><li>Copia la sua risposta</li><li>Torna qui e tocca il tasto</li></ol>
+    <button class="primario" id="ri-incolla">Incolla e salva</button>
+    <textarea class="pr-testo" id="ri-testo" rows="5" placeholder="Oppure incolla qui la risposta"></textarea>
+    <button class="primario" id="ri-salva" hidden>Salva nella scheda</button>
+    <div class="pr-sotto"><button class="link" id="ri-claude">Apri Claude ›</button><button class="link" id="ri-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
   const chiudi = () => velo.remove();
   const t = velo.querySelector('#ri-testo');
   velo.onclick = e => { if (e.target === velo) chiudi(); };
   velo.querySelector('#ri-chiudi').onclick = chiudi;
+  velo.querySelector('#ri-claude').onclick = apriClaude;
   velo.querySelector('#ri-incolla').onclick = async () => {
     try {
       const testo = await navigator.clipboard.readText();
       if (!testo || !testo.trim()) return mostraToast('Negli appunti non c\'è testo: copia la risposta in Claude.');
-      t.value = testo;
-    } catch (e) { t.focus(); mostraToast('Tieni premuto nel riquadro e scegli «Incolla».'); }
+      if (testo.includes(MB21Lista.RICHIESTA_IN_BREVE)) return mostraToast('Negli appunti c\'è ancora il prompt: copia la risposta di Claude.');
+      t.value = testo; t.oninput();
+    } catch (e) { t.focus(); return mostraToast('Tieni premuto nel riquadro e scegli «Incolla».'); }
+    salva();
   };
-  velo.querySelector('#ri-salva').onclick = async () => {
+  // incollando a mano nel riquadro compare «Salva nella scheda»
+  t.oninput = () => { velo.querySelector('#ri-salva').hidden = !t.value.trim(); };
+  let staSalvando = false;
+  const salva = async () => {
+    if (staSalvando) return;
     const testo = t.value.trim();
     if (!testo) return mostraToast('Incolla prima la risposta di Claude.');
     if (testo.length > MB21Lista.MAX_RISPOSTA) return mostraToast('Troppo lunga: al massimo 8.000 caratteri.');
-    const { error } = await dbq('salva risposta di Claude', supa.from('claude_risposte')
-      .insert({ user_id: c.user_id, contatto_id: c.id, prompt_codice: cp.codice, prompt_titolo: cp.titolo, testo }));
+    if (testo.includes(MB21Lista.RICHIESTA_IN_BREVE)) return mostraToast('Questo è il prompt: qui va la risposta di Claude.');
+    staSalvando = true;
+    const { data, error } = await dbq('salva risposta di Claude', supa.from('claude_risposte')
+      .insert({ user_id: c.user_id, contatto_id: c.id, prompt_codice: cp.codice, prompt_titolo: cp.titolo, testo }).select('id').single());
+    staSalvando = false;
     if (error) return mostraToast('Non salvata: riprova.');
     dimenticaCopiato();
     LS.risposte = null;
     aggiornaRighePrompt(c);   // nota 238
     chiudi();
-    mostraToast('Risposta salvata nella scheda.');
+    if (!data || !data.id) mostraToast('Risposta salvata nella scheda.');   // se si apre da leggere lo dice già il foglio, senza coprire i tasti
     if (LS.contatto && LS.contatto.id === c.id) { LS.sezione = 'azioni'; disegnaScheda(); }   // la si vede subito, in «Azioni»
+    if (data && data.id) leggiRisposta({ id: data.id, prompt_titolo: cp.titolo, testo, creata_il: new Date().toISOString() }, c);   // 26/12: e si legge, pronta per chiamare
   };
+  velo.querySelector('#ri-salva').onclick = salva;
 }
-function leggiRisposta(r) {
+// `c` (26/12/2026): appena salvata, con il nome e «Chiama» in fondo, senza passare dalla scheda
+function leggiRisposta(r, c) {
+  const tel = c ? numeroDaChiamare(c.telefono) : '';
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>✦ Claude · ${esc(r.prompt_titolo)}</h3>
-    <p class="pr-aiuto">${esc(quandoNota(r.creata_il))}</p>
-    <div class="riquadro" style="white-space:pre-wrap;max-height:60vh;overflow:auto">${esc(r.testo)}</div>
+    <p class="pr-aiuto">${c ? esc(c.nome) + ' · salvata nella scheda' : esc(quandoNota(r.creata_il))}</p>
+    <div class="ri-testo">${MB21Lista.rispostaHtml(r.testo)}</div>
+    ${tel ? contattaHtml(c.telefono) : ''}
     <div class="pr-sotto">${soloLettura() ? '<span></span>' : `<button class="link" id="ri-elimina" style="color:var(--rosso)">Elimina</button>`}<button class="link" id="ri-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
   const chiudi = () => velo.remove();
@@ -1263,7 +1316,7 @@ async function eliminaRisposta(r) {
   if (error) return mostraToast('Non eliminata: riprova.');
   LS.risposte = null;
   mostraToast('Risposta eliminata.');
-  sezioneAzioni();
+  if (LS.contatto && document.getElementById('sezione')) sezioneAzioni();
 }
 
 function disegnaScheda() {
