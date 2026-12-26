@@ -47,7 +47,7 @@
       else if (/^Ritenuta Prev/i.test(nome)) v.rit_previdenza -= c;
       else if (/^Ritenuta/i.test(nome)) v.rit_acconto -= c;
       else if (/^I\.?V\.?A/i.test(nome)) v.iva += c;
-      else if (importi != null) v.rettifiche += c;   // dopo il totale dei bonus: «Bonus Vari», ricalcoli, addebiti
+      else if (importi != null || /^Bonus Vari/i.test(nome)) v.rettifiche += c;   // ricalcoli e addebiti; nei mesi senza bonus il totale dei bonus manca
       else {
         const b = BONUS.find(([, re]) => re.test(nome));
         v[b ? b[0] : 'altri'] += c; somma += c;
