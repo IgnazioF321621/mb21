@@ -5,7 +5,7 @@
 (function (radice) {
   const TITOLARE = 'Ignazio Fiorito';
   const CONTATTO = 'ignazio.f@me.com';
-  const VERSIONE = '2026-10-04';   // salvata con l'«accetto» (dati dell'account: privacy_versione, privacy_accettata_il)
+  const VERSIONE = '2026-12-26';   // salvata con l'«accetto» (dati dell'account: privacy_versione, privacy_accettata_il)
 
   // Ogni sezione: titolo e righe. Una riga che comincia con «• » è una voce di elenco.
   const SEZIONI = [
@@ -15,7 +15,8 @@
       '• I tuoi: nome e cognome, email, telefono, codice Amway, foto (se la metti), password (la custodisce il sistema di accesso, in forma cifrata: nessuno la legge).',
       '• Quello che scrivi nell\'app: contatti, azioni, appuntamenti, note, obiettivi, il tuo «Perché iniziare», i libri letti, le risposte del Training.',
       '• Come usi l\'app: per esempio quando sei entrato l\'ultima volta.',
-      '• I punti e i volumi del file Amway del mese, quando l\'Admin lo carica.']},
+      '• I punti e i volumi del file Amway del mese, quando l\'Admin lo carica.',
+      '• Gli importi dei tuoi bonus Amway, se carichi l\'EBS: il file si legge sul tuo dispositivo e non si salva, restano solo gli importi.']},
     { titolo: 'I dati delle persone che inserisci', righe: [
       'Nella tua Lista Nomi metti dati di altre persone: nome, telefono, professione, città, fascia d\'età, note. Sono dati loro, non tuoi: conviene inserire soltanto persone che conosci e usarli per il tuo lavoro in MB21.',
       'Se importi la rubrica, il file si legge sul tuo telefono e niente si salva finché non tocchi «Salva». Si salva soltanto quello che confermi.']},
