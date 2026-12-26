@@ -96,7 +96,7 @@ async function foglioEsporta() {
   voci.forEach((v, i) => { v.si = i < MAX_ESPORTA; });
   // I testi si preparano mentre si guarda l'elenco, uno per volta: al tocco sono quasi sempre pronti
   let fila = Promise.resolve();
-  const prepara = v => { const voce = v.voce; v.testo = fila = fila.catch(() => {}).then(() => clTesto(v.c, voce)); v.testo.catch(() => {}); };
+  const prepara = v => { const voce = v.voce, mio = v.testo = fila = fila.catch(() => {}).then(() => clTesto(v.c, voce)); mio.catch(() => { if (v.testo === mio) v.testo = null; }); };   // non riuscito: si rifà al tocco
   voci.filter(v => v.si).forEach(prepara);
   const { velo, chiudi } = clFoglio(`<h3>Esporta per Claude</h3><p class="pr-aiuto">Le persone di oggi, ognuna con il prompt adatto al suo momento. Si può togliere chi non serve o cambiare il prompt.</p>
     <div id="cl-righe"></div><button class="primario" id="cl-esporta"></button><div class="pr-sotto"><span></span><button class="link cl-chiudi">Chiudi</button></div>`);
@@ -117,10 +117,11 @@ async function foglioEsporta() {
     const scelte = voci.filter(v => v.si), copiata = copiaSubito(FRASE_CLAUDE);
     tasto.disabled = true; tasto.textContent = 'Preparo…';
     let nuove;
+    scelte.filter(v => !v.testo).forEach(prepara);
     try {
       const testi = await Promise.all(scelte.map(v => v.testo)), adesso = new Date().toISOString();
       nuove = scelte.map((v, i) => ({ user_id: io, contatto_id: v.c.id, prompt_codice: v.voce.codice, prompt_titolo: v.voce.titolo, testo: testi[i], creata_il: adesso }));
-    } catch (e) { scelte.forEach(prepara); disegna(); return mostraToast('Dati non letti: riprova.'); }
+    } catch (e) { disegna(); return mostraToast('Dati non letti: riprova.'); }
     // Prima si tolgono quelle senza risposta; una risposta già pronta e non importata (altro dispositivo) resta: ignoreDuplicates non la tocca
     const vecchie = await dbq('togli richieste vecchie', supa.from('claude_richieste').delete().eq('user_id', io).is('risposta', null));
     const { error } = vecchie.error ? vecchie : await dbq('esporta per Claude', supa.from('claude_richieste').upsert(nuove, { onConflict: 'user_id,contatto_id', ignoreDuplicates: true }).select('id'));
