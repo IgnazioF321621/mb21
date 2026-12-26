@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
 let ok = 0; const prova = async (n, f) => { await f(); ok++; console.log('OK ', n); };
-const SQL = leggi('supabase/migrations/20261226230000_esporta_per_claude.sql');
+const SQL = leggi('supabase/migrations/20261226214759_esporta_per_claude.sql');
 function mondo({ altro = false, offline = false, chat = 'https://claude.ai/x', richieste = [], risposte = [], ids = ['a', 'b', 'a'] } = {}) {
   const letture = [], tab = { utenti: { chat_claude: chat }, claude_richieste: richieste, claude_risposte: risposte };
   const q = t => { letture.push(t); const c = { then: (s, n) => Promise.resolve({ data: tab[t], error: null }).then(s, n) }; for (const k of ['select', 'eq', 'gte', 'order', 'limit', 'in', 'is', 'maybeSingle']) c[k] = () => c; return c; };
@@ -35,7 +35,7 @@ const ora = new Date().toISOString(), vecchia = new Date(Date.now() - 3 * 864000
     assert.match(SQL, /grant select, insert, update, delete on public\.claude_richieste to authenticated, service_role/); assert.match(SQL, /revoke execute on function public\.claude_importa\(\) from public, anon/);
     assert.match(SQL, /delete from public\.claude_richieste[\s\S]*insert into public\.claude_risposte/);
   });
-  await prova('Nell\'archivio nessun indirizzo vero di chat', () => { for (const f of ['pagina-claude.js', 'docs/prepara_contatti.md', 'supabase/migrations/20261226230000_esporta_per_claude.sql']) assert.doesNotMatch(leggi(f), /claude\.ai\/(code|project|chat)\/\w/); });
+  await prova('Nell\'archivio nessun indirizzo vero di chat', () => { for (const f of ['pagina-claude.js', 'docs/prepara_contatti.md', 'supabase/migrations/20261226214759_esporta_per_claude.sql']) assert.doesNotMatch(leggi(f), /claude\.ai\/(code|project|chat)\/\w/); });
   await prova('Un ritorno nell\'app durante una lettura rilegge dopo, non esce', async () => {
     const m = mondo(); const a = m.ctx.leggi(); await m.ctx.leggi(true); await a; assert.equal(m.letture.filter(t => t === 'claude_richieste').length, 2);
   });
