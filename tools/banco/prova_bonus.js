@@ -65,8 +65,8 @@ prova('l\'anno: mesi mancanti, totali, quota e mesi che restano dopo l\'ultimo c
 
 const ctx = { console, MB21Ebs: EBS, ST: {}, esc: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
 vm.createContext(ctx);
-vm.runInContext(SRC + '\nthis.m = { BO, boObiettivo, boBarre, boVoci, boDettaglio, boTabella, boConfronto, boEuro };', ctx);
-const { BO, boObiettivo, boBarre, boVoci, boDettaglio, boTabella, boConfronto } = ctx.m;
+vm.runInContext(SRC + '\nthis.m = { BO, boObiettivo, boBarre, boVoci, boDettaglio, boTabella, boConfronto, boMedia, boEuro };', ctx);
+const { boMedia, BO, boObiettivo, boBarre, boVoci, boDettaglio, boTabella, boConfronto } = ctx.m;
 prova('la pagina: obiettivo, barre, voci, tabella e anni; il mese sotto zero in rosso, quello che manca col trattino', () => {
   const righe = [M('2030-12-01', 1500.5), M('2031-01-01', 100, { altri: 5, altri_nomi: '<b>Nuovo', incassato: 105 }), M('2031-02-01', 0, { rettifiche: -20, incassato: -20 })];
   Object.assign(BO, { righe, anno: 2031, mese: 1 });
@@ -79,6 +79,13 @@ prova('la pagina: obiettivo, barre, voci, tabella e anni; il mese sotto zero in 
   assert.match(b, /bo-barre"/); assert.match(boBarre(EBS.anno([M('2031-01-01', 0), M('2031-02-01', 1234)], 2031)), /bo-barre lunghi".*<span>0<\/span><i style.*<span>1234<\/span>/s);   // zero non è rosso
   const t = boTabella([2030, 2031]); assert.match(t, /class="g5" data-bo-mese="2030-11"[^>]*>1501</); assert.match(t, /class="bo-neg" data-bo-mese="2031-1"/); assert.equal(t.match(/class="manca"/g).length, 21);
   assert.match(boConfronto([2030, 2031]), /data-bo-anno="2031" class="scelto".*data-bo-anno="2030"/s);
+});
+prova('la media al mese: incassato diviso i mesi caricati, con l\'anno prima accanto', () => {
+  BO.righe = [M('2030-12-01', 90), M('2031-01-01', 100), M('2031-02-01', 0, { rettifiche: -20, incassato: -20 }), M('2031-04-01', 21)];
+  const h = boMedia(EBS.anno(BO.righe, 2031));
+  assert.match(h, /Media al mese nel 2031.*>33<small>,67 €.*su 3 mesi con l'EBS.*nel 2030: 90,00 €, su 1 mese</s);
+  assert.doesNotMatch(boMedia(EBS.anno(BO.righe, 2030)), /nel 2029/);
+  assert.match(boConfronto([2031]), /media 34 € al mese su 3 mesi · premio netto 121 €/); assert.equal(EBS.somma([]).media, 0);
 });
 prova('la pagina vuota dice di chi mancano gli EBS', () => {
   const c = { ...ctx, guardoAltri: () => true, nomeVisto: () => 'Persona Finta', o5Primo: n => n.split(' ')[0], html: '' };

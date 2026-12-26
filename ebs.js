@@ -66,10 +66,11 @@
     const tutti = r.premio + r.rsc + r.bronze + r.csi + (r.altri || 0), rit = r.rit_acconto + r.rit_previdenza;
     return euro(cent(r.premio) - cent(tutti > 0 ? rit * r.premio / tutti : rit));
   }
-  // La somma di più mesi, con il premio netto e quanti sono
+  // La somma di più mesi, con il premio netto, la media al mese e quanti sono
   function somma(mesi) {
     const t = { mesi: mesi.length, netto: euro(mesi.reduce((n, r) => n + cent(netto(r)), 0)) };
     CAMPI.forEach(k => { t[k] = euro(mesi.reduce((n, r) => n + cent(r[k]), 0)); });
+    t.media = mesi.length ? euro(cent(t.incassato) / mesi.length) : 0;   // incassato medio, solo sui mesi caricati
     t.altri_nomi = [...new Set(mesi.map(r => r.altri_nomi).filter(Boolean))].join(', ') || null;
     return t;
   }
