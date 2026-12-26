@@ -431,6 +431,10 @@
   .pr-plat { font-size: 13px; color: var(--grigio); margin: -4px 0 12px; line-height: 1.35; }
   .ri-testo { max-height: 58vh; overflow: auto; font-size: 16px; line-height: 1.5; margin-bottom: 14px; } .ri-testo p { margin: 0 0 10px; color: inherit; font-size: inherit; } .ri-testo h4 { margin: 16px 0 6px; font-size: 17px; }
   .ri-testo .ri-voce { padding-left: 18px; position: relative; } .ri-voce::before { content: '•'; position: absolute; left: 4px; } .ri-testo .ri-breve { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--linea); } .ri-breve b { display: block; font-size: 13px; }
+  .cl-riga { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 0; border-top: 1px solid var(--linea); }
+  .cl-riga button, button.cl-riga { border-width: 0; background: none; color: inherit; text-align: left; font: inherit; min-height: 48px; } .cl-si { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; } .cl-si b { overflow-wrap: anywhere; }
+  .cl-riga i { flex: none; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 15px; border: 2px solid var(--linea); } .cl-si[aria-checked="true"] i, .cl-letta i { background: #FFC94A; border-color: #FFC94A; color: #16204B; }
+  .cl-riga .cl-prompt { flex: 0 1 46%; text-align: right; font-size: 14px; padding: 0; opacity: .85; } .cl-letta { padding: 12px 0; } .cl-letta small { display: block; font-size: 14px; opacity: .8; margin-top: 2px; } button.cl-riga { border-top: 1px solid var(--linea); } #cl-righe { margin-bottom: 14px; } .pr-sotto a.link { text-decoration: none; display: flex; align-items: center; }
   .pr-solo { display: block; margin: 8px auto 0; }
   .ri-passi { margin: 0 0 14px; padding-left: 22px; font-size: 16px; line-height: 1.7; } #ri-testo { margin-top: 14px; }
   .pr-sotto { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; }
@@ -3287,6 +3291,7 @@
   .rt-azione p { margin: 0; font-size: 15.5px; color: var(--rt-az-sotto); }
   .rt-tasti { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .rt .rt-tasti > * { min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 700; background: var(--rt-az-tasto); color: var(--rt-az-testo); text-decoration: none; }
+  .rt .rt-tasti > .rt-claude { flex: 1 1 100%; } .rt-tasti + .rt-tasti { margin-top: 10px; }
   .rt .rt-tasti > .rt-prepara { flex: 1 1 40%; white-space: nowrap; } .rt .rt-tasti:has(.rt-prepara) > button:not(.rt-si):not(.rt-prepara) { flex: 1 1 40%; min-height: 44px; }
   .rt .rt-tasti > .rt-si { flex: 1 1 auto; background: #FFC94A; color: #16204B; font-size: 17px; white-space: nowrap; } .rt-si svg.ic { width: 20px; height: 20px; }
   .rt-rapide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
@@ -3777,6 +3782,7 @@
 <script src="pagina-oggi.js?v=202612262113"></script>   <!-- v5: le pagine «Oggi» ed «Esplora» (nota 095): solo definizioni -->
 <script src="pagina-rotta.js?v=202612262113"></script>   <!-- «La rotta» (25/12/2026): la pagina «Oggi» come cruscotto; solo definizioni -->
 <script src="pagina-lista.js?v=202612262113"></script>   <!-- pagina Lista Nomi: solo definizioni -->
+<script src="pagina-claude.js?v=202612262113"></script>   <!-- «Esporta per Claude» e «Importa da Claude» in Oggi (26/12/2026): definizioni e un ascolto -->
 <script src="pagina-rubrica.js?v=202612262113"></script>   <!-- «Importa dalla rubrica» dal «+» della Lista (cantiere 30): solo definizioni -->
 <script src="pagina-vendite.js?v=202612262113"></script>   <!-- Vendite nella scheda contatto (cantiere 26): solo definizioni -->
 <script src="sharing.js?v=202612262113"></script>   <!-- Sharing (cantiere 40): il consiglio della prossima traccia, funzioni pure -->

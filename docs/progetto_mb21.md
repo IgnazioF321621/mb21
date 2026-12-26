@@ -45,6 +45,9 @@ Un rilascio alla volta. `main` pubblica l'app: qui si spinge solo dopo il «sì�
   l'elenco delle migrazioni e dare al file lo stesso numero registrato, altrimenti dal Mac risulta ancora da applicare.
 - La copia dei dati veri non va mai nell'archivio né nella pull request: si fa in una tabella con RLS accesa, senza accesso per `anon` e `authenticated`.
 
+## «Prepara i contatti di oggi»
+Arriva dopo «Esporta per Claude» in MB21: i passi sono in **`docs/prepara_contatti.md`**. Si fa subito, senza altre domande.
+
 ## «Leggi i feedback»
 Solo quando lo chiede. Tabella `segnalazioni`, righe con `letta_il` vuoto. Per ognuna: si cerca la causa, si mette `letta_il` e gli si dice in
 una riga cosa si è capito. Se è una domanda, si risponde. `risolta_il` si mette solo quando la correzione è online e verificata (in Admin diventa verde).

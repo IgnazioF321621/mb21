@@ -75,7 +75,7 @@ prova('Materiale BSM: «Copia» aggiunge le tracce e i capitoli adatti alla rela
   ];
   assert.deepEqual(L.scegliPlat(righe, 'riconnessione', true).map(r => r.id), ['l1#1', 't1']);
   assert.deepEqual(L.scegliPlat(righe, 'riconnessione', false).map(r => r.id), ['l1#1', 't1', 't3']);
-  assert.match(pag, /scelta\.voce\.categoria === 'Prospect' \|\| \(scelta\.voce\.categoria === 'Tutti' && c\.categoria !== 'Partner'\)/);
+  assert.match(pag, /voce\.categoria === 'Prospect' \|\| \(voce\.categoria === 'Tutti' && c\.categoria !== 'Partner'\)/);
 });
 
 prova('App: la riga «Prompt» in ogni scheda tranne gli Archiviati; i dati per tutte le categorie; la scritta della riga', () => {

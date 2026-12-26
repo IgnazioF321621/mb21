@@ -960,20 +960,22 @@ async function preparaDi(contattoId) {
   if (!voci.length) return mostraToast('Per questa persona adesso non ci sono prompt');
   return foglioPrompt(c, c.categoria !== 'Partner');
 }
+// Uguali per «Prepara» e per «Esporta per Claude» (pagina-claude.js)
+const datiPerVoce = (voce, dati) => (voce.codice === 'perche_no' ? { ...dati, note: String(dati.note || '').replace(/\n- Da scoprire,[^\n]*/, '') } : dati);   // qui si rilegge un incontro: niente domande da suggerire
+// nota 232; nota 249: «Riprendere la relazione» fuori dai Partner come per i Prospect (niente Training avanzato)
+const platPerVoce = (plat, voce, c) => MB21Lista.scegliPlat(plat, voce.codice, voce.categoria === 'Prospect' || (voce.categoria === 'Tutti' && c.categoria !== 'Partner'));
 async function foglioPrompt(c, subito) {
   const voci = MB21Lista.vociPrompt(await leggiPrompt(), statoPromptDi(c));
   // con un prompt solo (nota 229, «Il primo contatto») si apre subito, senza elenco
   const scelta = voci.length === 1 || (subito && voci.length) ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
   if (!scelta) return;
-  let dati = await datiPromptDi(c);
-  if (scelta.voce.codice === 'perche_no') dati = { ...dati, note: String(dati.note || '').replace(/\n- Da scoprire,[^\n]*/, '') };   // qui si rilegge un incontro: niente domande da suggerire
+  let dati = datiPerVoce(scelta.voce, await datiPromptDi(c));
   if (scelta.voce.codice === 'verso_livello') dati = { ...dati, ...await livelloPromptDi(c) };   // nota 244
   // nota 239: ogni [DA COMPILARE] scritto nel prompt è un campo con le sue scelte a tendina (prompt_voci); i prompt senza campi restano come prima
   const { marcato, campi } = MB21Lista.campiPrompt(scelta.voce.testo);
   const compilato = MB21Lista.compilaPrompt(marcato, dati);
   const testo = MB21Lista.riempiPrompt(compilato, {});
-  // nota 232; nota 249: «Riprendere la relazione» fuori dai Partner come per i Prospect (niente Training avanzato)
-  const plat = MB21Lista.scegliPlat(await leggiPlat(), scelta.voce.codice, scelta.voce.categoria === 'Prospect' || (scelta.voce.categoria === 'Tutti' && c.categoria !== 'Partner'));
+  const plat = platPerVoce(await leggiPlat(), scelta.voce, c);
   const ultima = RISPOSTE_CLAUDE ? (await leggiRisposte(c))[0] || null : null;   // nota 235: letta prima, così «Copia» resta un tocco solo
   const pv = campi.length ? await vociPromptDi(scelta.voce.codice, c) : null;
   // nota 236: le parti da scrivere lasciate vuote arrivano a Claude come «non noto»; quelle da incollare (follow_up) restano come prima
@@ -1316,6 +1318,7 @@ async function eliminaRisposta(r) {
   if (error) return mostraToast('Non eliminata: riprova.');
   LS.risposte = null;
   mostraToast('Risposta eliminata.');
+  if (typeof clLeggi === 'function') clLeggi(true);   // Oggi: torna «Prepara»
   if (LS.contatto && document.getElementById('sezione')) sezioneAzioni();
 }
 
