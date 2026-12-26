@@ -33,6 +33,7 @@ async function apriBonus() {
 const boRiga = r => ({ ...r, ...Object.fromEntries(MB21Ebs.CAMPI.map(k => [k, Number(r[k] || 0)])) });
 // si sta ancora guardando la stessa persona, sulla pagina «Bonus»? (dopo ogni attesa: intanto si può aver cambiato pagina o persona)
 const boAncora = di => ST.tab === 'bonus' && !vediTutti() && visto().id === di && BO.di === di;
+const boMesi = n => (n === 1 ? '1 mese' : `${n} mesi`);
 const boAnni = () => [...new Set(BO.righe.map(r => Number(r.mese.slice(0, 4))))].sort((a, b) => a - b);
 
 // ── La pagina ──
@@ -61,7 +62,7 @@ function disegnaBonus() {
   if (!anni.includes(BO.anno)) { BO.anno = anni[anni.length - 1]; BO.mese = undefined; }
   const y = MB21Ebs.anno(BO.righe, BO.anno, BO.obiettivi[BO.anno]);
   if (BO.mese === undefined || (BO.mese !== null && !y.mesi[BO.mese])) BO.mese = y.ultimo;
-  boVeste(`<div class="bo-due"><div>${boObiettivo(y, anni)}${boBarre(y)}</div>${boDettaglio(y)}</div><div class="bo-due">${boTabella(anni)}${boConfronto(anni)}</div>`, boCarica());
+  boVeste(`<div class="bo-due"><div>${boObiettivo(y, anni)}${boBarre(y)}</div><div>${boMedia(y)}${boDettaglio(y)}</div></div><div class="bo-due">${boTabella(anni)}${boConfronto(anni)}</div>`, boCarica());
   boCollegaCarica();
   const gira = document.querySelector('.bo-tab'); if (gira) gira.scrollLeft = gira.scrollWidth;   // con tanti anni si parte dagli ultimi
   document.getElementById('bo-anno').onchange = e => { BO.anno = Number(e.target.value); BO.mese = undefined; boRidisegna('bo-anno'); };
@@ -81,14 +82,14 @@ function boRidisegna(id) {
   if (id) document.getElementById(id).focus({ preventScroll: true });
 }
 function boObiettivo(y, anni) {
-  const [intero, cent] = boNumero(y.totali.netto, 2).split(','), mesi = y.totali.mesi === 1 ? '1 mese' : `${y.totali.mesi} mesi`;
+  const [intero, cent] = boNumero(y.totali.netto, 2).split(',');
   const corrente = y.anno === anni[anni.length - 1], cambia = !ST.offline && (corrente || y.obiettivo);
   const strada = !y.obiettivo ? '' : `<div class="bo-strada" role="img" aria-label="${y.quota}% dell'obiettivo"><i style="width:${y.quota}%"></i></div>
       <div class="bo-riga"><span>${y.quota}%</span><span>${y.manca ? `mancano ${boEuro(y.manca)}` : 'obiettivo raggiunto'}</span></div>
       ${corrente && y.piano.length ? `<div class="bo-piano">${y.piano.map(p => `<div>${boMeseCorto(p.mese)}<b>${boTondo(p.importo)} €</b></div>`).join('')}</div><p class="bo-nota">Un modo per arrivarci, crescendo ogni mese</p>` : ''}`;
   return `<section><div class="bo-tit"><h3>${y.obiettivo || corrente ? 'Obiettivo dell\'anno' : 'Premio netto dell\'anno'}</h3>${boScelta('bo-anno', 'Anno', [...anni].reverse().map(a => [a, String(a)]), y.anno)}</div>
     <div class="bo-pan"><div class="bo-grande rt-num">${intero}<small>,${cent} €</small></div>
-      <div class="bo-riga"><span>premio netto in ${mesi}${y.obiettivo ? `, su ${boTondo(y.obiettivo)} €` : ''}</span>${cambia ? `<button type="button" id="bo-obiettivo">${y.obiettivo ? 'Cambia' : 'Scegli l\'obiettivo'}</button>` : ''}</div>${strada}</div></section>`;
+      <div class="bo-riga"><span>premio netto in ${boMesi(y.totali.mesi)}${y.obiettivo ? `, su ${boTondo(y.obiettivo)} €` : ''}</span>${cambia ? `<button type="button" id="bo-obiettivo">${y.obiettivo ? 'Cambia' : 'Scegli l\'obiettivo'}</button>` : ''}</div>${strada}</div></section>`;
 }
 function boBarre(y) {
   const alto = Math.max(1, ...y.mesi.map(r => (r ? r.incassato : 0))), numero = r => String(Math.round(r.incassato) || 0).replace('-', '−');
@@ -97,6 +98,12 @@ function boBarre(y) {
     const dentro = `<span>${r ? numero(r) : ''}</span><i${r && r.incassato < 0 ? ' class="bo-neg"' : ''} style="height:${r ? Math.max(3, Math.round(Math.max(0, r.incassato) / alto * 130)) : 3}px"></i><small>${boMeseCorto(i)}</small>`;
     return r ? `<button type="button" data-bo-mese="${y.anno}-${i}" aria-pressed="${BO.mese === i}" aria-label="${boMeseLungo(i)}: ${boEuro(r.incassato)}">${dentro}</button>` : `<div>${dentro}</div>`;
   }).join('')}</div></section>`;
+}
+// L'incassato medio al mese dell'anno scelto (Ignazio 26/12/2026), sui mesi con l'EBS caricato, e accanto quello dell'anno prima
+function boMedia(y) {
+  const prima = BO.righe.filter(r => r.mese.startsWith(y.anno - 1 + '-')), [intero, cent] = boNumero(y.totali.media, 2).split(',');
+  return `<section><div class="bo-tit"><h3>Media al mese nel ${y.anno}</h3></div><div class="bo-pan"><div class="bo-grande bo-media rt-num">${intero}<small>,${cent} €</small></div>
+    <div class="bo-riga"><span>incassato medio, su ${boMesi(y.totali.mesi)} con l'EBS</span></div>${prima.length ? `<div class="bo-riga"><span>nel ${y.anno - 1}: ${boEuro(MB21Ebs.somma(prima).media)}${prima.length < 12 ? `, su ${boMesi(prima.length)}` : ''}</span></div>` : ''}</div></section>`;
 }
 // Le voci di un mese (o la somma di un anno), dai bonus all'incassato: le stesse nel dettaglio e nel foglio di conferma
 function boVoci(r) {
@@ -131,7 +138,7 @@ function boConfronto(anni) {
   const t = anni.map(a => [a, MB21Ebs.somma(BO.righe.filter(r => r.mese.startsWith(a + '-')))]).reverse(), alto = Math.max(1, ...t.map(([, s]) => s.incassato));
   return `<section><div class="bo-tit"><h3>Anno per anno</h3></div><div class="bo-pan bo-anni">${t.map(([a, s]) => `<button type="button" data-bo-anno="${a}" class="${a === BO.anno ? 'scelto' : ''}">
     <b>${a}</b><span class="bo-lunga"><i style="width:${Math.max(1, Math.round(Math.max(0, s.incassato) / alto * 100))}%"></i></span><b>${boEuro(s.incassato)}</b>
-    <small>premio netto ${boTondo(s.netto)} € · ${boTondo(s.netto / s.mesi)} € al mese${s.mesi < 12 ? ` · ${s.mesi === 1 ? '1 mese' : s.mesi + ' mesi'}` : ''}</small></button>`).join('')}</div></section>`;
+    <small>media ${boTondo(s.media)} € al mese${s.mesi < 12 ? ` su ${boMesi(s.mesi)}` : ''} · premio netto ${boTondo(s.netto)} €</small></button>`).join('')}</div></section>`;
 }
 
 // ── L'obiettivo dell'anno ──
