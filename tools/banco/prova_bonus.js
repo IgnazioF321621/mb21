@@ -1,8 +1,8 @@
-// Prova della pagina «Bonus» (Ignazio 26/12/2026; ebs.js, pagina-bonus.js, migrazione 20261226190000_bonus.sql): lettura dell'EBS, conti, pagina, permessi.
+// Prova della pagina «Bonus» (Ignazio 26/12/2026; ebs.js, pagina-bonus.js, migrazione 20261226193149_bonus.sql): lettura dell'EBS, conti, pagina, permessi.
 // Codice vero, EBS inventato (importi, codice e persone non esistono). Uso: node tools/banco/prova_bonus.js
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const leggi = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
-const EBS = require('../../ebs.js'), IDX = leggi('index.html'), SRC = leggi('pagina-bonus.js'), SQL = leggi('supabase/migrations/20261226190000_bonus.sql');
+const EBS = require('../../ebs.js'), IDX = leggi('index.html'), SRC = leggi('pagina-bonus.js'), SQL = leggi('supabase/migrations/20261226193149_bonus.sql');
 let ok = 0;
 const prova = (nome, fn) => { fn(); ok++; console.log('OK  ' + nome); };
 const errore = (pezzi, codice) => assert.throws(() => EBS.leggi(pezzi), e => e.ebs === codice);
