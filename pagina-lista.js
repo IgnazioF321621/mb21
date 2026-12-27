@@ -1353,19 +1353,54 @@ function foglioIncolla(c, cp) {
   velo.querySelector('#ri-salva').onclick = salva;
 }
 // `c` (26/12/2026): appena salvata, con il nome e «Chiama» in fondo, senza passare dalla scheda
-function leggiRisposta(r, c) {
+// Ignazio 27/12/2026: in fondo alla risposta, «Informazioni che mancano» con uno spazio breve accanto a ognuna. Si salvano da sole nella scheda
+// (`quello_che_so`: interessi, sogno, orari, dubbi e famiglia nella loro riga, le altre con la domanda) e arrivano a Claude la volta dopo.
+async function mancantiDi(r, chi) {   // null = senza spazi: non si può scrivere, niente da chiedere o dati non letti
+  const voci = MB21Lista.informazioniMancanti(r.testo);
+  if (!voci.length || !chi || ST.offline || soloLettura()) return null;
+  const { data, error } = await dbq('quello che so', supa.from('contatti').select('quello_che_so').eq('id', chi.id).maybeSingle());
+  if (error || !data) return null;
+  // i prompt dei Partner non leggono le righe Interessi, Sogno…: lì la risposta resta con la sua domanda
+  return { q: MB21Lista.quelloCheSo(data.quello_che_so), voci: chi.categoria === 'Partner' ? voci.map(v => ({ ...v, campo: null })) : voci };
+}
+const mancantiHtml = m => {
+  const L = MB21Lista, di = v => (v.campo ? m.q.so[v.campo] : (m.q.risposte.find(x => x.d === v.domanda) || {}).r) || '';
+  return `<div class="ri-manca"><h4>Informazioni che mancano</h4><p>Quello che scrivi resta nella scheda e Claude lo trova la prossima volta.</p>${m.voci.map((v, i) =>
+    `<label>${esc(v.domanda)}<input data-ri-manca="${i}" value="${esc(di(v))}" maxlength="${v.campo ? L.MAX_COSA_SO : L.MAX_RISPOSTA_BREVE}" placeholder="Risposta breve" autocomplete="off" enterkeyhint="done"></label>`).join('')}</div>`;
+};
+let SALVA_MANCANTI = Promise.resolve();   // una per volta: ognuna parte dai dati lasciati da quella prima
+function salvaMancante(chi, voce, valore) {
+  const fa = async () => {
+    const { data, error } = await dbq('quello che so', supa.from('contatti').select('quello_che_so').eq('id', chi.id).maybeSingle());
+    if (error || !data) return false;
+    const v = valore.trim(), q = MB21Lista.quelloCheSo(data.quello_che_so);
+    const nuovo = MB21Lista.cambiaQuelloCheSo(data.quello_che_so, voce.campo ? { so: { [voce.campo]: v } } : { risposte: MB21Lista.conRisposta(q.risposte, voce.domanda, v) });
+    const { error: e } = await dbq('risposta breve', supa.from('contatti').update({ quello_che_so: nuovo, aggiornato_il: new Date().toISOString() }).eq('id', chi.id));
+    if (e) return false;
+    LS.promptDati = null;
+    if (LS.datiExtra && LS.datiExtra.id === chi.id) { LS.datiExtra.quello_che_so = nuovo; if (LS.contatto && LS.contatto.id === chi.id && LS.sezione === 'dati') disegnaDati(LS.contatto, LS.datiExtra); }
+    return true;
+  };
+  return (SALVA_MANCANTI = SALVA_MANCANTI.then(fa, fa).catch(() => false));
+}
+async function leggiRisposta(r, c) {
+  const chi = c || LS.contatto, m = await mancantiDi(r, chi), spazi = m ? mancantiHtml(m) : '';
   const tel = c ? numeroDaChiamare(c.telefono) : '';
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>✦ Claude · ${esc(r.prompt_titolo)}</h3>
     <p class="pr-aiuto">${c ? esc(c.nome) + ' · salvata nella scheda' : esc(quandoNota(r.creata_il))}</p>
-    <div class="ri-testo">${MB21Lista.rispostaHtml(r.testo)}</div>
+    <div class="ri-testo">${MB21Lista.rispostaHtml(r.testo, !!spazi)}${spazi}</div>
     ${tel ? contattaHtml(c.telefono) : ''}
     <div class="pr-sotto">${soloLettura() ? '<span></span>' : `<button class="link" id="ri-elimina" style="color:var(--rosso)">Elimina</button>`}<button class="link" id="ri-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
   const chiudi = () => velo.remove();
   velo.onclick = e => { if (e.target === velo) chiudi(); };
   velo.querySelector('#ri-chiudi').onclick = chiudi;
+  velo.querySelectorAll('[data-ri-manca]').forEach(campo => {
+    campo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); campo.blur(); } };
+    campo.onchange = async () => mostraToast(await salvaMancante(chi, m.voci[campo.dataset.riManca], campo.value) ? 'Salvato nella scheda' : 'Non salvato: controlla la connessione e riprova.');
+  });
   const el = velo.querySelector('#ri-elimina');
   if (el) el.onclick = () => { chiudi(); eliminaRisposta(r); };
 }
@@ -1692,6 +1727,7 @@ function disegnaDati(c, extra) {
       <div class="dt-campo" id="dt-pers"><small>Personalità</small>${!extra ? '<span class="dt-carico">Carico…</span>' : `${valore('pers', L.nomiPersonalita(q.personalita, extra.sesso))}${scrivi('pers')}`}</div>
       ${sa('orari', false)}
       ${sa('dubbi')}
+      ${q.risposte.map((x, i) => testo('ris_' + i, esc(x.d), x.r, { max: L.MAX_RISPOSTA_BREVE, pieno: true })).join('')}
       ${pastiglie('delicato', 'Momento delicato', [['si', 'Sì'], ['no', 'No']], q.delicato === true ? 'si' : q.delicato === false ? 'no' : null, !extra)}
       ${pastiglie('parla', 'Parlare di lavoro', L.PARLARE_LAVORO, q.lavoro, !extra)}
       ${q.delicato ? testo('delicato_nota', 'Nota breve', q.delicato_nota, { max: L.MAX_DELICATO, pieno: true }) : ''}
@@ -1730,6 +1766,7 @@ function collegaDati(c, extra) {
       if (k === 'nome') { if (!v) { el.value = c.nome; return mostraToast('Il nome non può restare vuoto'); } return salvaDato(c, { nome: v }); }
       if (k === 'telefono') return salvaDato(c, { telefono: MB21Lista.componiTelefono('+39', el.value) });   // «+41…» o «0041…» scritti: quel prefisso
       if (k.startsWith('so_')) return salvaQuelloCheSo(c, { so: { [k.slice(3)]: v } });   // nota 253: vuota = tolta
+      if (k.startsWith('ris_')) { const r = MB21Lista.quelloCheSo(extra && extra.quello_che_so).risposte, x = r[k.slice(4)]; return x && salvaQuelloCheSo(c, { risposte: MB21Lista.conRisposta(r, x.d, v) }); }   // «Informazioni che mancano» (27/12/2026)
       if (k === 'delicato_nota') return salvaQuelloCheSo(c, { delicato_nota: v });
       return salvaDato(c, { [k]: v || null });
     };
