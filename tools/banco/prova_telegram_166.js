@@ -55,7 +55,7 @@ prova('sul computer il programma si apre dalla pagina stessa (nessuna scheda nuo
 });
 prova('tutti i posti usano la stessa regola', () => {
   assert.match(PL, /schedaFuori\(icona\)/);
-  assert.match(PL, /link\(MB21Lista\.linkWhatsApp\(tel, '', sulComputer\(\)\), 'whatsapp', 'WhatsApp'\)\}\$\{link\(MB21Lista\.linkTelegram\(tel, sulComputer\(\)\), 'telegram', 'Telegram'\)/);
+  assert.match(PL, /link\(MB21Lista\.linkWhatsApp\(tel, testo, sulComputer\(\)\), 'whatsapp', 'WhatsApp'\)\}\$\{link\(MB21Lista\.linkTelegram\(tel, sulComputer\(\), testo\), 'telegram', 'Telegram'\)/);
   assert.match(AD, /apriFuori\(MB21Lista\.linkTelegram\(tel, sulComputer\(\)\), 'telegram'\);/);
   assert.match(AD, /MB21Lista\.linkWhatsApp\(tel, invitoAvvisi\(u\), sulComputer\(\)\)\)\}" \$\{schedaFuori\('whatsapp'\)\}>/);
   assert.match(leggi('pagina-agenda.js'), /apriFuori\(MB21Lista\.linkWhatsApp\(tel, testo, sulComputer\(\)\), 'whatsapp'\)/);
