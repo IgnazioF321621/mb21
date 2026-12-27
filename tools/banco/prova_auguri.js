@@ -19,10 +19,10 @@ const link = html => [...html.matchAll(/href="([^"]*)"/g)].map(m => m[1].replace
 const testoDi = url => decodeURIComponent(url.split(/[?&](?:text|body)=/)[1] || '');
 const nora = { id: 'c1', nome: 'Nora Bellini', telefono: '+39 333 0000001', categoria: 'Prospect' };
 
-prova('il messaggio: gli auguri col nome di battesimo, festa e torta prima del brindisi, poi il bacio; senza nome sta in piedi lo stesso', () => {
+prova('il messaggio: gli auguri col nome di battesimo, festa, torta e brindisi, poi il bacio; senza nome sta in piedi lo stesso', () => {
   const { auguri } = mondo(false);
-  assert.equal(auguri(' Nora  Bellini'), 'Tanti auguri di buon compleanno, Nora! Oggi si festeggia! 🎉🎂 Un brindisi a te 🥂 e un bacio grande 😘');
-  assert.ok(auguri(null).startsWith('Tanti auguri di buon compleanno! Oggi'));
+  assert.equal(auguri(' Nora  Bellini'), 'Tanti auguri di buon compleanno, Nora! Festeggia alla grande! 🎉🎂🥂 un abbraccio e bacio grande 😘');
+  assert.ok(auguri(null).startsWith('Tanti auguri di buon compleanno! Festeggia'));
 });
 prova('telefono: SMS, WhatsApp e Telegram aprono la chat della persona con gli auguri interi, emoji comprese', () => {
   const F = mondo(false), l = link(F.compleannoHtml(nora, false));

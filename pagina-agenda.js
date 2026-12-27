@@ -226,7 +226,7 @@ function compleanniHtml(oggi) {
 // battesimo (la prima parola di `nome`; se manca, senza); si aprono nella chat e si cambiano lì prima di inviare.
 function auguri(nome) {
   const n = String(nome || '').trim().split(/\s+/)[0];
-  return `Tanti auguri di buon compleanno${n ? ', ' + n : ''}! Oggi si festeggia! 🎉🎂 Un brindisi a te 🥂 e un bacio grande 😘`;
+  return `Tanti auguri di buon compleanno${n ? ', ' + n : ''}! Festeggia alla grande! 🎉🎂🥂 un abbraccio e bacio grande 😘`;
 }
 function compleannoHtml(r, scritto) {
   const nome = `<button type="button" class="ag-comp-nome" data-compleanno="${esc(r.id)}">`;
