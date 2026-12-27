@@ -240,7 +240,7 @@ prova('L3: la cornetta prende il numero con la regola dei 4 tasti; spenta, un to
   assert.equal(ctx.numero('+39 333 000 0001'), '+393330000001'); assert.equal(ctx.numero('333 0000001'), null); assert.equal(ctx.numero(null), null);
   assert.match(ctx.card({ id: 'a', nome: 'Persona A', telefono: '+39 333 000 0001' }), /<a class="chiama " href="tel:\+393330000001" aria-label="Chiama">/);
   assert.match(ctx.card({ id: 'b', nome: 'Persona B', telefono: '333 0000001' }), /<button class="chiama spento" aria-label="Chiama: perché è spenta">\[contatto\]<\/button>/);
-  assert.match(PL, /function contattaHtml\(telefono, soloScrivere\) \{\n  const tel = numeroDaChiamare\(telefono\);/);
+  assert.match(PL, /function contattaHtml\(telefono, soloScrivere, testo = ''\) \{\n  const tel = numeroDaChiamare\(telefono\);/);
   assert.match(PL, /elenco\.querySelectorAll\('\.cn button\.chiama'\)\.forEach\(b => b\.onclick = \(\) => diPerche\('telefono'\)\);/);
   assert.match(PL, /if \(!e\.target\.closest\('a, \.menu, \.chiama'\)\) apriScheda\(c\.dataset\.id, \{ daLista: true \}\);/);   // il tocco sulla cornetta non apre la scheda
   assert.equal(require('../../perche.js').perche('telefono'), 'Manca un numero che inizia con «+».');
@@ -654,7 +654,7 @@ prova('L10: nell\'Agenda di oggi chi compie gli anni, con i bottoni per scrivere
     esc, ic: n => `[${n}]`, classeCat: () => 'cat', iniziali: () => 'PA', contattaHtml: (t, solo) => `<div class="contatta${solo ? ' tre' : ''}"></div>` };
   const PA = leggi('pagina-agenda.js');
   vm.createContext(ctx);
-  vm.runInContext([PA.match(/^const chiaveCompleanni = .*$/m)[0], pezzo(PA, 'async function caricaCompleanni'), pezzo(PA, 'function compleanniHtml'), pezzo(PA, 'function compleannoHtml'), 'const compleanniScritti = () => [];', 'this.carica = caricaCompleanni; this.html = compleanniHtml;'].join('\n'), ctx);
+  vm.runInContext([PA.match(/^const chiaveCompleanni = .*$/m)[0], pezzo(PA, 'async function caricaCompleanni'), pezzo(PA, 'function compleanniHtml'), PA.match(/^const AUGURI = .*$/m)[0], pezzo(PA, 'function compleannoHtml'), 'const compleanniScritti = () => [];', 'this.carica = caricaCompleanni; this.html = compleanniHtml;'].join('\n'), ctx);
   await ctx.carica('2026-10-23'); await ctx.carica('2026-10-23');
   assert.equal(letture, 1);
   const h = ctx.html('2026-10-23');

@@ -260,12 +260,13 @@ const ICONE_CONTATTA = {
 const ICONE_TRATTO = { call: 'contatto', sms: 'messaggio', whatsapp: 'whatsapp', telegram: 'telegram' };
 // Il numero da chiamare, una regola sola per i 4 tasti e la cornetta della card (Lista Nomi L3): solo un numero che inizia per «+», senza spazi; altrimenti null
 const numeroDaChiamare = telefono => (telefono && telefono.startsWith('+') ? telefono.replace(/[^0-9+]/g, '') : null);
-// `soloScrivere` (L10, i compleanni dell'Agenda): solo SMS, WhatsApp e Telegram, senza la cornetta
-function contattaHtml(telefono, soloScrivere) {
+// `soloScrivere` (L10, i compleanni dell'Agenda): solo SMS, WhatsApp e Telegram, senza la cornetta.
+// `testo` (gli auguri dei compleanni, 27/12/2026): il messaggio già scritto nella chat, da cambiare prima di inviare; senza, la chat si apre vuota come sempre
+function contattaHtml(telefono, soloScrivere, testo = '') {
   const tel = numeroDaChiamare(telefono);
   // nota 251: WhatsApp e Telegram sul computer nel programma (whatsapp://, tg://: niente scheda), sul telefono una scheda nuova come prima
   const link = (href, icona, testo) => `<a href="${esc(href)}" class="ct-${icona} ${tel ? '' : 'spento'}" ${href.startsWith('http') ? schedaFuori(icona) : ''}>${ICONE_TRATTO[icona] ? ic(ICONE_TRATTO[icona]) : ICONE_CONTATTA[icona]}<span>${testo}</span></a>`;
-  return `<div class="contatta${soloScrivere ? ' tre' : ''}">${soloScrivere ? '' : link('tel:' + (tel || ''), 'call', 'Chiama')}${link('sms:' + (tel || ''), 'sms', 'SMS')}${link(MB21Lista.linkWhatsApp(tel, '', sulComputer()), 'whatsapp', 'WhatsApp')}${link(MB21Lista.linkTelegram(tel, sulComputer()), 'telegram', 'Telegram')}</div>`;
+  return `<div class="contatta${soloScrivere ? ' tre' : ''}">${soloScrivere ? '' : link('tel:' + (tel || ''), 'call', 'Chiama')}${link(MB21Lista.linkSms(tel, testo), 'sms', 'SMS')}${link(MB21Lista.linkWhatsApp(tel, testo, sulComputer()), 'whatsapp', 'WhatsApp')}${link(MB21Lista.linkTelegram(tel, sulComputer(), testo), 'telegram', 'Telegram')}</div>`;
 }
 
 function disegnaLista() {
