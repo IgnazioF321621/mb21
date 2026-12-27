@@ -1,4 +1,4 @@
-// «Informazioni che mancano» con lo spazio per rispondere (Ignazio 27/12/2026). Dati inventati.
+// «Informazioni che mancano» (Ignazio 27/12/2026): si chiedono prima di «Copia per Claude» e restano nella scheda. Dati inventati.
 // Uso: node tools/banco/prova_mancanti.js
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const L = require('../../lista.js'), leggi = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
@@ -21,9 +21,9 @@ prova('Niente sparisce: campi doppi, molte voci, voci lunghe, frase prima dell\'
   const T = '## Informazioni che mancano\n';
   assert.deepEqual(brevi(T + '- I suoi orari\n- Quando è comodo sentirla'), [['I suoi orari', 'orari'], ['Quando è comodo sentirla', null]]);
   assert.equal(brevi(T + Array.from({ length: 15 }, (_, i) => `- voce ${i}`).join('\n')).length, 15);
-  assert.equal(brevi(T + '- ' + 'a'.repeat(200))[0][0].length, 200); assert.match(L.rispostaHtml(T + '- ' + 'a'.repeat(500), true), /a{500}/);
+  assert.equal(brevi(T + '- ' + 'a'.repeat(200))[0][0].length, 200); assert.match(L.rispostaHtml(T + '- ' + 'a'.repeat(500)), /a{500}/);
   for (const t of [T + 'Ecco cosa mi servirebbe sapere:\n- Uno\n- Due', 'Informazioni che mancano: ecco cosa mi servirebbe sapere\n- Uno\n- Due']) { assert.deepEqual(brevi(t), [['Uno', null], ['Due', null]]); assert.match(L.parteDaChiedere(t).intro, /servirebbe sapere/); }
-  assert.deepEqual(brevi(T + 'Uno\nDue\nIn breve: x'), [['Uno', null], ['Due', null]]); assert.match(L.rispostaHtml(T + '- Uno\nUna frase dopo', true), /<p>Una frase dopo<\/p>/);
+  assert.deepEqual(brevi(T + 'Uno\nDue\nIn breve: x'), [['Uno', null], ['Due', null]]); assert.match(L.rispostaHtml(T + '- Uno\nUna frase dopo'), /<p>Una frase dopo<\/p>/);
 });
 prova('«Annulla» torna indietro solo sulla voce cambiata', () => {
   const v = { so: { orari: 'sera' }, figli: 'si', figli_quanti: '2', risposte: [{ d: 'A', r: '1' }] };
@@ -32,9 +32,27 @@ prova('«Annulla» torna indietro solo sulla voce cambiata', () => {
   assert.deepEqual(L.cambioInverso(v, { figli: 'no' }), { figli: 'si', figli_quanti: '2' }); assert.deepEqual(L.cambioInverso(v, { risposta: { d: 'A', r: '' } }), { risposta: { d: 'A', r: '1' } });
   assert.notEqual(L.chiaveDomanda('A'), L.chiaveDomanda('B'));
 });
-prova('Il testo da leggere: quella parte lascia il posto agli spazi, il resto uguale; senza spazi resta come prima', () => {
-  const con = L.rispostaHtml(ELENCO, true), senza = L.rispostaHtml(ELENCO);
-  assert.doesNotMatch(con, /mancano|motivo del no/); assert.match(con, /<h4>Apertura<\/h4><p>Ciao<\/p>$/); assert.match(senza, /<h4>Informazioni che mancano<\/h4>/);
+const PROMPT = "Note: {{note}}\nL'ultima cosa che so di {{lui_lei}}: [DA COMPILARE]\nL'ultimo messaggio che ho scritto a {{lui_lei}}, parole esatte: [DA COMPILARE]\nEvento a cui potrei invitarl{{o_a}}: [DA COMPILARE]";
+prova('Prima di copiare si chiede quello che Claude ha detto che manca e le voci vuote della scheda; le risposte già scritte ricompaiono', () => {
+  const v = { famiglia_stato: 'sposato', so: { interessi: 'mare' }, risposte: [{ d: 'Il motivo del no, con le sue parole', r: 'poco tempo' }] };
+  const a = L.daChiedere({ v, senza: v, sesso: 'F', risposta: ELENCO + '\n', scheda: true });
+  assert.deepEqual(a.voci.map(x => x.campo), ['famiglia', 'orari', 'sogno', 'dubbi']);   // non il motivo (risposto) né le passioni (scritte)
+  assert.equal(a.voci[2].domanda, 'Il suo sogno, o cosa la motiva'); assert.deepEqual(a.scritte, [{ domanda: 'Il motivo del no, con le sue parole', campo: null, r: 'poco tempo' }]);
+  assert.deepEqual(L.daChiedere({ v: null, senza: null, sesso: null, risposta: '', scheda: true }).voci.map(x => x.campo), ['famiglia', 'interessi', 'sogno', 'orari', 'dubbi']);
+  // Partner: solo le domande di Claude, ognuna con la sua domanda
+  assert.deepEqual(L.daChiedere({ v: null, senza: null, risposta: ELENCO, scheda: false }).voci.map(x => x.campo), [null, null, null, null]);
+  assert.deepEqual(L.daChiedere({ v: null, senza: null, risposta: '', scheda: false }).voci, []);
+});
+prova('Le caselle del prompt che parlano della persona restano: nella casella una volta sola, negli altri prompt tra le note, anche se cambia il Sesso', () => {
+  const { campi } = L.campiPrompt(PROMPT), v = { risposte: [{ d: "L'ultima cosa che so di lei", r: 'Ha cambiato casa' }, { d: 'È andata?', r: 'sì' }] };
+  assert.deepEqual(campi.map(f => L.casellaResta(f.campo)), [true, true, false]);
+  for (const sesso of ['F', null]) { const r = L.caselleRicordate(campi, v, sesso); assert.deepEqual(r.valori, { 0: 'Ha cambiato casa' }); assert.equal(r.nomi[0], "L'ultima cosa che so di lei"); assert.deepEqual(r.so.risposte.map(x => x.d), ['È andata?']); }
+  assert.equal(v.risposte.length, 2); assert.equal(L.caselleRicordate(campi, null, 'M').nomi[1], "L'ultimo messaggio che ho scritto a lui, parole esatte");
+  assert.equal(L.conRisposta([], "L'ultimo messaggio che ho scritto a lui, parole esatte", 'a'.repeat(700))[0].r.length, 600); assert.equal(L.conRisposta([], 'Altro', 'a'.repeat(700))[0].r.length, 160);
+});
+prova('Una casella già scritta torna divisa tra le voci scelte e la frase a mano', () => {
+  const testi = ['Ha cambiato lavoro', 'Ha cambiato lavoro, da poco', 'Si è trasferita'];
+  for (const [scelte, scritto] of [[['Si è trasferita', 'Ha cambiato lavoro'], 'corre, ogni giorno'], [['Ha cambiato lavoro, da poco'], ''], [[], 'Ha cambiato lavoro spesso'], [[], '']]) assert.deepEqual(L.dividiCampo(L.valoreCampo(scelte, scritto), testi), { scelte, scritto });
 });
 prova('Le risposte: nuova, cambiata, tolta; il resto di «Quello che so» non si tocca', () => {
   let q = L.cambiaQuelloCheSo({ relazione: 'amico', so: { sogno: 'una casa' } }, { risposte: L.conRisposta([], 'Il motivo del no', ' poco tempo ') });
@@ -47,9 +65,10 @@ prova('Arrivano a Claude la volta dopo, per tutti: Prospect, relazione e Partner
   const contatto = { nome: 'X', note: 'nota', quello_che_so: { risposte: [{ d: 'Il motivo del no', r: 'poco tempo' }, { d: 'È andata?', r: 'sì' }] } }, b = { contatto, azioni: [], oggi: '2026-12-27', adesso: '2026-12-27T10:00:00Z' };
   for (const t of [L.datiPromptProspect(b).note, L.datiRelazione(b).note_persona, L.datiPrompt({ ...b, nome: 'X', volumi: [] }).note_scheda, L.quelloCheSoScritto(contatto.quello_che_so)]) { assert.match(t, /Il motivo del no: poco tempo/); assert.match(t, /È andata\? sì/); }
 });
-prova('Si salva dai dati di adesso, una per volta; in sola lettura o senza rete niente spazi; la domanda è protetta', () => {
-  const p = leggi('pagina-lista.js'), s = p.slice(p.indexOf('async function mancantiDi'), p.indexOf('async function eliminaRisposta'));
-  assert.match(s, /ST\.offline \|\| soloLettura\(\)\) return null/); assert.match(p, /SCRIVO_SO\.then\(fa, fa\)/); assert.match(s, /r\.contatto_id === LS\.contatto\.id/); assert.match(s, /\$\{esc\(v\.domanda\)\}/); assert.match(p, /testo\('ris_' \+ L\.chiaveDomanda\(x\.d\), esc\(x\.d\), x\.r/);
+prova('Il foglio: si salva prima di mandare a Claude; in sola lettura o senza rete niente spazi; la domanda è protetta; la risposta si legge soltanto', () => {
+  const p = leggi('pagina-lista.js'), f = p.slice(p.indexOf('async function foglioPrompt'), p.indexOf('function copiaSubito')), r = p.slice(p.indexOf('function leggiRisposta'), p.indexOf('async function eliminaRisposta'));
+  assert.match(f, /const scrive = !soloLettura\(\) && !ST\.offline/); assert.ok(f.indexOf('if (!await salva())') < f.indexOf('await clManda(')); assert.match(f, /<label>\$\{esc\(v\.domanda\)\}/); assert.match(p, /SCRIVO_SO\.then\(fa, fa\)/);
+  assert.doesNotMatch(r, /<input/); assert.match(p, /testo\('ris_' \+ L\.chiaveDomanda\(x\.d\), esc\(x\.d\), x\.r/); assert.match(leggi('pagina-claude.js'), /L\.riempiPrompt\(L\.compilaPrompt\(marcato, dati\), gia\.valori\)/);
   assert.match(L.REGOLE_RISPOSTA, /«Informazioni che mancano»/);
 });
 console.log(`${ok} prove superate`);

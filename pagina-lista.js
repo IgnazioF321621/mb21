@@ -905,6 +905,8 @@ async function aggiornaTutteLeRighe() {
 let PROMPT_AMWAY = null;   // nota 244: partner Amway, squadra e volumi dell'ultima scheda letta (livelloPromptDi)
 // Se una lettura non riesce lancia l'errore (26/12/2026): meglio fermarsi che dare a Claude un prompt senza il momento delicato o senza la storia
 const letteTutte = (...r) => { if (r.some(x => x && x.error)) throw new Error('dati non letti'); };
+// `so` = «Quello che so» com'è letto; `rifai(so)` = gli stessi dati con quello cambiato, senza rileggere (si copia dentro il tocco)
+const conRifai = (contatto, fa) => ({ ...fa(contatto), so: contatto.quello_che_so || null, sesso: contatto.sesso || null, rifai: so => fa({ ...contatto, quello_che_so: so }) });
 async function datiPromptDi(c) {
   if (LS.promptDati && LS.promptDati.id === c.id) { if (LS.promptDati.amway) PROMPT_AMWAY = LS.promptDati.amway; return LS.promptDati.dati; }
   const oggi = MB21Coda.oggiRoma(), adesso = new Date().toISOString();
@@ -916,7 +918,7 @@ async function datiPromptDi(c) {
     letteTutte(sch, az);
     const contatto = { ...c, ...(sch.data || {}), lavoro: sch.data ? sch.data.lavoro : null, sesso: sch.data ? sch.data.sesso : null }, azioni = az.error ? [] : az.data;
     // nota 249: con i pezzi di «Riprendere la relazione» (categoria, ultimo contatto, contatti recenti, note)
-    const dati = { ...MB21Lista.datiPromptProspect({ contatto, azioni, oggi, adesso }), ...MB21Lista.datiRelazione({ contatto, azioni, oggi, adesso }) };
+    const dati = conRifai(contatto, x => ({ ...MB21Lista.datiPromptProspect({ contatto: x, azioni, oggi, adesso }), ...MB21Lista.datiRelazione({ contatto: x, azioni, oggi, adesso }) }));
     if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati };
     return dati;
   }
@@ -943,9 +945,9 @@ async function datiPromptDi(c) {
   const mio = (visto() || {}).partner_id || (ST.utente && ST.utente.partner_id);
   const contatto = { ...c, sesso: sch.data ? sch.data.sesso : null, note: sch.data && sch.data.note != null ? sch.data.note : c.note,
     lavoro: sch.data ? sch.data.lavoro : null, compleanno: sch.data ? sch.data.compleanno : null, quello_che_so: sch.data ? sch.data.quello_che_so : null };   // nota 253
-  const dati = { ...MB21Lista.datiPrompt({ nome: c.nome, partner: p, sponsor: sponsor ? MB21Mappa.nomeLeggibile(sponsor.nome) : '', volumi,
+  const dati = conRifai(contatto, x => ({ ...MB21Lista.datiPrompt({ nome: c.nome, partner: p, sponsor: sponsor ? MB21Mappa.nomeLeggibile(sponsor.nome) : '', volumi,
     azioni: az.error ? [] : az.data, traguardo, generazione: p ? MB21Lista.generazioneDi(squadra, p.partner_id, mio) : null,
-    oggi, adesso, contatto }), ...MB21Lista.datiRelazione({ contatto, azioni: az.error ? [] : az.data, oggi, adesso }) };   // nota 249
+    oggi, adesso, contatto: x }), ...MB21Lista.datiRelazione({ contatto: x, azioni: az.error ? [] : az.data, oggi, adesso }) }));   // nota 249
   PROMPT_AMWAY = { id: c.id, p, squadra, volumi };   // nota 244: per «Verso il prossimo livello» (livelloPromptDi)
   if (LS.contatto && LS.contatto.id === c.id) LS.promptDati = { id: c.id, dati, amway: PROMPT_AMWAY };
   return dati;
@@ -985,6 +987,7 @@ async function preparaDi(contattoId) {
 const datiPerVoce = (voce, dati) => (voce.codice === 'perche_no' ? { ...dati, note: String(dati.note || '').replace(/\n- Da scoprire,[^\n]*/, '') } : dati);   // qui si rilegge un incontro: niente domande da suggerire
 // nota 232; nota 249: «Riprendere la relazione» fuori dai Partner come per i Prospect (niente Training avanzato)
 const platPerVoce = (plat, voce, c) => MB21Lista.scegliPlat(plat, voce.codice, voce.categoria === 'Prospect' || (voce.categoria === 'Tutti' && c.categoria !== 'Partner'));
+const PR_BOZZE = new Map();   // le caselle che non restano nella scheda si ritrovano per oggi, finché l'app è aperta
 async function foglioPrompt(c, subito) {
   await clLeggi();   // si sa se ha la chat del progetto anche entrando dalla scheda, senza passare da Oggi
   const voci = MB21Lista.vociPrompt(await leggiPrompt(), statoPromptDi(c)), conChat = clConChat(c);
@@ -992,20 +995,27 @@ async function foglioPrompt(c, subito) {
   // con un prompt solo (nota 229, «Il primo contatto») si apre subito, senza elenco
   const scelta = voci.length === 1 || (subito && voci.length) ? { voce: voci[0] } : await sceltaDa('Quale prompt?', voci.map(v => ({ etichetta: v.titolo, voce: v })));
   if (!scelta) return;
-  let dati;
-  try { dati = datiPerVoce(scelta.voce, await datiPromptDi(c)); } catch (e) { return mostraToast('Dati non letti: riprova.'); }
-  if (scelta.voce.codice === 'verso_livello') dati = { ...dati, ...await livelloPromptDi(c) };   // nota 244
+  let letti;
+  try { await SCRIVO_SO; letti = await datiPromptDi(c); } catch (e) { return mostraToast('Dati non letti: riprova.'); }
+  const livello = scelta.voce.codice === 'verso_livello' ? await livelloPromptDi(c) : {};   // nota 244
   // nota 239: ogni [DA COMPILARE] scritto nel prompt è un campo con le sue scelte a tendina (prompt_voci); i prompt senza campi restano come prima
   const { marcato, campi } = MB21Lista.campiPrompt(scelta.voce.testo);
-  const compilato = MB21Lista.compilaPrompt(marcato, dati);
-  const testo = MB21Lista.riempiPrompt(compilato, {});
+  // le caselle già scritte tornano al loro posto; il resto di «Quello che so» va nelle note del prompt
+  let so = letti.so;   // com'è nella scheda, con quello che si è salvato da qui
+  const ricordate = MB21Lista.caselleRicordate(campi, so, letti.sesso);
+  const datiCon = x => ({ ...datiPerVoce(scelta.voce, letti.rifai(MB21Lista.caselleRicordate(campi, x, letti.sesso).so)), ...livello });
+  const dati = datiCon(so), testo = MB21Lista.riempiPrompt(MB21Lista.compilaPrompt(marcato, dati), ricordate.valori);
   const plat = platPerVoce(await leggiPlat(), scelta.voce, c);
   const ultima = RISPOSTE_CLAUDE ? (await leggiRisposte(c))[0] || null : null;   // nota 235: letta prima, così «Copia» resta un tocco solo
   const pv = campi.length ? await vociPromptDi(scelta.voce.codice, c) : null;
+  // Ignazio 27/12/2026: le informazioni che mancano si chiedono qui, prima di copiare, così Claude le usa subito; restano nella scheda
+  const scrive = !soloLettura() && !ST.offline, manca = scrive && /\{\{(note|note_persona|note_scheda)\}\}/.test(scelta.voce.testo)
+    ? MB21Lista.daChiedere({ v: so, senza: ricordate.so, sesso: letti.sesso, risposta: ultima && ultima.testo, scheda: c.categoria !== 'Partner' && scelta.voce.codice !== 'perche_no' }) : { voci: [], scritte: [] };
+  const righeManca = [...manca.voci, ...manca.scritte], aScelte = !!pv || righeManca.length > 0;
   // nota 236: le parti da scrivere lasciate vuote arrivano a Claude come «non noto»; quelle da incollare (follow_up) restano come prima
   const vuoti = testo.split(MB21Lista.DA_COMPILARE).length - 1, daIncollare = (testo.match(/\[DA INCOLLARE[^\]]*\]/g) || []).length;
   const aiuto = pv ? ' Scegli quello che sai, anche più d\'una voce: quello che lasci vuoto arriva a Claude come «non noto».'
-    : (vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): se ${vuoti === 1 ? 'la lasci' : 'le lasci'}, a Claude arriva «non noto».` : '')
+    : aScelte ? '' : (vuoti ? ` ${vuoti === 1 ? 'Una parte da scrivere' : vuoti + ' parti da scrivere'} (tra parentesi quadre): se ${vuoti === 1 ? 'la lasci' : 'le lasci'}, a Claude arriva «non noto».` : '')
     + (daIncollare ? ` ${daIncollare === 1 ? 'Una parte da incollare' : daIncollare + ' parti da incollare'} (tra parentesi quadre): qui${conChat ? '' : ' o dopo, in Claude'}.` : '');
   // nota 246: la riga 📚 dice cosa entra con «Copia»: la traccia scelta, se c'è, se no il materiale automatico di sempre
   let traccia = null;
@@ -1015,15 +1025,42 @@ async function foglioPrompt(c, subito) {
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>${ic('lampo')} ${esc(scelta.voce.titolo)}</h3>
     <p class="pr-aiuto">Con i dati di ${esc(c.nome)}.${aiuto}</p>
-    ${pv ? '<div id="pr-campi"></div><button class="link pr-intero" id="pr-intero">Vedi il testo intero ›</button>' : ''}
-    <textarea class="pr-testo" id="pr-testo" rows="14"${pv ? ' hidden' : ''}>${esc(testo)}</textarea>
+    ${aScelte ? `<div id="pr-scelte"><div id="pr-campi"></div>${mancaHtml(manca)}</div><button class="link pr-intero" id="pr-intero">Vedi il testo intero ›</button>` : ''}
+    <textarea class="pr-testo" id="pr-testo" rows="14"${aScelte ? ' hidden' : ''}>${esc(testo)}</textarea>
     <div id="pr-traccia"></div>
     <p class="pr-plat" id="pr-plat"${plat.length ? '' : ' hidden'}>${rigaPlat()}</p>
     <button class="primario" id="pr-claude">${ic('copia')} ${conChat ? 'Copia per Claude' : 'Copia e apri Claude'}</button>${conChat ? '' : '<button class="link pr-solo" id="pr-copia">Copia soltanto</button>'}<div class="pr-sotto">${voci.length > 1 ? '<button class="link" id="pr-altri">‹ Altri prompt</button>' : '<span></span>'}<button class="link" id="pr-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
-  const chiudi = () => velo.remove();
+  let sc = null;
+  // quello che è cambiato rispetto alla scheda: le righe che mancano e le caselle che restano
+  const righe = [...velo.querySelectorAll('[data-pr-manca]')].map((el, i) => ({ el, voce: righeManca[i], salvato: el.value.trim() }));
+  const caselle = campi.filter(f => scrive && MB21Lista.casellaResta(f.campo)).map(f => ({ n: f.n, voce: { domanda: ricordate.nomi[f.n], campo: null }, salvato: (ricordate.valori[f.n] || '').trim() }));
+  const cambi = () => [...righe.map(x => ({ x, v: x.el.value.trim() })), ...(sc ? caselle.map(x => ({ x, v: (sc.valori()[x.n] || '').trim().slice(0, MB21Lista.maxRisposta(x.voce.domanda)) })) : [])]
+    .filter(y => y.v !== y.x.salvato).map(y => ({ ...y, cambio: y.x.voce.campo ? { so: { [y.x.voce.campo]: y.v } } : { risposta: { d: y.x.voce.domanda, r: y.v } } }));
+  let salvo = Promise.resolve(true);
+  const salva = parla => (salvo = salvo.then(async () => {   // una alla volta; quello che non riesce si riprova al giro dopo
+    let ok = true, fatti = 0;
+    for (const y of cambi()) {
+      if (!await scriviQuelloCheSo(c.id, y.cambio)) { ok = false; break; }
+      y.x.salvato = y.v; so = MB21Lista.cambiaQuelloCheSo(so, y.cambio); fatti++;
+    }
+    if (!ok) mostraToast('Non salvato: controlla la connessione e riprova.');
+    else if (fatti && parla) mostraToast('Salvato nella scheda');
+    return ok;
+  }));
+  const bozza = f => [ST.oggi, c.id, scelta.voce.codice, f.campo].join('|');
+  const nascosta = () => { if (document.visibilityState === 'hidden') salva(); };
+  document.addEventListener('visibilitychange', nascosta);
+  const chiudi = () => {
+    document.removeEventListener('visibilitychange', nascosta);
+    if (sc) sc.valori().forEach((v, n) => { if (!MB21Lista.casellaResta(campi[n].campo)) PR_BOZZE.set(bozza(campi[n]), v); });
+    salva(true);
+    velo.remove();
+  };
   velo.onclick = e => { if (e.target === velo) chiudi(); };
   velo.querySelector('#pr-chiudi').onclick = chiudi;
+  if (aScelte) velo.querySelector('#pr-scelte').addEventListener('focusout', e => { if (e.target.tagName === 'INPUT' && velo.isConnected) salva(true); });
+  righe.forEach(x => { x.el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); x.el.blur(); } }; });
   if (voci.length > 1) velo.querySelector('#pr-altri').onclick = () => { chiudi(); foglioPrompt(c); };
   const t = velo.querySelector('#pr-testo');
   const tutte = await leggiPlat();
@@ -1033,17 +1070,20 @@ async function foglioPrompt(c, subito) {
     const riga = velo.querySelector('#pr-plat');
     riga.innerHTML = rigaPlat(); riga.hidden = !traccia && !plat.length;
   });
-  const sc = pv ? campiAScelta(velo.querySelector('#pr-campi'), scelta.voce, campi, dati, pv, c) : null;
-  if (pv) velo.querySelector('#pr-intero').onclick = () => {
+  const gia = campi.map(f => (MB21Lista.casellaResta(f.campo) ? ricordate.valori[f.n] : PR_BOZZE.get(bozza(f))) || '');
+  sc = pv ? campiAScelta(velo.querySelector('#pr-campi'), scelta.voce, campi, dati, pv, c, gia) : null;
+  // il testo con quello che è scritto adesso, anche se non è ancora salvato
+  const testoOra = () => MB21Lista.riempiPrompt(MB21Lista.compilaPrompt(marcato, datiCon(cambi().reduce((x, y) => MB21Lista.cambiaQuelloCheSo(x, y.cambio), so))), sc ? sc.valori() : {});
+  if (aScelte) velo.querySelector('#pr-intero').onclick = () => {
     // il testo intero, con le scelte dentro: si può ritoccare a mano, e allora «Copia» copia questo; «‹ Torna alle scelte» lo rifà dalle scelte
     const aperto = !t.hidden;
-    if (!aperto) t.value = MB21Lista.riempiPrompt(compilato, sc.valori());
-    t.hidden = aperto; velo.querySelector('#pr-campi').hidden = !aperto;
+    if (!aperto) t.value = testoOra();
+    t.hidden = aperto; velo.querySelector('#pr-scelte').hidden = !aperto;
     velo.querySelector('#pr-intero').textContent = aperto ? 'Vedi il testo intero ›' : '‹ Torna alle scelte';
   };
   // il testo da copiare, con le scelte delle tendine (nota 239), «non noto» (236), l'ultima risposta e la richiesta di «In breve» (235), la traccia (246)
   const pronto = () => {
-    if (pv && t.hidden) t.value = MB21Lista.riempiPrompt(compilato, sc.valori());
+    if (aScelte && t.hidden) t.value = testoOra();
     const scritto = MB21Lista.nonNoto(t.value);
     const daCopiare = RISPOSTE_CLAUDE ? MB21Lista.testoDaCopiare(scritto, plat, ultima, traccia) : MB21Lista.conPlat(scritto, plat, traccia);
     return daCopiare;
@@ -1054,20 +1094,21 @@ async function foglioPrompt(c, subito) {
   };
   // Ignazio 26/12/2026 («miglioro il copia e incolla»): un tocco copia e apre Claude; qui resta già aperto il foglio che aspetta la risposta.
   // La copia è immediata (copiaSubito) perché la pagina passa in secondo piano; se il telefono non lascia, Claude non si apre e si copia come prima.
-  const aspetta = () => { const cp = copiatoDi(c); chiudi(); if (cp && !soloLettura()) foglioIncolla(c, cp); };
+  const aspetta = async () => { if (!await salva()) return; const cp = copiatoDi(c); chiudi(); if (cp && !soloLettura()) foglioIncolla(c, cp); };
   velo.querySelector('#pr-claude').onclick = async () => {
     if (traccia && traccia.plat_intero === undefined) { await leggiPlatIntero(traccia); return mostraToast('La traccia è pronta: tocca di nuovo.'); }
     const testo = pronto();
     // Con la chat del progetto (Ignazio 26/12/2026: «non mi deve aprire l'app sul web, l'app sarà già aperta»): si copia soltanto, la risposta si importa
     if (conChat) {
       if (/\[DA INCOLLARE/.test(testo)) {   // a Claude arriva da solo: dopo non si può più completare
-        if (pv && t.hidden) velo.querySelector('#pr-intero').click();
+        if (aScelte && t.hidden) velo.querySelector('#pr-intero').click();
         t.focus();
         return mostraToast('Prima si incolla il testo che manca, al posto di [DA INCOLLARE].');
       }
       if (testo.length > 60000) return mostraToast('Testo troppo lungo: scegli una traccia più corta.');
       const tasto = velo.querySelector('#pr-claude'), copiata = copiaSubito(FRASE_CLAUDE);
       tasto.disabled = true;
+      if (!await salva()) { tasto.disabled = false; return; }
       const riuscito = await clManda([{ user_id: c.user_id, contatto_id: c.id, prompt_codice: scelta.voce.codice, prompt_titolo: scelta.voce.titolo, testo }], c.id);
       tasto.disabled = false;
       if (!riuscito) return mostraToast('Non riuscito: riprova.');
@@ -1081,9 +1122,15 @@ async function foglioPrompt(c, subito) {
   if (!conChat) velo.querySelector('#pr-copia').onclick = async () => {
     if (traccia && traccia.plat_intero === undefined) await leggiPlatIntero(traccia);   // nota 247: «Copia» toccato prima che arrivasse
     const daCopiare = pronto();
-    if (await copiaTesto(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t.value && !t.hidden ? t : null, 'Il testo è selezionato: tieni premuto e scegli «Copia»')) chiudi();
+    if (await copiaTesto(daCopiare, 'Prompt copiato: incollalo in Claude', daCopiare === t.value && !t.hidden ? t : null, 'Il testo è selezionato: tieni premuto e scegli «Copia»') && await salva()) chiudi();
     copiato();
   };
+}
+// Il riquadro prima di «Copia»: le domande senza risposta e, sotto, quelle già scritte (si cambiano qui o nei Dati)
+function mancaHtml({ voci, scritte }) {
+  const L = MB21Lista, riga = v => `<label>${esc(v.domanda)}<input data-pr-manca value="${esc(v.r || '')}" maxlength="${v.campo ? L.MAX_COSA_SO : L.maxRisposta(v.domanda)}" placeholder="Risposta breve" autocomplete="off" enterkeyhint="done"></label>`;
+  return (voci.length ? `<div class="ri-manca"><h4>Informazioni che mancano</h4><p>Quello che scrivi arriva subito a Claude e resta nella scheda. Quello che non sai si lascia vuoto.</p>${voci.map(riga).join('')}</div>` : '')
+    + (scritte.length ? `<div class="ri-manca"><h4>Già scritte nella scheda</h4>${scritte.map(riga).join('')}</div>` : '');
 }
 const CLAUDE_NUOVA = 'https://claude.ai/new';   // una chat nuova; il testo non va mai nell'indirizzo (ci sono dati di persone)
 const apriClaude = () => window.open(CLAUDE_NUOVA, '_blank', 'noopener');
@@ -1170,10 +1217,11 @@ async function vociPromptDi(codice, c) {
   }
   return { evento };
 }
-function campiAScelta(posto, voce, campi, dati, pv, c) {
+function campiAScelta(posto, voce, campi, dati, pv, c, gia) {   // `gia`: quello che era già scritto in ogni casella (27/12/2026)
   const L = MB21Lista, admin = eAdmin();
   const st = campi.map(f => ({ ...f, etichetta: L.compilaPrompt(f.campo, dati), scelte: [], scritto: '', scrivo: false, aperta: false }));
   const vociDi = f => L.vociCampo(VOCI_PROMPT.righe, voce.codice, f.campo, dati, pv.evento);
+  st.forEach((f, i) => { if (gia && gia[i]) { Object.assign(f, L.dividiCampo(gia[i], vociDi(f).map(v => v.testo))); f.scrivo = !!f.scritto; } });
   const disegna = () => {
     posto.innerHTML = st.map(f => {
       const vv = vociDi(f);
@@ -1353,62 +1401,20 @@ function foglioIncolla(c, cp) {
   velo.querySelector('#ri-salva').onclick = salva;
 }
 // `c` (26/12/2026): appena salvata, con il nome e «Chiama» in fondo, senza passare dalla scheda
-// Ignazio 27/12/2026: in fondo alla risposta, «Informazioni che mancano» con uno spazio breve accanto a ognuna. Si salvano da sole nella scheda
-// (`quello_che_so`: interessi, sogno, orari, dubbi e famiglia nella loro riga, le altre con la domanda) e arrivano a Claude la volta dopo.
-async function mancantiDi(r, chi) {   // null = senza spazi: non si può scrivere, niente da chiedere o dati non letti
-  const { voci, intro } = MB21Lista.parteDaChiedere(r.testo);
-  if (!voci.length || !chi || ST.offline || soloLettura()) return null;
-  const { data, error } = await dbq('quello che so', supa.from('contatti').select('quello_che_so').eq('id', chi.id).maybeSingle());
-  if (error || !data) return null;
-  // i prompt dei Partner non leggono le righe Interessi, Sogno…: lì la risposta resta con la sua domanda
-  return { intro, q: MB21Lista.quelloCheSo(data.quello_che_so), voci: chi.categoria === 'Partner' ? voci.map(v => ({ ...v, campo: null })) : voci };
-}
-const mancantiHtml = m => {
-  const L = MB21Lista, di = v => (v.campo ? m.q.so[v.campo] : (m.q.risposte.find(x => x.d === v.domanda) || {}).r) || '';
-  return `<div class="ri-manca"><h4>Informazioni che mancano</h4><p>Quello che scrivi resta nella scheda e Claude lo trova la prossima volta.</p>${m.intro ? `<p>${esc(m.intro)}</p>` : ''}${m.voci.map((v, i) =>
-    `<label>${esc(v.domanda)}<input data-ri-manca="${i}" value="${esc(di(v))}" maxlength="${v.campo ? L.MAX_COSA_SO : L.MAX_RISPOSTA_BREVE}" placeholder="Risposta breve" autocomplete="off" enterkeyhint="done"></label>`).join('')}</div>`;
-};
-const salvaMancante = (chi, voce, valore) => scriviQuelloCheSo(chi.id, voce.campo ? { so: { [voce.campo]: valore.trim() } } : { risposta: { d: voce.domanda, r: valore } });
-let APRO_RISPOSTA = false;   // un doppio tocco veloce non apre due fogli
-async function leggiRisposta(r, c) {
-  if (APRO_RISPOSTA) return;
-  APRO_RISPOSTA = true;
-  // la persona è quella della risposta: senza la sua riga niente spazi (mai l'ultima scheda aperta per caso)
-  const chi = c || (LS.contatto && r.contatto_id === LS.contatto.id ? LS.contatto : null);
-  let m = null;
-  try { m = await mancantiDi(r, chi); } catch (e) { m = null; }
-  APRO_RISPOSTA = false;
-  const spazi = m ? mancantiHtml(m) : '';
+// Le informazioni che mancano si chiedono prima di copiare (foglioPrompt): qui si legge soltanto (Ignazio 27/12/2026)
+function leggiRisposta(r, c) {
   const tel = c ? numeroDaChiamare(c.telefono) : '';
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>✦ Claude · ${esc(r.prompt_titolo)}</h3>
     <p class="pr-aiuto">${c ? esc(c.nome) + ' · salvata nella scheda' : esc(quandoNota(r.creata_il))}</p>
-    <div class="ri-testo">${MB21Lista.rispostaHtml(r.testo, !!spazi)}${spazi}</div>
+    <div class="ri-testo">${MB21Lista.rispostaHtml(r.testo)}</div>
     ${tel ? contattaHtml(c.telefono) : ''}
     <div class="pr-sotto">${soloLettura() ? '<span></span>' : `<button class="link" id="ri-elimina" style="color:var(--rosso)">Elimina</button>`}<button class="link" id="ri-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
-  const lascia = [], nascosta = () => { if (document.visibilityState === 'hidden') lascia.forEach(x => x()); };
-  const chiudi = () => { lascia.forEach(x => x()); document.removeEventListener('visibilitychange', nascosta); velo.remove(); };
-  document.addEventListener('visibilitychange', nascosta);
+  const chiudi = () => velo.remove();
   velo.onclick = e => { if (e.target === velo) chiudi(); };
   velo.querySelector('#ri-chiudi').onclick = chiudi;
-  velo.querySelectorAll('[data-ri-manca]').forEach(campo => {
-    campo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); campo.blur(); } };
-    let salvato = campo.value, inCorso = null;
-    // lasciando il campo, chiudendo il foglio o cambiando app; se non riesce, al prossimo giro riprova
-    const salva = async () => {
-      const v = campo.value;
-      if (v.trim() === salvato.trim() || v === inCorso) return;
-      inCorso = v;
-      const ok = await salvaMancante(chi, m.voci[campo.dataset.riManca], v);
-      if (inCorso === v) inCorso = null;
-      if (ok) salvato = v;
-      mostraToast(ok ? 'Salvato nella scheda' : 'Non salvato: controlla la connessione e riprova.');
-    };
-    campo.onblur = salva;
-    lascia.push(salva);
-  });
   const el = velo.querySelector('#ri-elimina');
   if (el) el.onclick = () => { chiudi(); eliminaRisposta(r); };
 }
@@ -1759,7 +1765,7 @@ function disegnaDati(c, extra) {
       <div class="dt-campo" id="dt-pers"><small>Personalità</small>${!extra ? '<span class="dt-carico">Carico…</span>' : `${valore('pers', L.nomiPersonalita(q.personalita, extra.sesso))}${scrivi('pers')}`}</div>
       ${sa('orari', false)}
       ${sa('dubbi')}
-      ${q.risposte.map(x => testo('ris_' + L.chiaveDomanda(x.d), esc(x.d), x.r, { max: L.MAX_RISPOSTA_BREVE, pieno: true })).join('')}
+      ${q.risposte.map(x => testo('ris_' + L.chiaveDomanda(x.d), esc(x.d), x.r, { max: L.maxRisposta(x.d), pieno: true })).join('')}
       ${pastiglie('delicato', 'Momento delicato', [['si', 'Sì'], ['no', 'No']], q.delicato === true ? 'si' : q.delicato === false ? 'no' : null, !extra)}
       ${pastiglie('parla', 'Parlare di lavoro', L.PARLARE_LAVORO, q.lavoro, !extra)}
       ${q.delicato ? testo('delicato_nota', 'Nota breve', q.delicato_nota, { max: L.MAX_DELICATO, pieno: true }) : ''}
@@ -2134,7 +2140,7 @@ async function sezioneAzioni() {
     </div>`;
   }
   box.querySelectorAll('[data-nota]').forEach(b => b.onclick = () => leggiNota(LS.note.find(n => n.id === b.dataset.nota), quandoNota));
-  box.querySelectorAll('[data-claude-leggi]').forEach(b => b.onclick = () => leggiRisposta({ ...risposte.find(r => r.id === b.dataset.claudeLeggi), contatto_id: c.id }));
+  box.querySelectorAll('[data-claude-leggi]').forEach(b => b.onclick = () => leggiRisposta(risposte.find(r => r.id === b.dataset.claudeLeggi)));
   box.querySelectorAll('[data-claude-elimina]').forEach(b => b.onclick = () => eliminaRisposta(risposte.find(r => r.id === b.dataset.claudeElimina)));
   box.querySelectorAll('[data-az-apri]').forEach(b => b.onclick = () => { LS.azAperta = LS.azAperta === b.dataset.azApri ? null : b.dataset.azApri; sezioneAzioni(); });
   const piu = document.getElementById('azione-piu');

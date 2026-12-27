@@ -84,8 +84,9 @@ prova('Il foglio: tendina5Html; «Tienilo come voce» e la ✕ solo per l\'Admin
   assert.match(corpo, /update\(\{ tolta_il: new Date\(\)\.toISOString\(\) \}\)/);
   assert.doesNotMatch(corpo, /\.delete\(\)/);
   assert.match(corpo, /per tutti e due/); assert.doesNotMatch(corpo, /tutte e due/);
-  // i prompt senza campi (follow_up, perche_no) restano come prima: il riquadro visibile, niente scelte
-  assert.match(pag, /<textarea class="pr-testo" id="pr-testo" rows="14"\$\{pv \? ' hidden' : ''\}>/);
+  // senza campi e senza informazioni da chiedere (follow_up): il riquadro visibile, niente scelte
+  assert.match(pag, /aScelte = !!pv \|\| righeManca\.length > 0;/);
+  assert.match(pag, /<textarea class="pr-testo" id="pr-testo" rows="14"\$\{aScelte \? ' hidden' : ''\}>/);
 });
 
 (async () => {

@@ -1035,7 +1035,7 @@
     ['orari', new RegExp('^(?:(?:quando(?: è| le è| gli è)?|(?:il |qual è il )?momento)(?: più)? comodo|' + SUO + 'orari(?: (?:più )?comodi)?(?: in cui è comodo)?)(?: (?:per )?(?:sentir\\w+|risentir\\w+|chiamar\\w+))?$', 'i')],
     ['dubbi', MIO('dubbi(?:,? con le sue parole)?')]];
   const campoDi = t => (CAMPI_MANCANTI.find(x => x[1].test(t.replace(/\s*\(da scoprire\)/i, '').replace(/[\s.;:,]+$/, '').trim())) || [null])[0];
-  const MAX_RISPOSTA_BREVE = 160, MAX_RISPOSTE_BREVI = 100, MAX_DOMANDA = 400;   // una voce più lunga non è una domanda: resta tutto da leggere
+  const MAX_RISPOSTA_BREVE = 160, maxRisposta = d => (/parole esatte/.test(d) ? 600 : MAX_RISPOSTA_BREVE), MAX_RISPOSTE_BREVI = 100, MAX_DOMANDA = 400;   // una voce più lunga non è una domanda: resta tutto da leggere
   const righeRisposta = testo => String(testo || '').split('\n').map(r => r.trim()).filter(Boolean);
   const senzaSegni = r => r.replace(/[*_#>`]+/g, '').replace(/^([-•]|\d+[.)])\s*/, '').trim();
   function parteMancanti(righe) {
@@ -1073,17 +1073,14 @@
   const chiaveDomanda = d => { let h = 5381; for (const x of String(d)) h = (h * 33 + x.codePointAt(0)) >>> 0; return h.toString(36); };
   // le risposte brevi con la loro domanda: nuova o cambiata; vuota = tolta
   function conRisposta(risposte, domanda, risposta) {
-    const t = String(risposta || '').trim().slice(0, MAX_RISPOSTA_BREVE), tutte = risposte || [], c = tutte.some(x => x.d === domanda);
+    const t = String(risposta || '').trim().slice(0, maxRisposta(domanda)), tutte = risposte || [], c = tutte.some(x => x.d === domanda);
     return (c ? tutte.map(x => (x.d === domanda ? { d: domanda, r: t } : x)) : [...tutte, { d: domanda, r: t }]).filter(x => x.r);
   }
   const domandaRisposta = x => `${x.d}${/[?!…]$/.test(x.d) ? '' : ':'} ${x.r}`;
-  // `senzaMancanti`: quella parte la disegna l'app, con lo spazio per rispondere (leggiRisposta)
-  function rispostaHtml(testo, senzaMancanti) {
+  function rispostaHtml(testo) {
     const p = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const b = s => p(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(«])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
-    let righe = righeRisposta(testo);
-    const mancano = senzaMancanti ? parteMancanti(righe) : null;
-    if (mancano && mancano.voci.length) righe = righe.filter((r, i) => i < mancano.da || i >= mancano.a);
+    const righe = righeRisposta(testo);
     const nudo = r => r.replace(/[*_#>`]+/g, '').replace(/^[-•]\s*/, '').trim(), solo = r => /^in breve\s*:?$/i.test(nudo(r));
     const eBreve = (r, i, l) => /^in breve\s*:/i.test(nudo(r)) || solo(r) || (i > 0 && solo(l[i - 1]));   // anche con il testo sotto, sulla riga dopo
     const breve = righe.some(eBreve) ? `<p class="ri-breve"><b>In breve</b>${p(inBreve(testo))}</p>` : '';
@@ -1387,6 +1384,46 @@
     if (mancano.length) righe.push('Da scoprire, con domande naturali (suggeriscimene alcune): ' + mancano.join('; '));
     return righe.map(r => '\n- ' + r).join('');
   }
+  // ── Prima di «Copia per Claude» (Ignazio 27/12/2026: le informazioni che mancano arrivano dopo la risposta «e quindi non servono») ──
+  // Le caselle del prompt che parlano della persona restano nella scheda, tra le risposte brevi con il loro nome («L'ultima cosa che so di lei»), e la volta
+  // dopo si ritrovano scritte, anche negli altri prompt. Le altre (l'evento, cosa voglio ottenere…) valgono per quella telefonata e non si tengono.
+  const casellaResta = campo => /^(L['’]ultima cosa che so|L['’]ultimo messaggio che ho scritto|Che rapporto abbiamo)/i.test(campo);
+  // → valori: { n: testo } già scritti · nomi: { n: la domanda con cui si salvano } · so: «Quello che so» senza di loro (nel prompt una volta sola, nella casella)
+  function caselleRicordate(campi, v, sesso) {
+    const q = quelloCheSo(v), valori = {}, nomi = {};
+    let so = v || null;
+    for (const f of (campi || []).filter(x => casellaResta(x.campo))) {
+      const possibili = [sesso, 'F', 'M', null].map(s => compilaPrompt(f.campo, generePrompt(s))), x = q.risposte.find(y => possibili.includes(y.d));   // il Sesso può essere cambiato dopo
+      nomi[f.n] = x ? x.d : possibili[0];
+      if (x) { valori[f.n] = x.r; so = cambiaQuelloCheSo(so, { risposta: { d: x.d, r: '' } }); }
+    }
+    return { valori, nomi, so };
+  }
+  // una casella già scritta torna divisa tra le voci scelte e la frase scritta a mano (il contrario di valoreCampo)
+  function dividiCampo(valore, testi) {
+    const scelte = [];
+    let resto = String(valore || '').trim();
+    for (;;) {
+      const t = (testi || []).filter(x => !scelte.includes(x) && (resto === x || resto.startsWith(x + ', '))).sort((a, b) => b.length - a.length)[0];
+      if (!t) return { scelte, scritto: resto };
+      scelte.push(t); resto = resto.slice(t.length).replace(/^, /, '');
+    }
+  }
+  // Cosa si chiede prima di copiare: quello che Claude ha detto che manca nell'ultima risposta e le voci vuote della scheda; sotto, le risposte già scritte.
+  // `v`: «Quello che so» com'è · `senza`: lo stesso senza le caselle del prompt · `scheda`: false per i Partner, i cui prompt non leggono quelle voci
+  function daChiedere({ v, senza, sesso, risposta, scheda }) {
+    const q = quelloCheSo(v), so = k => (k === 'famiglia' ? famigliaScritta(q, sesso) : q.so[k]), voci = [];
+    for (const x of informazioniMancanti(risposta)) {
+      const campo = scheda ? x.campo : null;
+      if (campo ? !q.so[campo] : !q.risposte.some(y => y.d === x.domanda)) voci.push({ domanda: x.domanda, campo });
+    }
+    if (scheda) for (const [k, , d] of COSA_SO) {
+      if (COSA_SO_DALLA_SCHEDA.includes(k) || so(k) || voci.some(x => x.campo === k)) continue;
+      const t = d.replace('la/lo', sesso === 'F' ? 'la' : sesso === 'M' ? 'lo' : 'la/lo');
+      voci.push({ domanda: t.charAt(0).toUpperCase() + t.slice(1), campo: k });
+    }
+    return { voci, scritte: quelloCheSo(senza).risposte.map(x => ({ domanda: x.d, campo: null, r: x.r })) };
+  }
   function datiRelazione({ contatto, azioni, oggi, adesso }) {
     const c = contatto || {}, g = generePrompt(c.sesso);
     const passate = (azioni || []).filter(a => a.inizio && a.inizio <= adesso).sort((a, b) => (a.inizio < b.inizio ? 1 : -1));
@@ -1506,7 +1543,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { rispostaHtml, informazioniMancanti, parteDaChiedere, chiaveDomanda, conRisposta, MAX_RISPOSTA_BREVE, REGOLE_RISPOSTA, giorniAlCompleanno, DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, cambioInverso, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { rispostaHtml, informazioniMancanti, casellaResta, caselleRicordate, dividiCampo, daChiedere, maxRisposta, parteDaChiedere, chiaveDomanda, conRisposta, MAX_RISPOSTA_BREVE, REGOLE_RISPOSTA, giorniAlCompleanno, DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, cambioInverso, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, fasciaDi, prossimaAzione, fasciaProssima, fraseProssima, lettereElenco, contaFasce, daRiprendere, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, motivoDoppione, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;
