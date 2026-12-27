@@ -1353,19 +1353,62 @@ function foglioIncolla(c, cp) {
   velo.querySelector('#ri-salva').onclick = salva;
 }
 // `c` (26/12/2026): appena salvata, con il nome e «Chiama» in fondo, senza passare dalla scheda
-function leggiRisposta(r, c) {
+// Ignazio 27/12/2026: in fondo alla risposta, «Informazioni che mancano» con uno spazio breve accanto a ognuna. Si salvano da sole nella scheda
+// (`quello_che_so`: interessi, sogno, orari, dubbi e famiglia nella loro riga, le altre con la domanda) e arrivano a Claude la volta dopo.
+async function mancantiDi(r, chi) {   // null = senza spazi: non si può scrivere, niente da chiedere o dati non letti
+  const { voci, intro } = MB21Lista.parteDaChiedere(r.testo);
+  if (!voci.length || !chi || ST.offline || soloLettura()) return null;
+  const { data, error } = await dbq('quello che so', supa.from('contatti').select('quello_che_so').eq('id', chi.id).maybeSingle());
+  if (error || !data) return null;
+  // i prompt dei Partner non leggono le righe Interessi, Sogno…: lì la risposta resta con la sua domanda
+  return { intro, q: MB21Lista.quelloCheSo(data.quello_che_so), voci: chi.categoria === 'Partner' ? voci.map(v => ({ ...v, campo: null })) : voci };
+}
+const mancantiHtml = m => {
+  const L = MB21Lista, di = v => (v.campo ? m.q.so[v.campo] : (m.q.risposte.find(x => x.d === v.domanda) || {}).r) || '';
+  return `<div class="ri-manca"><h4>Informazioni che mancano</h4><p>Quello che scrivi resta nella scheda e Claude lo trova la prossima volta.</p>${m.intro ? `<p>${esc(m.intro)}</p>` : ''}${m.voci.map((v, i) =>
+    `<label>${esc(v.domanda)}<input data-ri-manca="${i}" value="${esc(di(v))}" maxlength="${v.campo ? L.MAX_COSA_SO : L.MAX_RISPOSTA_BREVE}" placeholder="Risposta breve" autocomplete="off" enterkeyhint="done"></label>`).join('')}</div>`;
+};
+const salvaMancante = (chi, voce, valore) => scriviQuelloCheSo(chi.id, voce.campo ? { so: { [voce.campo]: valore.trim() } } : { risposta: { d: voce.domanda, r: valore } });
+let APRO_RISPOSTA = false;   // un doppio tocco veloce non apre due fogli
+async function leggiRisposta(r, c) {
+  if (APRO_RISPOSTA) return;
+  APRO_RISPOSTA = true;
+  // la persona è quella della risposta: senza la sua riga niente spazi (mai l'ultima scheda aperta per caso)
+  const chi = c || (LS.contatto && r.contatto_id === LS.contatto.id ? LS.contatto : null);
+  let m = null;
+  try { m = await mancantiDi(r, chi); } catch (e) { m = null; }
+  APRO_RISPOSTA = false;
+  const spazi = m ? mancantiHtml(m) : '';
   const tel = c ? numeroDaChiamare(c.telefono) : '';
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><h3>✦ Claude · ${esc(r.prompt_titolo)}</h3>
     <p class="pr-aiuto">${c ? esc(c.nome) + ' · salvata nella scheda' : esc(quandoNota(r.creata_il))}</p>
-    <div class="ri-testo">${MB21Lista.rispostaHtml(r.testo)}</div>
+    <div class="ri-testo">${MB21Lista.rispostaHtml(r.testo, !!spazi)}${spazi}</div>
     ${tel ? contattaHtml(c.telefono) : ''}
     <div class="pr-sotto">${soloLettura() ? '<span></span>' : `<button class="link" id="ri-elimina" style="color:var(--rosso)">Elimina</button>`}<button class="link" id="ri-chiudi">Chiudi</button></div></div>`;
   document.body.appendChild(velo);
-  const chiudi = () => velo.remove();
+  const lascia = [], nascosta = () => { if (document.visibilityState === 'hidden') lascia.forEach(x => x()); };
+  const chiudi = () => { lascia.forEach(x => x()); document.removeEventListener('visibilitychange', nascosta); velo.remove(); };
+  document.addEventListener('visibilitychange', nascosta);
   velo.onclick = e => { if (e.target === velo) chiudi(); };
   velo.querySelector('#ri-chiudi').onclick = chiudi;
+  velo.querySelectorAll('[data-ri-manca]').forEach(campo => {
+    campo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); campo.blur(); } };
+    let salvato = campo.value, inCorso = null;
+    // lasciando il campo, chiudendo il foglio o cambiando app; se non riesce, al prossimo giro riprova
+    const salva = async () => {
+      const v = campo.value;
+      if (v.trim() === salvato.trim() || v === inCorso) return;
+      inCorso = v;
+      const ok = await salvaMancante(chi, m.voci[campo.dataset.riManca], v);
+      if (inCorso === v) inCorso = null;
+      if (ok) salvato = v;
+      mostraToast(ok ? 'Salvato nella scheda' : 'Non salvato: controlla la connessione e riprova.');
+    };
+    campo.onblur = salva;
+    lascia.push(salva);
+  });
   const el = velo.querySelector('#ri-elimina');
   if (el) el.onclick = () => { chiudi(); eliminaRisposta(r); };
 }
@@ -1609,11 +1652,35 @@ function sezioneDati() {
 // Interessi · Sogno / Motivazione · Personalità · Orari · Dubbi · Momento delicato · Parlare di lavoro. Niente contatore.
 // La riga di una voce scritta (Famiglia, Interessi…) vuota = voce non saputa: nel prompt diventa una domanda suggerita.
 // Un cambio di «Quello che so» si salva come gli altri dati (salvaDato: «Salvato · Annulla»); il prompt della scheda si rilegge
-function salvaQuelloCheSo(c, cambio) {
+// Il cambio si applica ai dati riletti adesso, uno per volta (27/12/2026): quello che ha scritto un altro dispositivo, o una risposta breve, resta.
+// → { prima: il cambio per tornare indietro } oppure null se non è riuscito
+let SCRIVO_SO = Promise.resolve();
+function scriviQuelloCheSo(id, cambio) {
+  const fa = async () => {
+    const { data, error } = await dbq('quello che so', supa.from('contatti').select('quello_che_so').eq('id', id).maybeSingle());
+    if (error || !data) return null;
+    const nuovo = MB21Lista.cambiaQuelloCheSo(data.quello_che_so, cambio), prima = MB21Lista.cambioInverso(data.quello_che_so, cambio);
+    const { error: e } = await dbq('salva quello che so', supa.from('contatti').update({ quello_che_so: nuovo, aggiornato_il: new Date().toISOString() }).eq('id', id));
+    if (e) return null;
+    LS.promptDati = null;
+    if (LS.datiExtra && LS.datiExtra.id === id) LS.datiExtra.quello_che_so = nuovo;
+    if (LS.contatto && LS.contatto.id === id && LS.sezione === 'dati') disegnaDati(LS.contatto, LS.datiExtra && LS.datiExtra.id === id ? LS.datiExtra : null);
+    return { prima };
+  };
+  return (SCRIVO_SO = SCRIVO_SO.then(fa, fa).catch(() => null));
+}
+async function salvaQuelloCheSo(c, cambio) {
   const ex = LS.datiExtra && LS.datiExtra.id === c.id ? LS.datiExtra : null;
-  if (!ex) return;
-  LS.promptDati = null;
-  return salvaDato(c, { quello_che_so: MB21Lista.cambiaQuelloCheSo(ex.quello_che_so, cambio) });
+  if (!ex || soloGuardo()) return;
+  const L = MB21Lista, uguali = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (uguali(L.quelloCheSo(L.cambiaQuelloCheSo(ex.quello_che_so, cambio)), L.quelloCheSo(ex.quello_che_so))) return;
+  const r = await scriviQuelloCheSo(c.id, cambio);
+  if (!r) { if (LS.contatto && LS.contatto.id === c.id && LS.sezione === 'dati') disegnaDati(LS.contatto, ex); return mostraToast('Non salvato: controlla la connessione e riprova.'); }
+  mostraToast('Salvato', async () => {   // «Annulla» rimette solo questa voce
+    if (await scriviQuelloCheSo(c.id, r.prima)) return;
+    mostraToast('Non annullato: riprova.');
+    return false;
+  }, () => salvaQuelloCheSo(c, cambio));
 }
 
 // ── La sezione Dati (nota Pagine 160, Ignazio 31/10: «nel momento in cui la scheda è creata, la modifica va fatta direttamente nella sezione Dati,
@@ -1692,6 +1759,7 @@ function disegnaDati(c, extra) {
       <div class="dt-campo" id="dt-pers"><small>Personalità</small>${!extra ? '<span class="dt-carico">Carico…</span>' : `${valore('pers', L.nomiPersonalita(q.personalita, extra.sesso))}${scrivi('pers')}`}</div>
       ${sa('orari', false)}
       ${sa('dubbi')}
+      ${q.risposte.map(x => testo('ris_' + L.chiaveDomanda(x.d), esc(x.d), x.r, { max: L.MAX_RISPOSTA_BREVE, pieno: true })).join('')}
       ${pastiglie('delicato', 'Momento delicato', [['si', 'Sì'], ['no', 'No']], q.delicato === true ? 'si' : q.delicato === false ? 'no' : null, !extra)}
       ${pastiglie('parla', 'Parlare di lavoro', L.PARLARE_LAVORO, q.lavoro, !extra)}
       ${q.delicato ? testo('delicato_nota', 'Nota breve', q.delicato_nota, { max: L.MAX_DELICATO, pieno: true }) : ''}
@@ -1718,7 +1786,7 @@ function collegaDati(c, extra) {
   const copia = radice.querySelector('[data-copia-codice]');
   if (copia) copia.onclick = () => copiaCodice(copia.dataset.copiaCodice);
   if (soloGuardo()) return;
-  const q = s => radice.querySelector(s);
+  const q = s => radice.querySelector(s), domande = MB21Lista.quelloCheSo(extra && extra.quello_che_so).risposte.map(x => x.d);   // com'erano quando si è disegnato
   radice.querySelectorAll('.dt-in').forEach(el => {
     el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } };   // anche nella nota (nota 241): Invio salva, il testo va a capo da sé
     if (el.tagName === 'TEXTAREA') { const conta = radice.querySelector(`[data-dt-conta="${el.dataset.dt}"]`); allungaNota(el, conta); el.addEventListener('input', () => allungaNota(el, conta)); }
@@ -1730,6 +1798,7 @@ function collegaDati(c, extra) {
       if (k === 'nome') { if (!v) { el.value = c.nome; return mostraToast('Il nome non può restare vuoto'); } return salvaDato(c, { nome: v }); }
       if (k === 'telefono') return salvaDato(c, { telefono: MB21Lista.componiTelefono('+39', el.value) });   // «+41…» o «0041…» scritti: quel prefisso
       if (k.startsWith('so_')) return salvaQuelloCheSo(c, { so: { [k.slice(3)]: v } });   // nota 253: vuota = tolta
+      if (k.startsWith('ris_')) { const x = domande.find(y => 'ris_' + MB21Lista.chiaveDomanda(y) === k); return x && salvaQuelloCheSo(c, { risposta: { d: x, r: v } }); }   // «Informazioni che mancano» (27/12/2026)
       if (k === 'delicato_nota') return salvaQuelloCheSo(c, { delicato_nota: v });
       return salvaDato(c, { [k]: v || null });
     };
@@ -2065,7 +2134,7 @@ async function sezioneAzioni() {
     </div>`;
   }
   box.querySelectorAll('[data-nota]').forEach(b => b.onclick = () => leggiNota(LS.note.find(n => n.id === b.dataset.nota), quandoNota));
-  box.querySelectorAll('[data-claude-leggi]').forEach(b => b.onclick = () => leggiRisposta(risposte.find(r => r.id === b.dataset.claudeLeggi)));
+  box.querySelectorAll('[data-claude-leggi]').forEach(b => b.onclick = () => leggiRisposta({ ...risposte.find(r => r.id === b.dataset.claudeLeggi), contatto_id: c.id }));
   box.querySelectorAll('[data-claude-elimina]').forEach(b => b.onclick = () => eliminaRisposta(risposte.find(r => r.id === b.dataset.claudeElimina)));
   box.querySelectorAll('[data-az-apri]').forEach(b => b.onclick = () => { LS.azAperta = LS.azAperta === b.dataset.azApri ? null : b.dataset.azApri; sezioneAzioni(); });
   const piu = document.getElementById('azione-piu');

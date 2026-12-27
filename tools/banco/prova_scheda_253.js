@@ -9,7 +9,7 @@ const PL = leggi('pagina-lista.js'), IDX = leggi('index.html'), MIGR = leggi('su
 const pezzo = (src, inizio) => { const da = src.indexOf(inizio); assert.ok(da >= 0, inizio); return src.slice(da, src.indexOf('\n}\n', da) + 3); };
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const uguale = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
-const BLOCCO = pezzo(PL, 'function salvaQuelloCheSo');
+const BLOCCO = 'let SCRIVO_SO = Promise.resolve();' + pezzo(PL, 'function scriviQuelloCheSo') + pezzo(PL, 'async function salvaQuelloCheSo');
 let ok = 0;
 const coda = [];
 const prova = (nome, fn) => coda.push([nome, fn]);
@@ -18,7 +18,7 @@ const prova = (nome, fn) => coda.push([nome, fn]);
 function datiVeri(c, quello, piu = {}) {
   const app = new Nodo(), scritte = [], avvisi = [];
   app.innerHTML = '<div id="sezione"></div>';
-  const adesso = () => Object.assign({}, c, ...scritte.filter(x => x.op === 'update').map(x => x.v));
+  const adesso = () => Object.assign({}, c, { quello_che_so: quello }, ...scritte.filter(x => x.op === 'update').map(x => x.v));
   const from = t => { const x = { t, op: null, v: null }; const q = new Proxy({}, { get: (_, p) => (p === 'then' ? (ok2 => Promise.resolve(ok2({ data: x.op === 'select' ? adesso() : null, error: null })))
     : (...a) => { if (['update', 'insert', 'delete'].includes(p)) { x.op = p; x.v = a[0]; scritte.push(x); } if (p === 'select' && !x.op) x.op = 'select'; return q; }) }); return q; };
   const LSf = { righe: [{ ...c }], datiExtra: { id: c.id, compleanno: null, sesso: 'F', lavoro: null, codice_amway: null, quello_che_so: quello, ...piu }, account: { id: c.id, dal: null }, sezione: 'dati', promptDati: { id: c.id, dati: {} } };
@@ -187,8 +187,8 @@ prova('256: «Ex squadra» tolta; un valore rimasto nel database (o sconosciuto)
 
 prova('Il valore del database si pulisce: voci sconosciute fuori, al massimo due personalità, nota del momento delicato solo con Sì', () => {
   uguale(L.quelloCheSo({ relazione: 'boh', personalita: ['collerico', 'collerico', 'x', 'sanguigno', 'flemmatico'], so: { famiglia: ' a ', altro: 'b' }, delicato: false, delicato_nota: 'x' }),
-    { relazione: null, lavoro: null, personalita: ['collerico', 'sanguigno'], famiglia_stato: null, figli: null, figli_quanti: null, so: { famiglia: 'a' }, delicato: false, delicato_nota: '' });   // Famiglia a scelte (20/12/2026)
-  uguale(L.quelloCheSo('testo'), { relazione: null, lavoro: null, personalita: [], famiglia_stato: null, figli: null, figli_quanti: null, so: {}, delicato: null, delicato_nota: '' });
+    { relazione: null, lavoro: null, personalita: ['collerico', 'sanguigno'], famiglia_stato: null, figli: null, figli_quanti: null, so: { famiglia: 'a' }, risposte: [], delicato: false, delicato_nota: '' });   // Famiglia a scelte (20/12/2026)
+  uguale(L.quelloCheSo('testo'), { relazione: null, lavoro: null, personalita: [], famiglia_stato: null, figli: null, figli_quanti: null, so: {}, risposte: [], delicato: null, delicato_nota: '' });
 });
 
 prova('Migrazione: solo un campo nuovo facoltativo (jsonb, oggetto), nessuna vista o regola toccata; letto dove serve', () => {
