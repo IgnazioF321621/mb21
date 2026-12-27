@@ -99,7 +99,7 @@ prova('Agganciato in tutti i posti dove si sceglie l\'esito, con l\'Annulla che 
   assert.match(chiudi, /if \(notaScritta\) await dbq\('togli frase dell\\'esito', supa\.from\('azioni'\)\.update\(\{ note: notaPrima \}\)/);   // Annulla degli incontri
   assert.match(chiudi, /if \(notaScritta\) parziale = !!\(await dbq\('togli nota dell\\'esito', supa\.from\('azioni'\)\.update\(\{ note: notaPrima \}\)/);   // Annulla delle telefonate
   assert.match(pezzo(IDX, 'async function cambiaEsito'), /if \(testo !== 'Fatto'\) await notaDopoEsito\(\{ \.\.\.a \}, esito, a\.contatti && a\.contatti\.nome\);/);   // annulla_modifica_azione rimette le note
-  assert.match(pezzo(PD, 'async function toccaBottone'), /await notaDopoEsito\(\{ id: esito\.azione_id, note: null, tipo_azione: 'Contatto' \}, appuntamento \? 'appuntamento fissato' : bottone\.etichetta, pos\.contatto\.nome\);/);   // Contatti del giorno e scheda: l'Annulla cancella l'azione
+  assert.match(pezzo(PD, 'async function toccaBottone'), /await notaDopoEsito\(\{ id: esito\.azione_id, contatto_id: id, note: null, tipo_azione: 'Contatto' \}, appuntamento \? 'appuntamento fissato' : bottone\.etichetta, pos\.contatto\.nome\);/);   // Contatti del giorno e scheda: l'Annulla cancella l'azione
 });
 
 prova('Il campo Note dell\'azione arriva a 200 caratteri anche nel modulo e in Modifica (una regola sola, MB21Agenda.MAX_NOTA)', () => {
