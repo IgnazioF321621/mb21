@@ -74,8 +74,12 @@ const ora = new Date().toISOString(), vecchia = new Date(Date.now() - 3 * 864000
   });
   await prova('I tasti copiano e basta: chi ha la chat non apre niente e non incolla risposte', () => {
     const PC = leggi('pagina-claude.js'), PL = leggi('pagina-lista.js'); assert.doesNotMatch(PC, /window\.open|location\.href|href=/);
-    const con = PL.slice(PL.indexOf('if (conChat) {'), PL.indexOf('foglioImporta(copiata && riuscito')); assert.match(con, /copiaSubito\(FRASE_CLAUDE\)/); assert.doesNotMatch(con, /apriClaude/);
+    const con = PL.slice(PL.indexOf('if (conChat) {'), PL.indexOf('foglioImporta(copiata && riuscito')); assert.match(con, /copiaSubito\(fraseClaude\(\[c\.nome\]\)\)/); assert.doesNotMatch(con, /apriClaude/);
     assert.match(PL, /if \(clConChat\(c\)\) return null;/); assert.match(con, /DA INCOLLARE/); assert.match(PL, /sopra !== velo \|\| \(e\.target\.closest/);
   });
-  console.log(`${ok} prove superate`);
+  await prova('La frase dice chi si prepara: un nome, più nomi, o quella generale', () => {
+  const s = leggi('pagina-claude.js'), f = new Function(s.slice(s.indexOf('const fraseClaude'), s.indexOf('const MAX_ESPORTA')) + ';return fraseClaude')();
+  assert.deepEqual([[], [' Livia  Marchetti '], ['A B', 'C D'], ['A', 'B', 'C']].map(f), ['Prepara i contatti di oggi', 'Prepara il contatto di Livia Marchetti', 'Prepara i contatti di A B e C D', 'Prepara i contatti di A, B e C']);
+});
+console.log(`${ok} prove superate`);
 })().catch(e => { console.error(e); process.exit(1); });
