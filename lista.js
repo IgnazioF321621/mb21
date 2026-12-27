@@ -1029,10 +1029,13 @@
   // Ignazio 27/12/2026 («uno spazio per delle risposte relativamente brevi, dove come titolo c'è "informazioni che mancano"»): le voci di quella parte
   // della risposta. Come arrivano: titolo con elenco sotto, oppure una riga sola con le virgole. `campo` = la riga di «Quello che so» che la contiene già
   // (interessi, sogno, orari, dubbi, famiglia), così la risposta va al suo posto; le altre restano con la loro domanda (quello_che_so.risposte).
-  const CAMPI_MANCANTI = [['famiglia', /persone care|^(chi c'è in |com'è )?(la )?(sua )?famiglia$/i], ['interessi', /\binteressi\b|\bpassioni\b|tempo libero/i], ['sogno', /\bsogn[oi]\b|\bmotivazion/i],
-    ['orari', /\borari\b|\bcomod[oi]\b/i], ['dubbi', /\bdubbi\b/i]];
-  const campiDi = t => CAMPI_MANCANTI.filter(x => x[1].test(t)).map(x => x[0]);
-  const MAX_MANCANTI = 12, MAX_DOMANDA = 120, MAX_RISPOSTA_BREVE = 160, MAX_RISPOSTE_BREVI = 40;
+  // Solo le voci che sono TUTTE lì («le sue passioni»): «gli interessi dei figli» o «se il marito ha dubbi» restano con la loro domanda.
+  const SUO = "(?:(?:quali sono|qual è|chi sono) )?(?:le |i |il |la |gli |l')?(?:suo |suoi |sua |sue )?", MIO = t => new RegExp('^' + SUO + '(?:' + t + ')$', 'i');
+  const CAMPI_MANCANTI = [['famiglia', MIO('persone care')], ['interessi', MIO('(?:interessi|passioni)(?: e (?:le )?(?:sue )?passioni)?')], ['sogno', MIO('sogn[oi]')],
+    ['orari', new RegExp('^(?:(?:quando(?: è| le è| gli è)?|(?:il |qual è il )?momento)(?: più)? comodo|' + SUO + 'orari(?: (?:più )?comodi)?(?: in cui è comodo)?)(?: (?:per )?(?:sentir\\w+|risentir\\w+|chiamar\\w+))?$', 'i')],
+    ['dubbi', MIO('dubbi(?:,? con le sue parole)?')]];
+  const campoDi = t => (CAMPI_MANCANTI.find(x => x[1].test(t.replace(/\s*\(da scoprire\)/i, '').replace(/[\s.;:,]+$/, '').trim())) || [null])[0];
+  const MAX_RISPOSTA_BREVE = 160, MAX_RISPOSTE_BREVI = 100, MAX_DOMANDA = 400;   // una voce più lunga non è una domanda: resta tutto da leggere
   const righeRisposta = testo => String(testo || '').split('\n').map(r => r.trim()).filter(Boolean);
   const senzaSegni = r => r.replace(/[*_#>`]+/g, '').replace(/^([-•]|\d+[.)])\s*/, '').trim();
   function parteMancanti(righe) {
@@ -1040,20 +1043,34 @@
     const da = righe.findIndex(r => TITOLO.test(senzaSegni(r)));
     if (da < 0) return null;
     const punto = r => /^([-•*]|\d+[.)])\s+/.test(r), titolo = r => /^#{1,6}\s/.test(r) || /^\*\*[^*]+\*\*:?$/.test(r) || /^in breve\b/i.test(senzaSegni(r)), accanto = (senzaSegni(righe[da]).match(TITOLO)[4] || '').trim();
-    let a = da + 1, voci = [];
+    let a = da + 1, voci = [], intro = '';
     // le virgole fuori dalle parentesi; « e » soltanto quando unisce due campi della scheda («le sue passioni e gli orari»)
-    const spezza = t => t.split(/[,;]\s+(?![^(]*\))/).flatMap(x => (campiDi(x).length > 1 ? x.split(/\s+e\s+/) : [x]));
-    if (accanto) voci = spezza(accanto);
-    else if (righe[a] && !titolo(righe[a]) && !punto(righe[a])) voci = spezza(senzaSegni(righe[a++]));
-    else while (righe[a] && punto(righe[a]) && !titolo(righe[a])) { const t = senzaSegni(righe[a++]); voci.push(...(campiDi(t).length > 1 ? spezza(t) : [t])); }
-    const visti = new Set();
-    voci = voci.map(v => v.replace(/[\s.;:,]+$/, '').trim()).filter(Boolean).map(v => {
-      const campi = campiDi(v), d = v.charAt(0).toUpperCase() + v.slice(1);
-      return { domanda: d.length > MAX_DOMANDA ? d.slice(0, MAX_DOMANDA - 1).trim() + '…' : d, campo: campi.length === 1 ? campi[0] : null };
-    }).filter(v => !/^(nessuna|niente|nulla)$/i.test(v.domanda) && !visti.has(v.campo || v.domanda) && visti.add(v.campo || v.domanda)).slice(0, MAX_MANCANTI);
-    return { da, a, voci };
+    const spezza = t => t.split(/[,;]\s+(?![^(]*\))/).flatMap(x => { const due = x.split(/\s+e\s+/); return due.length > 1 && due.every(campoDi) ? due : [x]; });
+    const c = i => righe[i] && !titolo(righe[i]);   // c'è ancora una riga di questa parte
+    if (accanto && !(c(a) && punto(righe[a]))) voci = spezza(accanto);
+    else {
+      if (accanto) intro = accanto;
+      else if (c(a) && !punto(righe[a]) && c(a + 1) && (/:$/.test(senzaSegni(righe[a])) || punto(righe[a + 1]))) intro = senzaSegni(righe[a++]);   // «Ecco cosa mi servirebbe sapere:»
+      if (c(a) && punto(righe[a])) while (c(a) && punto(righe[a])) { const t = senzaSegni(righe[a++]), p = spezza(t); voci.push(...(p.filter(campoDi).length > 1 ? p : [t])); }
+      else if (c(a)) {   // senza trattini: più righe brevi sono un elenco, una sola si divide alle virgole
+        const prima = a;
+        while (c(a) && !punto(righe[a]) && (a === prima || righe[a].length <= 120)) voci.push(senzaSegni(righe[a++]));
+        if (voci.length === 1) voci = spezza(voci[0]);
+      }
+    }
+    // la stessa riga della scheda una volta sola: la seconda resta con la sua domanda; niente si perde
+    const campi = new Set(), domande = new Set();
+    voci = voci.map(v => v.replace(/[\s.;:,]+$/, '').trim()).filter(v => v && !/^(nessuna|niente|nulla)$/i.test(v)).map(v => {
+      const k = campoDi(v), campo = k && !campi.has(k) ? k : null;
+      if (campo) campi.add(campo);
+      return { domanda: v.charAt(0).toUpperCase() + v.slice(1), campo };
+    }).filter(v => !domande.has(v.domanda) && domande.add(v.domanda));
+    if (voci.some(v => v.domanda.length > MAX_DOMANDA)) voci = [];
+    return { da, a, voci, intro };
   }
-  const informazioniMancanti = testo => (parteMancanti(righeRisposta(testo)) || { voci: [] }).voci;
+  const parteDaChiedere = testo => parteMancanti(righeRisposta(testo)) || { voci: [], intro: '' }, informazioniMancanti = testo => parteDaChiedere(testo).voci;
+  // un nome breve e fermo per ogni domanda: nei Dati le righe si riconoscono da questo, non dalla posizione
+  const chiaveDomanda = d => { let h = 5381; for (const x of String(d)) h = (h * 33 + x.codePointAt(0)) >>> 0; return h.toString(36); };
   // le risposte brevi con la loro domanda: nuova o cambiata; vuota = tolta
   function conRisposta(risposte, domanda, risposta) {
     const t = String(risposta || '').trim().slice(0, MAX_RISPOSTA_BREVE), tutte = risposte || [], c = tutte.some(x => x.d === domanda);
@@ -1284,9 +1301,22 @@
       famiglia_stato: da(STATI_FAMIGLIA, x.famiglia_stato), figli, figli_quanti: figli === 'si' ? da(QUANTI_FIGLI, x.figli_quanti) : null, so, risposte,
       delicato: x.delicato === true ? true : x.delicato === false ? false : null, delicato_nota: x.delicato === true && typeof x.delicato_nota === 'string' ? x.delicato_nota.trim() : '' };
   }
+  // Come tornare indietro da un cambio, e solo da quello («Annulla», 27/12/2026): le stesse voci con il valore di adesso
+  function cambioInverso(v, cambio) {
+    const q = quelloCheSo(v), fuori = {};
+    for (const k of Object.keys(cambio)) {
+      if (k === 'so') fuori.so = Object.fromEntries(Object.keys(cambio.so).map(x => [x, q.so[x] || '']));
+      else if (k === 'risposta') fuori.risposta = { d: cambio.risposta.d, r: (q.risposte.find(x => x.d === cambio.risposta.d) || { r: '' }).r };
+      else fuori[k] = q[k];
+    }
+    if ('figli' in cambio) fuori.figli_quanti = q.figli_quanti;   // vanno via insieme
+    if ('delicato' in cambio) fuori.delicato_nota = q.delicato_nota;
+    return fuori;
+  }
   // un cambio → l'oggetto nuovo da salvare (null se resta vuoto: il campo torna com'era prima della 253)
   function cambiaQuelloCheSo(v, cambio) {
     const q = quelloCheSo(v), n = { ...q, ...cambio, so: { ...q.so, ...(cambio.so || {}) } };
+    if (cambio.risposta) n.risposte = conRisposta(q.risposte, cambio.risposta.d, cambio.risposta.r);
     if (n.delicato !== true) n.delicato_nota = '';
     const pulito = quelloCheSo(n);
     const vuoto = !pulito.relazione && !pulito.lavoro && !pulito.personalita.length && !pulito.famiglia_stato && !pulito.figli && !Object.keys(pulito.so).length && !pulito.risposte.length && pulito.delicato === null;
@@ -1476,7 +1506,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { rispostaHtml, informazioniMancanti, conRisposta, MAX_RISPOSTA_BREVE, REGOLE_RISPOSTA, giorniAlCompleanno, DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { rispostaHtml, informazioniMancanti, parteDaChiedere, chiaveDomanda, conRisposta, MAX_RISPOSTA_BREVE, REGOLE_RISPOSTA, giorniAlCompleanno, DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, cambioInverso, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, fasciaDi, prossimaAzione, fasciaProssima, fraseProssima, lettereElenco, contaFasce, daRiprendere, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, motivoDoppione, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

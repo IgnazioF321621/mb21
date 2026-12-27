@@ -17,7 +17,7 @@ const prova = (nome, fn) => coda.push([nome, fn]);
 function datiVeri(c, quello, sesso) {
   const app = new Nodo(), scritte = [], avvisi = [];
   app.innerHTML = '<div id="sezione"></div>';
-  const adesso = () => Object.assign({}, c, ...scritte.filter(x => x.op === 'update').map(x => x.v));
+  const adesso = () => Object.assign({}, c, { quello_che_so: quello }, ...scritte.filter(x => x.op === 'update').map(x => x.v));
   const from = t => { const x = { t, op: null, v: null }; const q = new Proxy({}, { get: (_, p) => (p === 'then' ? (ok2 => Promise.resolve(ok2({ data: x.op === 'select' ? adesso() : null, error: null })))
     : (...a) => { if (['update', 'insert', 'delete'].includes(p)) { x.op = p; x.v = a[0]; scritte.push(x); } if (p === 'select' && !x.op) x.op = 'select'; return q; }) }); return q; };
   const LSf = { righe: [{ ...c }], datiExtra: { id: c.id, compleanno: null, sesso, lavoro: null, codice_amway: null, quello_che_so: quello }, account: { id: c.id, dal: null }, sezione: 'dati', promptDati: { id: c.id, dati: {} } };
@@ -29,7 +29,7 @@ function datiVeri(c, quello, sesso) {
     disegnaScheda() {}, mostraAccountCliente() {}, accountDi: async () => null, elimina() {}, ripristina() {}, domandaInvito() {}, azionePiu() {}, copiaCodice() {}, allungaNota() {},
     setTimeout: f => f(), document: { getElementById: id => app.getElementById(id), querySelector: x => app.querySelector(x), activeElement: null } };
   vm.createContext(ctx);
-  vm.runInContext(pezzo(PL, 'function salvaQuelloCheSo') + ['function disegnaDati', 'function collegaDati', 'async function salvaDato', 'async function dopoDato', 'async function salvaContatto', 'function tendinaCategoriaHtml']
+  vm.runInContext('let SCRIVO_SO = Promise.resolve();' + pezzo(PL, 'function scriviQuelloCheSo') + pezzo(PL, 'async function salvaQuelloCheSo') + ['function disegnaDati', 'function collegaDati', 'async function salvaDato', 'async function dopoDato', 'async function salvaContatto', 'function tendinaCategoriaHtml']
     .map(x => pezzo(PL, x)).join('\n') + pezzo(IDX, 'function tendina5Html') + ';this.d = disegnaDati;', ctx);
   ctx.d(LSf.contatto, LSf.datiExtra);
   const scritto = () => scritte.filter(x => x.op === 'update').map(x => x.v.quello_che_so);
