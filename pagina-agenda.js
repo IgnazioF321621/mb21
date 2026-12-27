@@ -222,12 +222,16 @@ function compleanniHtml(oggi) {
 }
 // Ignazio 25/12/2026: una riga stretta per persona (nome a sinistra, i tre tasti a destra); toccato un tasto per scrivere, la card si chiude e per quel giorno
 // resta solo il nome, che apre sempre la scheda. L'app sa che si è aperto il messaggio, non se è partito. Vale su tutti i dispositivi (segni, pagina-allinea.js), solo i codici.
-// Gli auguri già scritti (Ignazio 27/12/2026: «un messaggio preimpostato e simpatico di auguri, uguale per tutti»): si aprono nella chat e si cambiano lì prima di inviare.
-const AUGURI = 'Tanti auguri di buon compleanno! 🎉🎂 Oggi si festeggia: un brindisi a te 🥂 e un bacio grande 😘';
+// Gli auguri già scritti (Ignazio 27/12/2026: «un messaggio preimpostato e simpatico di auguri, uguale per tutti», «anche il nome»): lo stesso testo col nome di
+// battesimo (la prima parola di `nome`; se manca, senza); si aprono nella chat e si cambiano lì prima di inviare.
+function auguri(nome) {
+  const n = String(nome || '').trim().split(/\s+/)[0];
+  return `Tanti auguri di buon compleanno${n ? ', ' + n : ''}! Oggi si festeggia! 🎉🎂 Un brindisi a te 🥂 e un bacio grande 😘`;
+}
 function compleannoHtml(r, scritto) {
   const nome = `<button type="button" class="ag-comp-nome" data-compleanno="${esc(r.id)}">`;
   return scritto ? `<div class="ag-compleanno chiusa">${nome}${ic('compleanno')}<b>${esc(r.nome)}</b></button></div>`
-    : `<div class="ag-compleanno">${nome}<span class="ag-comp-segno ${classeCat(r.categoria)}">${ic('compleanno')}</span><span><b>${esc(r.nome)}</b><small>Compie gli anni</small></span></button>${contattaHtml(r.telefono, true, AUGURI)}</div>`;
+    : `<div class="ag-compleanno">${nome}<span class="ag-comp-segno ${classeCat(r.categoria)}">${ic('compleanno')}</span><span><b>${esc(r.nome)}</b><small>Compie gli anni</small></span></button>${contattaHtml(r.telefono, true, auguri(r.nome))}</div>`;
 }
 const compleanniScritti = oggi => Object.keys(segniDi('compleanno|', oggi));
 function segnaCompleannoScritto(id, oggi) { mettiSegni(['compleanno|' + id], 1, oggi); }
