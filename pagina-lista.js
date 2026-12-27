@@ -1108,7 +1108,7 @@ async function foglioPrompt(c, subito) {
         return mostraToast('Prima si incolla il testo che manca, al posto di [DA INCOLLARE].');
       }
       if (testo.length > 60000) return mostraToast('Testo troppo lungo: scegli una traccia più corta.');
-      const tasto = velo.querySelector('#pr-claude'), copiata = copiaSubito(FRASE_CLAUDE);
+      const tasto = velo.querySelector('#pr-claude'), copiata = copiaSubito(fraseClaude([c.nome]));
       tasto.disabled = true;
       if (!await salva()) { tasto.disabled = false; return; }
       const riuscito = await clManda([{ user_id: c.user_id, contatto_id: c.id, prompt_codice: scelta.voce.codice, prompt_titolo: scelta.voce.titolo, testo }], c.id);

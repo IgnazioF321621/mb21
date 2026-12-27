@@ -3,7 +3,11 @@
 // (docs/prepara_contatti.md), «Importa» le porta nelle schede (rpc claude_importa). Per una persona sola «Prepara» (pagina-lista.js) fa lo stesso giro.
 // I tasti copiano la frase e basta: non aprono niente (Ignazio: «l'app sarà già aperta»). Chi non ha la chat resta col copia e incolla.
 // Si vede solo a chi ha `utenti.chat_claude`, sulla propria giornata. Solo definizioni e un ascolto.
-const FRASE_CLAUDE = 'Prepara i contatti di oggi';
+// La frase dice chi si prepara (Ignazio 27/12/2026: «direttamente il nome… se sono più di uno, mettiamo i nomi»); docs/prepara_contatti.md la riconosce
+const fraseClaude = nomi => {
+  const n = (nomi || []).map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return !n.length ? 'Prepara i contatti di oggi' : n.length === 1 ? `Prepara il contatto di ${n[0]}` : `Prepara i contatti di ${n.slice(0, -1).join(', ')} e ${n[n.length - 1]}`;
+};
 const MAX_ESPORTA = 10;   // già scelte all'apertura; le altre si aggiungono con un tocco
 const CL_PRONTA = 'C\'è già una risposta pronta: prima si importa quella.';
 const CL = { chi: null, chat: null, il: 0, giorno: null, richieste: [], risposte: [], corsa: null };
@@ -150,7 +154,7 @@ async function foglioEsporta() {
   };
   disegna();
   tasto.onclick = async () => {
-    const scelte = voci.filter(v => v.si), copiata = copiaSubito(FRASE_CLAUDE);
+    const scelte = voci.filter(v => v.si), copiata = copiaSubito(fraseClaude(scelte.map(v => v.c.nome)));
     tasto.disabled = true; tasto.textContent = 'Preparo…';
     let nuove;
     for (const v of scelte) if (v.scritta && !await v.scritta) { v.scritta = scriviQuelloCheSo(v.c.id, { risposta: v.novita }); v.testo = null; if (!await v.scritta) { disegna(); return mostraToast('Non salvato: controlla la connessione e riprova.'); } }
@@ -187,7 +191,9 @@ function foglioImporta(copiata) {
     <ol class="ri-passi"><li>Nella chat del progetto incolla e invia</li><li>Quando Claude ha finito, torna qui e importa</li></ol>
     <button class="primario" id="cl-importa">Importa da Claude</button><button class="link pr-solo" id="cl-copia">Copia di nuovo</button>
     <div class="pr-sotto"><button class="link" id="cl-daccapo">Ricomincia</button><button class="link cl-chiudi">Chiudi</button></div>`);
-  velo.querySelector('#cl-copia').onclick = () => copiaTesto(FRASE_CLAUDE, 'Copiato');
+  let frase = fraseClaude();   // «Copia di nuovo»: i nomi di chi aspetta ancora la risposta, letti intanto (la copia deve stare dentro il tocco)
+  clRighe(CL.richieste.filter(r => !r.risposta_il).map(r => r.contatto_id)).then(l => { frase = fraseClaude((l || []).map(c => c.nome)); }).catch(() => {});
+  velo.querySelector('#cl-copia').onclick = () => copiaTesto(frase, 'Copiato');
   velo.querySelector('#cl-daccapo').onclick = async () => {   // si tolgono solo le richieste senza risposta; quelle pronte restano da importare
     if (!await chiediConferma('Ricominciare?', 'Le richieste ancora senza risposta si tolgono. Le risposte pronte restano da importare.', 'Ricomincia')) return;
     const { error } = await dbq('togli richieste per Claude', supa.from('claude_richieste').delete().eq('user_id', ST.utente.id).is('risposta', null));

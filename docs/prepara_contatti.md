@@ -1,7 +1,8 @@
 # «Prepara i contatti di oggi»: cosa fa Claude
 
 Ignazio 26/12/2026: «esporta per Claude, importa da Claude», come in Neatnik. In MB21, in Oggi, «Esporta per Claude» scrive nella tabella
-`claude_richieste` un prompt pronto per ogni persona; «Prepara» → «Copia per Claude» fa lo stesso per una persona sola. Poi arriva nella chat del progetto la frase **«Prepara i contatti di oggi»**.
+`claude_richieste` un prompt pronto per ogni persona; «Prepara» → «Copia per Claude» fa lo stesso per una persona sola. Poi arriva nella chat del progetto la frase con i nomi: **«Prepara il contatto di …»** o **«Prepara i contatti di …, … e …»** (dal 27/12/2026; prima, e se i nomi non si leggono, «Prepara i contatti di oggi»).
+Le tre frasi vogliono dire la stessa cosa: si rispondono tutte le richieste ancora senza risposta (punto 1), anche se nella frase c'è un nome solo.
 
 0. **Di chi è la chat:** si lavora solo per la persona che usa questa chat, mai per le altre. Il suo `id` è quello di `utenti` con
    `chat_claude` = l'indirizzo di questa chat (`select id from utenti where chat_claude = '…'`). Se non esce una riga sola, ci si ferma e lo si dice.
