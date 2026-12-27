@@ -1010,7 +1010,7 @@ async function foglioPrompt(c, subito) {
   const pv = campi.length ? await vociPromptDi(scelta.voce.codice, c) : null;
   // Ignazio 27/12/2026: le informazioni che mancano si chiedono qui, prima di copiare, così Claude le usa subito; restano nella scheda
   const scrive = !soloLettura() && !ST.offline, manca = scrive && /\{\{(note|note_persona|note_scheda)\}\}/.test(scelta.voce.testo)
-    ? MB21Lista.daChiedere({ v: so, senza: ricordate.so, sesso: letti.sesso, risposta: ultima && ultima.testo, scheda: c.categoria !== 'Partner' && scelta.voce.codice !== 'perche_no' }) : { voci: [], scritte: [] };
+    ? MB21Lista.daChiedere({ v: ricordate.so, sesso: letti.sesso, risposta: ultima && ultima.testo }) : { voci: [], scritte: [] };
   const righeManca = [...manca.voci, ...manca.scritte], aScelte = !!pv || righeManca.length > 0;
   // nota 236: le parti da scrivere lasciate vuote arrivano a Claude come «non noto»; quelle da incollare (follow_up) restano come prima
   const vuoti = testo.split(MB21Lista.DA_COMPILARE).length - 1, daIncollare = (testo.match(/\[DA INCOLLARE[^\]]*\]/g) || []).length;
@@ -1037,9 +1037,9 @@ async function foglioPrompt(c, subito) {
   const caselle = campi.filter(f => scrive && MB21Lista.casellaResta(f.campo)).map(f => ({ n: f.n, voce: { domanda: ricordate.nomi[f.n], campo: null }, salvato: (ricordate.valori[f.n] || '').trim() }));
   const cambi = () => [...righe.map(x => ({ x, v: x.el.value.trim() })), ...(sc ? caselle.map(x => ({ x, v: (sc.valori()[x.n] || '').trim().slice(0, MB21Lista.maxRisposta(x.voce.domanda)) })) : [])]
     .filter(y => y.v !== y.x.salvato).map(y => ({ ...y, cambio: y.x.voce.campo ? { so: { [y.x.voce.campo]: y.v } } : { risposta: { d: y.x.voce.domanda, r: y.v } } }));
-  let salvo = Promise.resolve(true);
+  let salvo = Promise.resolve(true), fatti = 0;
   const salva = parla => (salvo = salvo.then(async () => {   // una alla volta; quello che non riesce si riprova al giro dopo
-    let ok = true, fatti = 0;
+    let ok = true;
     for (const y of cambi()) {
       if (!await scriviQuelloCheSo(c.id, y.cambio)) { ok = false; break; }
       y.x.salvato = y.v; so = MB21Lista.cambiaQuelloCheSo(so, y.cambio); fatti++;
@@ -1054,12 +1054,12 @@ async function foglioPrompt(c, subito) {
   const chiudi = () => {
     document.removeEventListener('visibilitychange', nascosta);
     if (sc) sc.valori().forEach((v, n) => { if (!MB21Lista.casellaResta(campi[n].campo)) PR_BOZZE.set(bozza(campi[n]), v); });
-    salva(true);
+    salva(true);   // l'avviso solo alla fine: prima coprirebbe «Copia»
     velo.remove();
   };
   velo.onclick = e => { if (e.target === velo) chiudi(); };
   velo.querySelector('#pr-chiudi').onclick = chiudi;
-  if (aScelte) velo.querySelector('#pr-scelte').addEventListener('focusout', e => { if (e.target.tagName === 'INPUT' && velo.isConnected) salva(true); });
+  if (aScelte) velo.querySelector('#pr-scelte').addEventListener('focusout', e => { if (e.target.tagName === 'INPUT' && velo.isConnected) salva(); });
   righe.forEach(x => { x.el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); x.el.blur(); } }; });
   if (voci.length > 1) velo.querySelector('#pr-altri').onclick = () => { chiudi(); foglioPrompt(c); };
   const t = velo.querySelector('#pr-testo');
@@ -1126,11 +1126,11 @@ async function foglioPrompt(c, subito) {
     copiato();
   };
 }
-// Il riquadro prima di «Copia»: le domande senza risposta e, sotto, quelle già scritte (si cambiano qui o nei Dati)
+// Il riquadro prima di «Copia»: i titoli uguali per tutti, con sotto in piccolo le domande di Claude per questa persona (Ignazio 27/12/2026)
 function mancaHtml({ voci, scritte }) {
-  const L = MB21Lista, riga = v => `<label>${esc(v.domanda)}<input data-pr-manca value="${esc(v.r || '')}" maxlength="${v.campo ? L.MAX_COSA_SO : L.maxRisposta(v.domanda)}" placeholder="Risposta breve" autocomplete="off" enterkeyhint="done"></label>`;
-  return (voci.length ? `<div class="ri-manca"><h4>Informazioni che mancano</h4><p>Quello che scrivi arriva subito a Claude e resta nella scheda. Quello che non sai si lascia vuoto.</p>${voci.map(riga).join('')}</div>` : '')
-    + (scritte.length ? `<div class="ri-manca"><h4>Già scritte nella scheda</h4>${scritte.map(riga).join('')}</div>` : '');
+  const L = MB21Lista, riga = v => `<label>${esc(v.titolo)}${v.sotto.map(x => `<small>${esc(x)}</small>`).join('')}<input data-pr-manca value="${esc(v.r)}" maxlength="${Math.max(v.r.length, v.campo ? L.maxCosaSo(v.campo) : L.maxRisposta(v.domanda))}" placeholder="${esc(v.aiuto)}" autocomplete="off" enterkeyhint="done"></label>`;
+  return (voci.length ? `<div class="ri-manca"><h4>Informazioni che mancano</h4><p>Arrivano subito a Claude e restano nella scheda. Meglio frasi che si capiscono da sole, come «lavora ancora in negozio». Quello che non sai si lascia vuoto.</p>${voci.map(riga).join('')}</div>` : '')
+    + (scritte.length ? `<div class="ri-manca"><h4>Altre risposte già scritte</h4>${scritte.map(riga).join('')}</div>` : '');
 }
 const CLAUDE_NUOVA = 'https://claude.ai/new';   // una chat nuova; il testo non va mai nell'indirizzo (ci sono dati di persone)
 const apriClaude = () => window.open(CLAUDE_NUOVA, '_blank', 'noopener');
@@ -1655,7 +1655,7 @@ function sezioneDati() {
 // mescolate ai dati personali nell'ordine deciso con Ignazio (disegnaDati). Dal 20/12/2026 (Ignazio: «raggruppare tutto il comparto famiglia e separarlo
 // con una linea»; «al posto di "famiglia" metti "relazione"… al posto di "relazione" metti "connessione"»): Connessione · Sesso · Età · Compleanno ·
 // Località · Professione e Tipo di lavoro — linea (senza titolo: Ignazio 20/12, «altrimenti dovremmo mettere la spiegazione in ogni blocco»): Relazione (Sposato/a…) · Figli e Quanti nella stessa cella · Note sulla famiglia — linea —
-// Interessi · Sogno / Motivazione · Personalità · Orari · Dubbi · Momento delicato · Parlare di lavoro. Niente contatore.
+// Interessi / Hobby · Sogno / Motivazione · Personalità · Orari · Freno / Dubbio · Altro · Momento delicato · Parlare di lavoro. Niente contatore.
 // La riga di una voce scritta (Famiglia, Interessi…) vuota = voce non saputa: nel prompt diventa una domanda suggerita.
 // Un cambio di «Quello che so» si salva come gli altri dati (salvaDato: «Salvato · Annulla»); il prompt della scheda si rilegge
 // Il cambio si applica ai dati riletti adesso, uno per volta (27/12/2026): quello che ha scritto un altro dispositivo, o una risposta breve, resta.
@@ -1734,7 +1734,7 @@ function disegnaDati(c, extra) {
   // nota 254: le voci di «Quello che so» (una riga ciascuna, sempre in vista; finché i dati personali non arrivano «Carico…»)
   const q = L.quelloCheSo(extra && extra.quello_che_so), nomeSo = k => (L.COSA_SO.find(x => x[0] === k) || [])[1];
   const sa = (k, pieno = true) => (!extra ? `<div class="dt-campo${pieno ? ' dt-pieno' : ''}"><small>${nomeSo(k)}</small><span class="dt-carico">Carico…</span></div>`
-    : testo('so_' + k, nomeSo(k), q.so[k] || '', { max: L.MAX_COSA_SO, pieno }));
+    : testo('so_' + k, nomeSo(k), q.so[k] || '', { max: L.maxCosaSo(k), pieno }));
   const account = c.categoria === 'Cliente' ? `<div class="dt-campo dt-pieno" id="dt-account"><small>Cliente con account</small><span class="dt-carico">Carico…</span></div>` : '';
   const html = `<div id="dati-riquadro"><div class="riquadro dt ${classeCat(typeof eInattivoVista === 'function' && eInattivoVista(c) ? 'Partner' : c.categoria)}">
       ${testo('nome', 'Nominativo', c.nome, { pieno: true })}
@@ -1765,7 +1765,8 @@ function disegnaDati(c, extra) {
       <div class="dt-campo" id="dt-pers"><small>Personalità</small>${!extra ? '<span class="dt-carico">Carico…</span>' : `${valore('pers', L.nomiPersonalita(q.personalita, extra.sesso))}${scrivi('pers')}`}</div>
       ${sa('orari', false)}
       ${sa('dubbi')}
-      ${q.risposte.map(x => testo('ris_' + L.chiaveDomanda(x.d), esc(x.d), x.r, { max: L.maxRisposta(x.d), pieno: true })).join('')}
+      ${sa('altro')}
+      ${q.risposte.filter(x => !L.casellaResta(x.d)).map(x => testo('ris_' + L.chiaveDomanda(x.d), esc(x.d), x.r, { max: L.maxRisposta(x.d), pieno: true })).join('')}
       ${pastiglie('delicato', 'Momento delicato', [['si', 'Sì'], ['no', 'No']], q.delicato === true ? 'si' : q.delicato === false ? 'no' : null, !extra)}
       ${pastiglie('parla', 'Parlare di lavoro', L.PARLARE_LAVORO, q.lavoro, !extra)}
       ${q.delicato ? testo('delicato_nota', 'Nota breve', q.delicato_nota, { max: L.MAX_DELICATO, pieno: true }) : ''}

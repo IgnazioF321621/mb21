@@ -54,7 +54,7 @@ prova('254: un flusso solo, ogni voce una riga sempre in vista, nell\'ordine dec
     'data-dt="so_dubbi"', 'data-dt-apri="delicato"', 'data-dt-apri="parla"', 'id="coppia"'];
   const pos = ordine.map(x => h.indexOf(x));
   assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), JSON.stringify(pos));
-  for (const t of ['Connessione', 'Relazione', 'Interessi', 'Sogno / Motivazione', 'Personalità', 'Orari', 'Dubbi', 'Momento delicato', 'Parlare di lavoro']) assert.match(h, new RegExp(`<small>${t}</small>`));
+  for (const t of ['Connessione', 'Relazione', 'Interessi / Hobby', 'Sogno / Motivazione', 'Personalità', 'Orari', 'Freno / Dubbio', 'Altro', 'Momento delicato', 'Parlare di lavoro']) assert.match(h, new RegExp(`<small>${t}</small>`));
   assert.doesNotMatch(h, /Cosa so|data-dt-apri="so"|data-dt="so_(lavoro|compleanno|citta)"|data-dt="delicato_nota"|\d+ su \d+/);   // niente contenitore né doppioni, niente contatore
   assert.match(h, /data-dt-apri="relazione" tabindex="0">aggiungi <em>▾<\/em>/);
   assert.equal(h.split('class="dt-sep"').length - 1, 4);   // dal 20/12/2026 anche prima e dopo il blocco Famiglia
@@ -70,7 +70,7 @@ prova('Le voci delle scelte, una o due parole', () => {
   uguale(L.RELAZIONI.map(x => x[1]), ['Amico', 'Conoscente', 'Contatto lontano', 'Ex incaricato', 'Nuovo contatto', 'Parente', 'Referral']);   // «Contatto lontano» dalla nota 255, «Ex squadra» tolta con la 256; dal 21/12/2026 Amico/Amica, Parente, Ex incaricato, in ordine alfabetico
   uguale(L.PARLARE_LAVORO.map(x => x[1]), ['Sì', 'Se chiede', 'No']);
   uguale(L.PERSONALITA.map(x => x[1]), ['Collerico', 'Flemmatico', 'Melanconico', 'Sanguigno']);   // in ordine alfabetico (21/12/2026)
-  uguale(L.COSA_SO.map(x => x[1]), ['Famiglia', 'Lavoro', 'Interessi', 'Sogno / Motivazione', 'Compleanno', 'Città', 'Orari', 'Dubbi']);
+  uguale(L.COSA_SO.map(x => x[1]), ['Famiglia', 'Lavoro', 'Interessi / Hobby', 'Sogno / Motivazione', 'Compleanno', 'Città', 'Orari', 'Freno / Dubbio', 'Altro']);
   for (const [, nome] of [...L.RELAZIONI, ...L.PARLARE_LAVORO, ...L.PERSONALITA, ...L.COSA_SO]) assert.ok(nome.replace(' / ', ' ').split(' ').length <= 2, nome);
 });
 
@@ -137,7 +137,7 @@ prova('{{note_persona}}: senza niente della 253 resta identico a prima; con i da
     '- Famiglia: due figli', '- Lavoro: cuoco, Autonomo', '- Compleanno: 03/05', '- Città: Paese Finto (PF)', '- Orari: sera dopo le 20',
     '- ama la montagna — ultima azione: nuovo lavoro',
     '- Momento delicato (periodo difficile): niente lavoro e tono delicato, anche se il lavoro è permesso',
-    '- Da scoprire, con domande naturali (suggeriscimene alcune): cosa ama fare nel tempo libero, le sue passioni; il suo sogno, o cosa la/lo motiva; i suoi dubbi, con le sue parole'].join('\n'));
+    '- Da scoprire, con domande naturali (suggeriscimene alcune): cosa ama fare nel tempo libero, le sue passioni; il suo sogno, o cosa la/lo motiva; cosa la/lo frena o i suoi dubbi, con le sue parole'].join('\n'));
   assert.match(L.testoQuelloCheSo({ sesso: 'F', quello_che_so: { lavoro: 'se_chiede' } }, ''), /Parlare di lavoro: solo se è lei a chiederlo/);
   // Lavoro, Compleanno, Città: un dato solo, quello della scheda; una copia in «so» non conta
   const t = L.testoQuelloCheSo({ professione: 'cuoco', quello_che_so: { relazione: 'amico', so: { lavoro: 'altro', citta: 'altrove' } } }, '');
@@ -186,8 +186,8 @@ prova('256: «Ex squadra» tolta; un valore rimasto nel database (o sconosciuto)
 });
 
 prova('Il valore del database si pulisce: voci sconosciute fuori, al massimo due personalità, nota del momento delicato solo con Sì', () => {
-  uguale(L.quelloCheSo({ relazione: 'boh', personalita: ['collerico', 'collerico', 'x', 'sanguigno', 'flemmatico'], so: { famiglia: ' a ', altro: 'b' }, delicato: false, delicato_nota: 'x' }),
-    { relazione: null, lavoro: null, personalita: ['collerico', 'sanguigno'], famiglia_stato: null, figli: null, figli_quanti: null, so: { famiglia: 'a' }, risposte: [], delicato: false, delicato_nota: '' });   // Famiglia a scelte (20/12/2026)
+  uguale(L.quelloCheSo({ relazione: 'boh', personalita: ['collerico', 'collerico', 'x', 'sanguigno', 'flemmatico'], so: { famiglia: ' a ', altro: ' b ', boh: 'c' }, delicato: false, delicato_nota: 'x' }),
+    { relazione: null, lavoro: null, personalita: ['collerico', 'sanguigno'], famiglia_stato: null, figli: null, figli_quanti: null, so: { famiglia: 'a', altro: 'b' }, risposte: [], delicato: false, delicato_nota: '' });   // Famiglia a scelte (20/12/2026)
   uguale(L.quelloCheSo('testo'), { relazione: null, lavoro: null, personalita: [], famiglia_stato: null, figli: null, figli_quanti: null, so: {}, risposte: [], delicato: null, delicato_nota: '' });
 });
 
