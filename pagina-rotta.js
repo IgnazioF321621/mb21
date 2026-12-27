@@ -189,8 +189,8 @@ function rtProposta(m) {
 // Se il prompt è già stato copiato, lo stesso tasto riporta alla risposta da incollare (anche se il telefono ha richiuso l'app)
 // Con la risposta di oggi già nella scheda si legge da qui (pagina-claude.js)
 const rtRisposta = id => (typeof clRispostaDi === 'function' ? clRispostaDi(id) : null);
-const rtPreparaTesto = id => (rtRisposta(id) ? 'Leggi la risposta' : copiatoDi({ id }) ? 'Incolla la risposta' : 'Prepara');
-const rtPreparaHtml = id => `<button class="rt-prepara" data-rt-prepara="${esc(id)}">${ic('lampo')}<span>${rtPreparaTesto(id)}</span></button>`;
+const rtPreparaTesto = id => (rtRisposta(id) ? 'Leggi la risposta' : copiatoDi({ id }) ? 'Risposta di Claude' : 'Prepara');
+const rtPreparaHtml = id => (typeof clRichiestaDi === 'function' && clRichiestaDi(id) ? '' : `<button class="rt-prepara" data-rt-prepara="${esc(id)}">${ic('lampo')}<span>${rtPreparaTesto(id)}</span></button>`);   // già mandata a Claude: sotto c'è «Importa da Claude»
 function rtAzione(m) {
   const p = rtProposta(m);
   const si = !p.si ? '' : p.si.tel ? `<a class="rt-si" href="tel:${esc(p.si.tel)}" data-rt-chiama="${esc(p.chiave)}">${ic('telefonate')}${esc(p.si.testo)}</a>`

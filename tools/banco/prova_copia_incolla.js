@@ -36,6 +36,7 @@ prova('Il giro: copia dentro il tocco, poi Claude senza dati nell\'indirizzo, po
   assert.match(p, /const CLAUDE_NUOVA = 'https:\/\/claude\.ai\/new';/); assert.doesNotMatch(p, /claude\.ai\/new\?/);
   assert.match(p, /if \(copiaSubito\(testo\)\) \{ apriClaude\(\); copiato\(\); return aspetta\(\); \}/);
   assert.equal(p.split('testo.includes(MB21Lista.RICHIESTA_IN_BREVE)').length, 3);
+  assert.match(p, /id="ri-testo"[^>]* hidden>/); assert.match(p, /addEventListener\('paste', incollato\)/); assert.match(p, /removeEventListener\('paste', incollato\)/);   // un punto solo dove incollare
 });
 prova('La migrazione: solo 3 update dei prompt Prospect', () => {
   const m = leggi('supabase/migrations/20261226214908_prompt_attivita_e_ultimo_messaggio.sql').split('\n').filter(r => !r.startsWith('--')).join('\n');
@@ -46,9 +47,9 @@ prova('La risposta da leggere: «In breve» in cima, titoli e grassetti, niente 
   assert.ok(h.startsWith('<p class="ri-breve"><b>In breve</b>chiedi come sta.</p><h4>Apertura</h4>')); assert.equal(h.split('chiedi come sta').length, 2);
   assert.match(h, /<p><b>Ciao<\/b> &lt;img/); assert.match(h, /<p class="ri-voce"><i>uno<\/i><\/p>/); assert.doesNotMatch(h, /<img|---/);
 });
-prova('Da Oggi: «Prepara» apre il prompt del momento senza elenco; dopo la copia diventa «Incolla la risposta»', () => {
+prova('Da Oggi: «Prepara» apre il prompt del momento senza elenco; dopo la copia diventa «Risposta di Claude»', () => {
   const r = leggi('pagina-rotta.js'), p = leggi('pagina-lista.js');
-  assert.match(r, /prepara: !altro && !ST\.offline && r\.contatto_id/); assert.match(r, /'Incolla la risposta' : 'Prepara'/);
+  assert.match(r, /prepara: !altro && !ST\.offline && r\.contatto_id/); assert.match(r, /'Risposta di Claude' : 'Prepara'/);
   assert.match(p, /if \(cp\) return foglioIncolla\(c, cp\);/); assert.match(p, /foglioPrompt\(c, c\.categoria !== 'Partner'\)/);
 });
 console.log(`${ok} prove superate`);
