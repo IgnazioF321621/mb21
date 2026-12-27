@@ -79,11 +79,12 @@ async function clRighe(ids) {
 // Il testo che «Copia» darebbe senza toccare le scelte: quello che non si sa arriva come «non noto». Qui il testo non si vede: se una lettura
 // non riesce ci si ferma (errore), altrimenti partirebbe senza dirlo un prompt con pezzi mancanti, anche il momento delicato
 async function clTesto(c, voce) {
-  let dati = await datiPromptDi(c);
+  await SCRIVO_SO;
+  const L = MB21Lista, { marcato, campi } = L.campiPrompt(voce.testo), letti = await datiPromptDi(c), gia = L.caselleRicordate(campi, letti.so, letti.sesso);   // le caselle già scritte nella scheda
+  let dati = letti.rifai(gia.so);
   if (voce.codice === 'verso_livello') dati = { ...dati, ...await livelloPromptDi(c, true) };
   dati = datiPerVoce(voce, dati);
-  const L = MB21Lista, { marcato } = L.campiPrompt(voce.testo);
-  const testo = L.nonNoto(L.riempiPrompt(L.compilaPrompt(marcato, dati), {}));
+  const testo = L.nonNoto(L.riempiPrompt(L.compilaPrompt(marcato, dati), gia.valori));
   const plat = await leggiPlat(), ultima = (await leggiRisposte(c, true))[0] || null;
   if (!LS.plat) throw new Error('materiale N21 non letto');
   return L.testoDaCopiare(testo, platPerVoce(plat, voce, c), ultima, null);

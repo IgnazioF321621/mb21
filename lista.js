@@ -1009,7 +1009,7 @@
   const REGOLE_RISPOSTA = `Regole per la risposta:
 - Se i dati qui sopra si contraddicono, dillo all'inizio e segui la strada più prudente (sul lavoro vale sempre la più prudente).
 - Quello che non viene dal materiale segnalo come «mio consiglio»; separa i fatti dalle ipotesi.
-- In fondo, prima dell'ultima riga, il titolo «Informazioni che mancano» e sotto un elenco: una cosa sola per riga, al massimo 8 parole, massimo 6 righe, solo quelle che servono davvero. Accanto a ognuna scriverò una risposta breve.
+- In fondo, prima dell'ultima riga, il titolo «Informazioni che mancano» e sotto un elenco: una cosa sola per riga, al massimo 10 parole, massimo 6 righe, solo quelle che servono davvero e che non sono già scritte qui sopra. Ogni riga comincia con uno di questi titoli e i due punti: Famiglia, Interessi, Sogno, Orari, Freno, Altro.
 - Con un momento delicato: niente lavoro, lutti, salute o feste, se non è la persona a parlarne.
 - Con amici stretti e parenti usa un tono personale e lascia […] dove serve un ricordo che so solo io. Con chi mi conosce poco, di' perché scrivo partendo da un fatto vero.
 - Il nuovo messaggio non deve contraddire quello che ho già scritto. Un messaggio solo, mai una sequenza.
@@ -1035,7 +1035,12 @@
     ['orari', new RegExp('^(?:(?:quando(?: è| le è| gli è)?|(?:il |qual è il )?momento)(?: più)? comodo|' + SUO + 'orari(?: (?:più )?comodi)?(?: in cui è comodo)?)(?: (?:per )?(?:sentir\\w+|risentir\\w+|chiamar\\w+))?$', 'i')],
     ['dubbi', MIO('dubbi(?:,? con le sue parole)?')]];
   const campoDi = t => (CAMPI_MANCANTI.find(x => x[1].test(t.replace(/\s*\(da scoprire\)/i, '').replace(/[\s.;:,]+$/, '').trim())) || [null])[0];
-  const MAX_RISPOSTA_BREVE = 160, MAX_RISPOSTE_BREVI = 100, MAX_DOMANDA = 400;   // una voce più lunga non è una domanda: resta tutto da leggere
+  // «Famiglia: come sta il nipotino» → il titolo lo dice Claude (REGOLE_RISPOSTA); nelle risposte di prima si riconosce, e quello che non si riconosce è «Altro»
+  const TITOLO_DETTO = [['famiglia', 'famiglia'], ['interessi', 'interessi(?:\\s*/\\s*hobby)?|hobby'], ['sogno', 'sogno(?:\\s*/\\s*motivazione)?|motivazione'], ['orari', 'orari'], ['dubbi', 'freno(?:\\s*/\\s*dubbio)?|dubbio|dubbi'], ['altro', 'altro']]
+    .map(([k, t]) => [k, new RegExp('^(?:' + t + ')\\s*:\\s*(.+)$', 'i')]);
+  const dettoDi = t => { for (const [k, x] of TITOLO_DETTO) { const m = t.match(x); if (m) return { campo: k, domanda: m[1].trim() }; } return null; };
+  const conTitolo = t => dettoDi(t) || { campo: campoDi(t) || (/\bmotiv\w+ del (?:suo )?no\b/i.test(t) ? 'dubbi' : 'altro'), domanda: t };
+  const MAX_RISPOSTA_BREVE = 160, maxRisposta = d => (/parole esatte/.test(d) ? 600 : MAX_RISPOSTA_BREVE), MAX_RISPOSTE_BREVI = 100, MAX_DOMANDA = 400;   // una voce più lunga non è una domanda: resta tutto da leggere
   const righeRisposta = testo => String(testo || '').split('\n').map(r => r.trim()).filter(Boolean);
   const senzaSegni = r => r.replace(/[*_#>`]+/g, '').replace(/^([-•]|\d+[.)])\s*/, '').trim();
   function parteMancanti(righe) {
@@ -1051,19 +1056,17 @@
     else {
       if (accanto) intro = accanto;
       else if (c(a) && !punto(righe[a]) && c(a + 1) && (/:$/.test(senzaSegni(righe[a])) || punto(righe[a + 1]))) intro = senzaSegni(righe[a++]);   // «Ecco cosa mi servirebbe sapere:»
-      if (c(a) && punto(righe[a])) while (c(a) && punto(righe[a])) { const t = senzaSegni(righe[a++]), p = spezza(t); voci.push(...(p.filter(campoDi).length > 1 ? p : [t])); }
+      if (c(a) && punto(righe[a])) while (c(a) && punto(righe[a])) { const t = senzaSegni(righe[a++]), p = dettoDi(t) ? [t] : spezza(t); voci.push(...(p.filter(campoDi).length > 1 ? p : [t])); }
       else if (c(a)) {   // senza trattini: più righe brevi sono un elenco, una sola si divide alle virgole
         const prima = a;
         while (c(a) && !punto(righe[a]) && (a === prima || righe[a].length <= 120)) voci.push(senzaSegni(righe[a++]));
         if (voci.length === 1) voci = spezza(voci[0]);
       }
     }
-    // la stessa riga della scheda una volta sola: la seconda resta con la sua domanda; niente si perde
-    const campi = new Set(), domande = new Set();
+    const domande = new Set();   // niente si perde: più domande possono stare sotto lo stesso titolo
     voci = voci.map(v => v.replace(/[\s.;:,]+$/, '').trim()).filter(v => v && !/^(nessuna|niente|nulla)$/i.test(v)).map(v => {
-      const k = campoDi(v), campo = k && !campi.has(k) ? k : null;
-      if (campo) campi.add(campo);
-      return { domanda: v.charAt(0).toUpperCase() + v.slice(1), campo };
+      const { campo, domanda } = conTitolo(v);
+      return { domanda: domanda.charAt(0).toUpperCase() + domanda.slice(1), campo };
     }).filter(v => !domande.has(v.domanda) && domande.add(v.domanda));
     if (voci.some(v => v.domanda.length > MAX_DOMANDA)) voci = [];
     return { da, a, voci, intro };
@@ -1073,17 +1076,14 @@
   const chiaveDomanda = d => { let h = 5381; for (const x of String(d)) h = (h * 33 + x.codePointAt(0)) >>> 0; return h.toString(36); };
   // le risposte brevi con la loro domanda: nuova o cambiata; vuota = tolta
   function conRisposta(risposte, domanda, risposta) {
-    const t = String(risposta || '').trim().slice(0, MAX_RISPOSTA_BREVE), tutte = risposte || [], c = tutte.some(x => x.d === domanda);
+    const t = String(risposta || '').trim().slice(0, maxRisposta(domanda)), tutte = risposte || [], c = tutte.some(x => x.d === domanda);
     return (c ? tutte.map(x => (x.d === domanda ? { d: domanda, r: t } : x)) : [...tutte, { d: domanda, r: t }]).filter(x => x.r);
   }
   const domandaRisposta = x => `${x.d}${/[?!…]$/.test(x.d) ? '' : ':'} ${x.r}`;
-  // `senzaMancanti`: quella parte la disegna l'app, con lo spazio per rispondere (leggiRisposta)
-  function rispostaHtml(testo, senzaMancanti) {
+  function rispostaHtml(testo) {
     const p = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const b = s => p(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(«])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
-    let righe = righeRisposta(testo);
-    const mancano = senzaMancanti ? parteMancanti(righe) : null;
-    if (mancano && mancano.voci.length) righe = righe.filter((r, i) => i < mancano.da || i >= mancano.a);
+    const righe = righeRisposta(testo);
     const nudo = r => r.replace(/[*_#>`]+/g, '').replace(/^[-•]\s*/, '').trim(), solo = r => /^in breve\s*:?$/i.test(nudo(r));
     const eBreve = (r, i, l) => /^in breve\s*:/i.test(nudo(r)) || solo(r) || (i > 0 && solo(l[i - 1]));   // anche con il testo sotto, sulla riga dopo
     const breve = righe.some(eBreve) ? `<p class="ri-breve"><b>In breve</b>${p(inBreve(testo))}</p>` : '';
@@ -1160,6 +1160,8 @@
       : 'nessuna prima linea per ora';
     return out;
   }
+  // per i Partner (27/12/2026): i titoli della scheda, scritti, nella «cosa personale»
+  const titoliScritti = c => { const q = quelloCheSo(c.quello_che_so); return [...TITOLI_INFO.map(k => [COSA_SO.find(x => x[0] === k)[1], k === 'famiglia' ? famigliaScritta(q, c.sesso) : q.so[k]]).filter(x => x[1]).map(([n, t]) => `${n}: ${t}`), ...q.risposte.map(domandaRisposta)]; };
   function datiPrompt({ nome, partner, sponsor, volumi, azioni, traguardo, generazione, oggi, adesso, contatto, lv }) {
     const vol = (volumi || []).slice().sort((a, b) => b.mese - a.mese);
     const g = generePrompt(contatto && contatto.sesso);
@@ -1206,7 +1208,7 @@
       ruolo: ruolo.join(' · '),
       target, azioni_recenti: recenti, report, fatti,
       // 26/12/2026: anche ai Partner arriva che è un momento delicato (mai il motivo)
-      note_scheda: [contatto && contatto.note ? String(contatto.note).trim() : '', ...(contatto ? quelloCheSo(contatto.quello_che_so).risposte.map(domandaRisposta) : []), contatto && quelloCheSo(contatto.quello_che_so).delicato
+      note_scheda: [contatto && contatto.note ? String(contatto.note).trim() : '', ...(contatto ? titoliScritti(contatto) : []), contatto && quelloCheSo(contatto.quello_che_so).delicato
         ? `Momento delicato: prima viene la persona, tono delicato, di lavoro solo se è ${g.lui_lei} a parlarne` : ''].filter(Boolean).join('\n'),
       da_quanto: partner && partner.data_ingresso ? entratoDa(partner.data_ingresso, oggi) : '',
       data_ingresso: partner && partner.data_ingresso ? ggmmaaaa(partner.data_ingresso) : '',
@@ -1268,17 +1270,20 @@
   const COSA_SO = [
     ['famiglia', 'Famiglia', 'chi sono le persone care della sua famiglia'],
     ['lavoro', 'Lavoro', 'che lavoro fa e come si trova'],
-    ['interessi', 'Interessi', 'cosa ama fare nel tempo libero, le sue passioni'],
+    ['interessi', 'Interessi / Hobby', 'cosa ama fare nel tempo libero, le sue passioni'],
     ['sogno', 'Sogno / Motivazione', 'il suo sogno, o cosa la/lo motiva'],
     ['compleanno', 'Compleanno', 'quando compie gli anni'],
     ['citta', 'Città', 'dove vive'],
     ['orari', 'Orari', 'quando è più comodo sentirsi'],
-    ['dubbi', 'Dubbi', 'i suoi dubbi, con le sue parole'],
+    ['dubbi', 'Freno / Dubbio', 'cosa la/lo frena o i suoi dubbi, con le sue parole'],   // la chiave resta 'dubbi': quello che era scritto in «Dubbi» è qui
+    ['altro', 'Altro', ''],   // quello che non sta sotto gli altri titoli; niente domanda da suggerire
   ];
+  // Ignazio 27/12/2026: «creiamo dei titoli univoci per tutti»: le informazioni vanno sempre sotto questi, in ogni scheda gli stessi
+  const TITOLI_INFO = ['famiglia', 'interessi', 'sogno', 'orari', 'dubbi', 'altro'];
   // Ignazio 10/12 (punto 9 della nota): «tutte 8 ma non duplicando quelle che esistono»: Lavoro, Compleanno e Città sono i campi che la scheda ha già
   // (Professione e Tipo di lavoro, Compleanno, Località): un dato solo, scritto una volta nei Dati; in «Cosa so» si leggono da lì
   const COSA_SO_DALLA_SCHEDA = ['lavoro', 'compleanno', 'citta'];
-  const MAX_COSA_SO = 80, MAX_DELICATO = 60;   // una riga breve; la nota del momento delicato ancora più breve e neutra
+  const MAX_COSA_SO = 80, maxCosaSo = k => ({ dubbi: 160, altro: 300 }[k] || MAX_COSA_SO), MAX_DELICATO = 60;   // una riga breve; la nota del momento delicato ancora più breve e neutra
   // Famiglia a scelte (Ignazio 20/12/2026: «parole e nomi già predisposti… piuttosto che andare ad inserire le scritture ogni volta»; «sì» al disegno con
   // l'elenco a scendere come le altre voci). Tre scelte in `quello_che_so` (famiglia_stato, figli, figli_quanti); la riga scritta di prima (so.famiglia)
   // resta com'è e diventa «Note sulla famiglia»: nessun dato da spostare. «Sposato/a» e «Fidanzato/a» seguono il Sesso della scheda (Ignazio 20/12).
@@ -1383,9 +1388,45 @@
     for (const x of q.risposte) righe.push(domandaRisposta(x));
     if (note) righe.push(note);
     if (q.delicato) righe.push(`Momento delicato${q.delicato_nota && !opz.senzaMotivo ? ' (' + q.delicato_nota + ')' : ''}: niente lavoro e tono delicato, anche se il lavoro è permesso`);
-    const mancano = COSA_SO.filter(([k]) => !so(k)).map(x => x[2]);
+    const mancano = COSA_SO.filter(([k, , d]) => d && !so(k)).map(x => x[2]);
     if (mancano.length) righe.push('Da scoprire, con domande naturali (suggeriscimene alcune): ' + mancano.join('; '));
     return righe.map(r => '\n- ' + r).join('');
+  }
+  // ── Prima di «Copia per Claude» (Ignazio 27/12/2026: le informazioni che mancano arrivano dopo la risposta «e quindi non servono») ──
+  // Le caselle del prompt che parlano della persona restano nella scheda, tra le risposte brevi con il loro nome («L'ultima cosa che so di lei»), e la volta
+  // dopo si ritrovano scritte, anche negli altri prompt. Le altre (l'evento, cosa voglio ottenere…) valgono per quella telefonata e non si tengono.
+  const casellaResta = campo => /^(L['’]ultima cosa che so|L['’]ultimo messaggio che ho scritto|Che rapporto abbiamo)/i.test(campo);
+  // → valori: { n: testo } già scritti · nomi: { n: la domanda con cui si salvano } · so: «Quello che so» senza di loro (nel prompt una volta sola, nella casella)
+  function caselleRicordate(campi, v, sesso) {
+    const q = quelloCheSo(v), valori = {}, nomi = {};
+    let so = v || null;
+    for (const f of (campi || []).filter(x => casellaResta(x.campo))) {
+      const possibili = [sesso, 'F', 'M', null].map(s => compilaPrompt(f.campo, generePrompt(s))), x = q.risposte.find(y => possibili.includes(y.d));   // il Sesso può essere cambiato dopo
+      nomi[f.n] = x ? x.d : possibili[0];
+      if (x) { valori[f.n] = x.r; so = cambiaQuelloCheSo(so, { risposta: { d: x.d, r: '' } }); }
+    }
+    return { valori, nomi, so };
+  }
+  // una casella già scritta torna divisa tra le voci scelte e la frase scritta a mano (il contrario di valoreCampo)
+  function dividiCampo(valore, testi) {
+    const scelte = [];
+    let resto = String(valore || '').trim();
+    for (;;) {
+      const t = (testi || []).filter(x => !scelte.includes(x) && (resto === x || resto.startsWith(x + ', '))).sort((a, b) => b.length - a.length)[0];
+      if (!t) return { scelte, scritto: resto };
+      scelte.push(t); resto = resto.slice(t.length).replace(/^, /, '');
+    }
+  }
+  // Cosa si chiede prima di copiare: i titoli uguali per tutti, con quello che è già scritto; `sotto` = le domande di Claude nell'ultima risposta per questa
+  // persona. `scritte`: le risposte del primo giro del 27/12, salvate con la loro domanda. `v`: «Quello che so» senza le caselle del prompt
+  function daChiedere({ v, sesso, risposta }) {
+    const q = quelloCheSo(v), fatte = q.risposte.map(x => x.d.toLowerCase()), domande = informazioniMancanti(risposta).filter(x => !fatte.includes(x.domanda.toLowerCase()));
+    const fam = famigliaScritta({ ...q, so: {} }, sesso);
+    return { voci: TITOLI_INFO.map(k => {
+      const [, titolo, d] = COSA_SO.find(x => x[0] === k), aiuto = d.replace('la/lo', sesso === 'F' ? 'la' : sesso === 'M' ? 'lo' : 'la/lo');
+      return { campo: k, titolo, r: q.so[k] || '', sotto: [k === 'famiglia' && fam ? fam.charAt(0).toUpperCase() + fam.slice(1) : '', ...domande.filter(x => x.campo === k).map(x => x.domanda)].filter(Boolean),
+        aiuto: aiuto ? aiuto.charAt(0).toUpperCase() + aiuto.slice(1) : 'Quello che non sta negli altri titoli' };
+    }), scritte: q.risposte.map(x => ({ campo: null, domanda: x.d, titolo: x.d, r: x.r, sotto: [], aiuto: 'Risposta breve' })) };
   }
   function datiRelazione({ contatto, azioni, oggi, adesso }) {
     const c = contatto || {}, g = generePrompt(c.sesso);
@@ -1447,7 +1488,7 @@
       // nota 234 (Ignazio 03/12/2026): la riga intera, in ordine: esito e sua data · quante volte · «Non ora» e data di rientro; il pezzo che manca non compare
       com_e_andata: [ultimoEsito ? ultimoEsito.esito + ' il ' + quando(ultimoEsito) : '',
         passate.length ? 'contattat' + g.o_a + ' ' + passate.length + (passate.length === 1 ? ' volta' : ' volte') : '', senzaRisposta > 1 ? `ultimi ${senzaRisposta} tentativi senza risposta` : '', nonOra].filter(Boolean).join(' · '),
-      storia, note, ultimo_incontro: ultimoIncontro, motivo_no: motivo ? motivo.risposta : '', prossimo_contatto: prossimoContatto,
+      storia, note, ultimo_incontro: ultimoIncontro, motivo_no: motivo ? motivo.risposta : quelloCheSo(c.quello_che_so).so.dubbi || '', prossimo_contatto: prossimoContatto,
     };
   }
 
@@ -1506,7 +1547,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { rispostaHtml, informazioniMancanti, parteDaChiedere, chiaveDomanda, conRisposta, MAX_RISPOSTA_BREVE, REGOLE_RISPOSTA, giorniAlCompleanno, DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, cambioInverso, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { rispostaHtml, informazioniMancanti, casellaResta, caselleRicordate, dividiCampo, daChiedere, TITOLI_INFO, maxCosaSo, maxRisposta, parteDaChiedere, chiaveDomanda, conRisposta, MAX_RISPOSTA_BREVE, REGOLE_RISPOSTA, giorniAlCompleanno, DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, cambioInverso, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, fasciaDi, prossimaAzione, fasciaProssima, fraseProssima, lettereElenco, contaFasce, daRiprendere, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, motivoDoppione, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

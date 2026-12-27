@@ -124,7 +124,7 @@ prova('La migrazione: una riga nuova Partner e 8 voci; gli altri prompt non si t
 });
 
 prova('La pagina: i pezzi del livello si leggono solo per «Verso il prossimo livello», col conto del Check sul partner della scheda', () => {
-  assert.match(pag, /if \(scelta\.voce\.codice === 'verso_livello'\) dati = \{ \.\.\.dati, \.\.\.await livelloPromptDi\(c\) \};/);
+  assert.match(pag, /const livello = scelta\.voce\.codice === 'verso_livello' \? await livelloPromptDi\(c\) : \{\};/);
   const corpo = pag.slice(pag.indexOf('async function livelloPromptDi('), pag.indexOf('\n}\n', pag.indexOf('async function livelloPromptDi(')));
   assert.match(corpo, /MB21Check\.livelliDelPartner\(\{ pid: a\.p\.partner_id/);
   assert.match(corpo, /supa\.rpc\('pm_del_ramo', \{ da: inizio \}\)/);

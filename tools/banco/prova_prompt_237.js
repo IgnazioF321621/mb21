@@ -99,7 +99,7 @@ const pag = leggi('pagina-lista.js');
 prova('La scheda Partner legge anche sesso e nota e li passa a datiPrompt', () => {
   assert.match(pag, /select\('codice_amway, sesso, note, lavoro, compleanno, quello_che_so'\)/);   // nota 253: anche «Quello che so»
   assert.match(pag, /const contatto = \{ \.\.\.c, sesso: sch\.data \? sch\.data\.sesso : null, note: /);   // nota 249: con la riga della Lista, per datiRelazione
-  assert.match(pag, /oggi, adesso, contatto \}\), \.\.\.MB21Lista\.datiRelazione\(/);
+  assert.match(pag, /oggi, adesso, contatto: x \}\), \.\.\.MB21Lista\.datiRelazione\(/);
 });
 
 (async () => {

@@ -82,7 +82,7 @@ prova('App: la riga «Prompt» in ogni scheda tranne gli Archiviati; i dati per 
   assert.match(pag, /\$\{c\.categoria !== 'Partner' && c\.categoria !== 'Archiviato' \? '<span id="prompt-posto"><\/span>' : ''\}/);
   assert.match(pag, /if \(!posto \|\| !contattoId \|\| categoria === 'Archiviato'\) return;/);
   assert.match(pag, /if \(c\.categoria !== 'Partner'\) \{   \/\/ nota 229/);
-  assert.match(pag, /\.\.\.MB21Lista\.datiPromptProspect\(\{ contatto, azioni, oggi, adesso \}\), \.\.\.MB21Lista\.datiRelazione\(\{ contatto, azioni, oggi, adesso \}\)/);
+  assert.match(pag, /\.\.\.MB21Lista\.datiPromptProspect\(\{ contatto: x, azioni, oggi, adesso \}\), \.\.\.MB21Lista\.datiRelazione\(\{ contatto: x, azioni, oggi, adesso \}\)/);
   assert.match(pag, /select\('tipo_azione, modalita, esito, inizio, completata, punti, riflessione, note'\)/);
   assert.match(pag, /stato === 'altri' \? 'Per riprendere la relazione: da copiare in Claude, già con i suoi dati'/);
 });
