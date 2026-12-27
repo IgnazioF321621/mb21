@@ -196,7 +196,7 @@ function rtAzione(m) {
   const si = !p.si ? '' : p.si.tel ? `<a class="rt-si" href="tel:${esc(p.si.tel)}" data-rt-chiama="${esc(p.chiave)}">${ic('telefonate')}${esc(p.si.testo)}</a>`
     : `<button class="rt-si" data-rt="${p.si.go}"${p.si.go === 'persona' ? ` data-chi="${esc(p.chiave)}"` : ''}>${esc(p.si.testo)}</button>`;
   const persona = p.chiave && p.chiave.includes('|');
-  return `<small>La cosa che conta adesso</small><h2>${persona ? `<button data-rt="persona" data-chi="${esc(p.chiave)}">${esc(p.titolo)} <em>›</em></button>` : esc(p.titolo)}</h2>${p.perche ? `<p>${esc(p.perche)}</p>` : ''}
+  return `<small>La cosa che conta adesso</small><h2>${persona ? `<button data-rt="persona" data-chi="${esc(p.chiave)}">${esc(p.titolo)} <em>›</em></button>` : esc(p.titolo)}</h2>${p.perche ? `<p>${esc(p.perche)}</p>` : ''}${p.prepara && typeof clUltimaHtml === 'function' ? clUltimaHtml(p.prepara) : ''}
     ${si || p.chiave ? `<div class="rt-tasti">${si}${p.prepara ? rtPreparaHtml(p.prepara) : ''}${p.chiave ? `<button data-rt-salta="${esc(p.chiave)}" title="Torna fra 2 ore">Più tardi</button><button data-rt-salta="${esc(p.chiave)}" data-oggi="1" title="Per oggi non torna; resta nei Contatti del giorno">Ignora</button>` : ''}</div>` : ''}${typeof clTastoHtml === 'function' ? clTastoHtml() : ''}`;
 }
 const rtRapide = () => (ST.offline ? '' : `<div class="rt-rapide">${[['oggi', 'fatto', 'Segna un esito'], ['nome', 'persona', 'Nuovo nome'], ['appuntamento', 'agenda', 'Appuntamento']]

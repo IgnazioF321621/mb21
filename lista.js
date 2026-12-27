@@ -1009,7 +1009,8 @@
   const REGOLE_RISPOSTA = `Regole per la risposta:
 - Se i dati qui sopra si contraddicono, dillo all'inizio e segui la strada più prudente (sul lavoro vale sempre la più prudente).
 - Quello che non viene dal materiale segnalo come «mio consiglio»; separa i fatti dalle ipotesi.
-- In fondo, prima dell'ultima riga, il titolo «Informazioni che mancano» e sotto un elenco: una cosa sola per riga, al massimo 10 parole, massimo 6 righe, solo quelle che servono davvero e che non sono già scritte qui sopra. Ogni riga comincia con uno di questi titoli e i due punti: Famiglia, Interessi, Sogno, Orari, Freno, Altro.
+- In fondo, prima dell'ultima riga, il titolo «Da chiedere, se viene naturale» e sotto un elenco di 2 o 3 domande brevi da fare durante la telefonata, al massimo 10 parole, solo su quello che serve davvero e che non è già scritto qui sopra. Ogni riga comincia con uno di questi titoli e i due punti: Famiglia, Interessi, Sogno, Orari, Freno, Altro.
+- Subito dopo, il titolo «Per la scheda» e sotto un elenco: i fatti sulla persona scritti nelle note o in «L'ultima cosa che so» e non ancora sotto il loro titolo. Una riga per fatto, al massimo 10 parole, con gli stessi titoli davanti («Famiglia: è diventata nonna»). Solo fatti scritti qui sopra, mai ipotesi, mai salute, lutti o momenti delicati. Se non ce ne sono, niente titolo.
 - Con un momento delicato: niente lavoro, lutti, salute o feste, se non è la persona a parlarne.
 - Con amici stretti e parenti usa un tono personale e lascia […] dove serve un ricordo che so solo io. Con chi mi conosce poco, di' perché scrivo partendo da un fatto vero.
 - Il nuovo messaggio non deve contraddire quello che ho già scritto. Un messaggio solo, mai una sequenza.
@@ -1044,10 +1045,10 @@
   const righeRisposta = testo => String(testo || '').split('\n').map(r => r.trim()).filter(Boolean);
   const senzaSegni = r => r.replace(/[*_#>`]+/g, '').replace(/^([-•]|\d+[.)])\s*/, '').trim();
   function parteMancanti(righe) {
-    const TITOLO = /^(le\s+)?informazioni\s+(che\s+manca(no|vano)|mancanti)\s*(?::\s*(.*))?$/i;
+    const TITOLO = /^(?:(?:le\s+)?informazioni\s+(?:che\s+manca(?:no|vano)|mancanti)|da\s+chieder(?:e|gli|le)(?:,?\s+se\s+viene\s+naturale)?)\s*(?::\s*(.*))?$/i;
     const da = righe.findIndex(r => TITOLO.test(senzaSegni(r)));
     if (da < 0) return null;
-    const punto = r => /^([-•*]|\d+[.)])\s+/.test(r), titolo = r => /^#{1,6}\s/.test(r) || /^\*\*[^*]+\*\*:?$/.test(r) || /^in breve\b/i.test(senzaSegni(r)), accanto = (senzaSegni(righe[da]).match(TITOLO)[4] || '').trim();
+    const punto = r => /^([-•*]|\d+[.)])\s+/.test(r), titolo = r => /^#{1,6}\s/.test(r) || /^\*\*[^*]+\*\*:?$/.test(r) || /^in breve\b/i.test(senzaSegni(r)), accanto = (senzaSegni(righe[da]).match(TITOLO)[1] || '').trim();
     let a = da + 1, voci = [], intro = '';
     // le virgole fuori dalle parentesi; « e » soltanto quando unisce due campi della scheda («le sue passioni e gli orari»)
     const spezza = t => t.split(/[,;]\s+(?![^(]*\))/).flatMap(x => { const due = x.split(/\s+e\s+/); return due.length > 1 && due.every(campoDi) ? due : [x]; });
@@ -1311,6 +1312,7 @@
     const q = quelloCheSo(v), fuori = {};
     for (const k of Object.keys(cambio)) {
       if (k === 'so') fuori.so = Object.fromEntries(Object.keys(cambio.so).map(x => [x, q.so[x] || '']));
+      else if (k === 'fatti') fuori.so = { ...fuori.so, ...Object.fromEntries(['altro', ...cambio.fatti.map(f => f.campo)].map(x => [x, q.so[x] || ''])) };
       else if (k === 'risposta') fuori.risposta = { d: cambio.risposta.d, r: (q.risposte.find(x => x.d === cambio.risposta.d) || { r: '' }).r };
       else fuori[k] = q[k];
     }
@@ -1320,7 +1322,7 @@
   }
   // un cambio → l'oggetto nuovo da salvare (null se resta vuoto: il campo torna com'era prima della 253)
   function cambiaQuelloCheSo(v, cambio) {
-    const q = quelloCheSo(v), n = { ...q, ...cambio, so: { ...q.so, ...(cambio.so || {}) } };
+    const q = quelloCheSo(v), n = { ...q, ...cambio, so: conFatti({ ...q.so, ...(cambio.so || {}) }, cambio.fatti) };
     if (cambio.risposta) n.risposte = conRisposta(q.risposte, cambio.risposta.d, cambio.risposta.r);
     if (n.delicato !== true) n.delicato_nota = '';
     const pulito = quelloCheSo(n);
@@ -1417,16 +1419,49 @@
       scelte.push(t); resto = resto.slice(t.length).replace(/^, /, '');
     }
   }
-  // Cosa si chiede prima di copiare: i titoli uguali per tutti, con quello che è già scritto; `sotto` = le domande di Claude nell'ultima risposta per questa
-  // persona. `scritte`: le risposte del primo giro del 27/12, salvate con la loro domanda. `v`: «Quello che so» senza le caselle del prompt
-  function daChiedere({ v, sesso, risposta }) {
-    const q = quelloCheSo(v), fatte = q.risposte.map(x => x.d.toLowerCase()), domande = informazioniMancanti(risposta).filter(x => !fatte.includes(x.domanda.toLowerCase()));
-    const fam = famigliaScritta({ ...q, so: {} }, sesso);
-    return { voci: TITOLI_INFO.map(k => {
-      const [, titolo, d] = COSA_SO.find(x => x[0] === k), aiuto = d.replace('la/lo', sesso === 'F' ? 'la' : sesso === 'M' ? 'lo' : 'la/lo');
-      return { campo: k, titolo, r: q.so[k] || '', sotto: [k === 'famiglia' && fam ? fam.charAt(0).toUpperCase() + fam.slice(1) : '', ...domande.filter(x => x.campo === k).map(x => x.domanda)].filter(Boolean),
-        aiuto: aiuto ? aiuto.charAt(0).toUpperCase() + aiuto.slice(1) : 'Quello che non sta negli altri titoli' };
-    }), scritte: q.risposte.map(x => ({ campo: null, domanda: x.d, titolo: x.d, r: x.r, sotto: [], aiuto: 'Risposta breve' })) };
+  // ── Il giro completo (Ignazio 27/12/2026: «andiamo ad inseguire invece di prevenire»): prima della telefonata al massimo una domanda, si scrive dopo ──
+  // La domanda facoltativa per chi non si sente da tanto è la casella che c'era già, «L'ultima cosa che so…»: resta nella scheda con il suo nome
+  const CASELLA_NOVITA = "L'ultima cosa che so di {{lui_lei}}", eNovita = campo => /^L['’]ultima cosa che so/i.test(campo);
+  const GIORNI_VECCHIO = 180, SENZA_DIALOGO = ['No Risposta', 'Telefono spento'];
+  // L'ultima volta che ci si è parlati davvero (un tentativo a vuoto non conta) con la nota più recente (`notaDel`: il suo giorno, se è di un'altra volta). `vecchio`: mai sentito, o da più di sei mesi
+  function ultimaVolta(azioni, oggi, adesso) {
+    const passate = (azioni || []).filter(a => a.inizio && a.inizio <= adesso && a.esito && !SENZA_DIALOGO.includes(a.esito)).sort((a, b) => (a.inizio < b.inizio ? 1 : -1)), a = passate[0];
+    if (!a) return { quando: '', esito: '', nota: '', notaDel: '', vecchio: true };
+    const giorni = Math.round((Date.parse(oggi + 'T12:00:00Z') - Date.parse(giornoRoma(a.inizio) + 'T12:00:00Z')) / 864e5);
+    const n = passate.find(x => x.note && String(x.note).trim());
+    return { quando: ggmmaaaa(giornoRoma(a.inizio)), esito: a.esito, nota: n ? String(n.note).trim() : '', notaDel: n && n !== a ? ggmmaaaa(giornoRoma(n.inizio)) : '', vecchio: giorni > GIORNI_VECCHIO };
+  }
+  // I nomi di quello che Claude riceve già sulla persona, per «Claude ha già»
+  function giaNoto(c) {
+    const q = quelloCheSo(c.quello_che_so), scheda = cosaSoDallaScheda(c);
+    return [...COSA_SO.filter(([k]) => (k === 'famiglia' ? famigliaScritta(q, c.sesso) : COSA_SO_DALLA_SCHEDA.includes(k) ? scheda[k] : q.so[k])).map(x => x[1]), q.personalita.length ? 'Personalità' : '', c.note && String(c.note).trim() ? 'Note' : ''].filter(Boolean);
+  }
+  // «Per la scheda» in fondo alla risposta: i fatti che Claude ha trovato negli appunti, ognuno col suo titolo. Senza un titolo dei sei non si prende niente
+  function fattiPerScheda(testo) {
+    const righe = righeRisposta(testo), da = righe.findIndex(r => /^per la scheda\s*:?$/i.test(senzaSegni(r))), fuori = [];
+    if (da < 0) return fuori;
+    for (let i = da + 1; i < righe.length && /^([-•*]|\d+[.)])\s+/.test(righe[i]); i++) {
+      const v = dettoDi(senzaSegni(righe[i])), t = v && v.domanda.replace(/[\s.;,]+$/, '');
+      if (t && t.length <= 160 && !/^(nessun\w*|niente|nulla|non noto)$/i.test(t)) fuori.push({ campo: v.campo, testo: t.charAt(0).toUpperCase() + t.slice(1) });
+    }
+    return fuori.slice(0, 8);
+  }
+  // Si aggiunge in coda, mai al posto di quello che c'è. Se sotto il titolo non ci sta va in «Altro»; se non ci sta neanche lì resta nella risposta
+  function conFatti(so, fatti) {
+    const n = { ...so }, metti = (k, t) => {
+      const c = n[k] || '';
+      if (c.toLowerCase().includes(t.toLowerCase())) return true;
+      const x = c ? `${c}; ${t}` : t;
+      if (x.length > maxCosaSo(k)) return false;
+      n[k] = x; return true;
+    };
+    for (const f of fatti || []) if (!metti(f.campo, f.testo) && f.campo !== 'altro') metti('altro', `${COSA_SO.find(x => x[0] === f.campo)[1]}: ${f.testo}`);
+    return n;
+  }
+  // le note delle azioni per Claude: l'ultima, e in breve le due prima (dopo una telefonata nuova quella vecchia non sparisce)
+  function noteAzioni(passate) {
+    const [prima, ...altre] = passate.filter(a => a.note && String(a.note).trim()).slice(0, 3).map(a => [String(a.note).trim(), ggmmaaaa(giornoRoma(a.inizio))]);
+    return prima ? ['ultima azione: ' + prima[0], ...altre.map(([t, g]) => `il ${g}: ${t}`)].join(' — ') : '';
   }
   function datiRelazione({ contatto, azioni, oggi, adesso }) {
     const c = contatto || {}, g = generePrompt(c.sesso);
@@ -1435,14 +1470,13 @@
     const ultima = passate[0];
     const giorni = ultima ? Math.round((Date.parse(oggi + 'T12:00:00Z') - Date.parse(giornoRoma(ultima.inizio) + 'T12:00:00Z')) / 864e5) : null;
     const fa = giorni === null ? '' : giorni <= 0 ? 'oggi' : giorni === 1 ? 'ieri' : giorni < 60 ? giorni + ' giorni fa' : Math.round(giorni / 30) + ' mesi fa';
-    const ultimaNota = (passate.find(a => a.note && String(a.note).trim()) || {}).note;
     return {
       nome: c.nome || '', oggi: ggmmaaaa(oggi), lui_lei: g.lui_lei, o_a: g.o_a,
       categoria: c.categoria ? nomeCategoria(c.categoria) : 'senza categoria',
       ultimo_contatto: ultima ? `${ggmmaaaa(giornoRoma(ultima.inizio))}, ${fa} · ${nomeAzione(ultima)} · ${ultima.esito ? 'esito ' + ultima.esito : ultima.completata ? 'fatto' : 'senza esito'}`
         : 'nessun contatto registrato',
       contatti_recenti: passate.slice(0, 5).map(a => [ggmmaaaa(giornoRoma(a.inizio)), nomeAzione(a), a.esito || (a.completata ? 'fatto' : 'senza esito')].join(' · ')).join('; '),
-      note_persona: testoQuelloCheSo(c, [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — '), { oggi }),   // nota 253
+      note_persona: testoQuelloCheSo(c, [c.note ? String(c.note).trim() : '', noteAzioni(passate)].filter(Boolean).join(' — '), { oggi }),   // nota 253
     };
   }
   // I dati di una scheda Prospect per i segnaposto. `contatto`: la riga della Lista più `lavoro` · `azioni`: le sue azioni (note, punti, riflessione)
@@ -1463,9 +1497,8 @@
     const ora = iso => new Date(iso).toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
     const prossimoContatto = prossima ? quando(prossima) + (prossima.senza_ora ? ' (senza orario)' : ' alle ' + ora(prossima.inizio)) + ' · ' + (prossima.modalita || prossima.tipo_azione) : '';
     const storia = passate.slice(0, 5).map(a => [ggmm(giornoRoma(a.inizio)), nomeAzione(a), a.esito || (a.completata ? 'fatto' : 'senza esito')].join(' · ')).join('; ');
-    const ultimaNota = (passate.find(a => a.note && String(a.note).trim()) || {}).note;
     // Ignazio 26/12/2026: anche qui «Quello che so» (connessione, personalità, parlare di lavoro, momento delicato…), prima solo in «Riprendere la relazione»
-    const note = testoQuelloCheSo(c, [c.note ? String(c.note).trim() : '', ultimaNota ? 'ultima azione: ' + String(ultimaNota).trim() : ''].filter(Boolean).join(' — '), { oggi, senzaMotivo: true });
+    const note = testoQuelloCheSo(c, [c.note ? String(c.note).trim() : '', noteAzioni(passate)].filter(Boolean).join(' — '), { oggi, senzaMotivo: true });
     // i tentativi di fila senza risposta, dal più recente (da 2 in su lo si dice a Claude)
     const chiamate = passate.filter(a => a.tipo_azione === 'Contatto' && a.esito), primaRisposta = chiamate.findIndex(a => !['No Risposta', 'Telefono spento'].includes(a.esito));
     const senzaRisposta = primaRisposta < 0 ? chiamate.length : primaRisposta;
@@ -1547,7 +1580,7 @@
   }
   const MAX_NOTA_PERSONA = 300;   // nota Pagine 241 (Ignazio 06/12, «A»): la nota della persona (scheda e «Nuovo nome»); prima 50; nel database nessun limite
 
-  const api = { rispostaHtml, informazioniMancanti, casellaResta, caselleRicordate, dividiCampo, daChiedere, TITOLI_INFO, maxCosaSo, maxRisposta, parteDaChiedere, chiaveDomanda, conRisposta, MAX_RISPOSTA_BREVE, REGOLE_RISPOSTA, giorniAlCompleanno, DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, cambioInverso, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
+  const api = { rispostaHtml, informazioniMancanti, casellaResta, caselleRicordate, dividiCampo, CASELLA_NOVITA, eNovita, ultimaVolta, giaNoto, fattiPerScheda, TITOLI_INFO, maxCosaSo, maxRisposta, parteDaChiedere, chiaveDomanda, conRisposta, MAX_RISPOSTA_BREVE, REGOLE_RISPOSTA, giorniAlCompleanno, DA_COMPILARE, compilaPrompt, campiPrompt, valoreCampo, riempiPrompt, VOCE_EVENTO, vociCampo, eventoAgenda, testoVoceMancante, MAX_VOCE, MAX_NOTA_PERSONA, statoMaterialeN21, TEMI_PROMPT, testiLivello, scegliPlat, nomePlat, bloccoPlat, conPlat, bloccoTraccia, nomeTraccia, gruppiTracce, cercaTracce, nonNoto, EVITA_PROSPECT, RICHIESTA_IN_BREVE, MAX_RISPOSTA, inBreve, bloccoRisposta, testoDaCopiare, generazioneDi, datiPrompt, ESITI_NO, PROMPT_STATO, statoPrompt, vociPrompt, datiPromptProspect, datiRelazione, RELAZIONI, RELAZIONI_VECCHIE, nomeRelazione, vociRelazione, RELAZIONI_DA_RIPRESENTARSI, PARLARE_LAVORO, PERSONALITA, MAX_PERSONALITA, COSA_SO, COSA_SO_DALLA_SCHEDA, MAX_COSA_SO, MAX_DELICATO, STATI_FAMIGLIA, FIGLI, QUANTI_FIGLI, nomeStatoFamiglia, vociStatoFamiglia, famigliaScritta, quelloCheSo, cambiaQuelloCheSo, cambioInverso, sceltaPersonalita, nomePersonalita, nomiPersonalita, cosaSoDallaScheda, testoQuelloCheSo, quelloCheSoScritto, cepPerCodice, importo, calcolo, eCalcolo, rigaCalcolo, rigaPrezzo, QUOTA_PROVVIGIONE, IVA, contiVendita, contiStimati, scontoCalcolato, scontoAMano, NOMI_CATEGORIA, SPIEGA_CATEGORIA, nomeCategoria, inOrdine, categorieInOrdine, eInattivo, nomeCategoriaDi, CATEGORIE, FASCE_ETA, AREE, QUALI_PRODOTTI, interesseDa, areaDa, sceltaProdotti, nomiProdotti, testoInteresse, PREFISSI, PASSI_ONBOARDING, AVVIO_DA_INCONTRO, passoAvvioDa, situazioneAvvio, FILTRI, GIORNI_NEW, eNuovo, piega, corrisponde, filtraContatti,
     contaFiltri, fasciaDi, prossimaAzione, fasciaProssima, fraseProssima, lettereElenco, contaFasce, daRiprendere, cercaNomi, segnoOmonimi, viciniInLista, vociScritte, cittaSuggerite, linkTelegram, linkTelegramCondividi, linkWhatsApp, compieOggi, azioniENote, MESI_RIORDINO, riordinoFra, mesiFra, modoRiordino, propostaRiordino, sezioneIniziale, giorniFermo, SENZA_PARLARE, fraseCard, ORDINI, componiTelefono, separaTelefono, trovaDoppioni, motivoDoppione, archiviatiUguali, contatoreOnboarding, prossimoPasso, entratoDa, partnerDaAvviare, partnerInPausa, proposteAvvio, pausaLunga, PASSI_SPENTI, postiBiglietto, postoSuo, momento, meseEvento, etichettaEvento, eventoAttivo, eventoDaMostrare, eventiLiberi, controllaPeriodoCep, targheSegni, targhePerContatto, fineMese, fineMesePrecedente, dataUscitaCep, cepDaTogliere, cepDaAccendere, descrizioneCep, data, DATI_PERSONA, SESSI, LAVORI, nomeScelta, daCompletare, cittaFrequenti, cittaConProvincia, BRAND, coloreBrand, brandComprati, haVendite, daConsegnare, daConfermare, GIORNI_CONSEGNA_LONTANA, consegnaLontana, totaliVendite, momentoNelMese, momentiVendita, pagataSulSito, provvigioniMese, scontiMese, MESI_ANNO, provvigioniAnno, prossimoRiordino, rigaVendita, rigaFattore, numeroFattore, numero };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Lista = api;

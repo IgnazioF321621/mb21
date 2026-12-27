@@ -85,7 +85,7 @@ prova('Il foglio: tendina5Html; «Tienilo come voce» e la ✕ solo per l\'Admin
   assert.doesNotMatch(corpo, /\.delete\(\)/);
   assert.match(corpo, /per tutti e due/); assert.doesNotMatch(corpo, /tutte e due/);
   // senza campi e senza informazioni da chiedere (follow_up): il riquadro visibile, niente scelte
-  assert.match(pag, /aScelte = !!pv \|\| righeManca\.length > 0;/);
+  assert.match(pag, /aScelte = !!pv \|\| corto,/);
   assert.match(pag, /<textarea class="pr-testo" id="pr-testo" rows="14"\$\{aScelte \? ' hidden' : ''\}>/);
 });
 

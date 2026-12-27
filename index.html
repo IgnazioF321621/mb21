@@ -426,6 +426,10 @@
   .app-riga small { display: block; font-weight: 400; color: var(--grigio); font-size: 12px; }
   .app-riga .ico { font-size: 20px; }
   /* Nota Pagine 228: la Libreria Prompt della scheda Partner */
+  .pr-chiede { display: block; font-size: 17px; font-weight: 700; line-height: 1.3; margin-bottom: 12px; } .pr-novita { display: block; width: 100%; box-sizing: border-box; margin-top: 7px; font: inherit; font-size: 16px; font-weight: 400; min-height: 46px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sfondo); color: var(--testo); }
+  .pr-gia, .ne-domande { padding: 12px 14px; margin-bottom: 12px; border-radius: 14px; border: 1px solid var(--linea); font-size: 15px; line-height: 1.4; } .pr-gia p { margin: 4px 0 0; overflow-wrap: anywhere; color: inherit; } .ne-domande span { display: block; margin-top: 4px; }
+  .pr-altro { margin-bottom: 12px; } .pr-altro summary { min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; cursor: pointer; } .pr-altro summary::after { content: '▾'; margin-left: 8px; } .pr-altro[open] summary::after { content: '▴'; }
+  .cl-sotto { padding: 0 0 12px 36px; font-size: 14px; } .cl-sotto small { font-size: 14px; opacity: .85; } .cl-sotto label { display: block; font-size: 15px; font-weight: 600; margin-top: 6px; } .rt-azione .rt-finita { margin-top: 8px; overflow-wrap: anywhere; }
   .pr-aiuto { font-size: 14px; color: var(--grigio); margin: 4px 0 10px; }
   .pr-testo { width: 100%; box-sizing: border-box; font-size: 15px; line-height: 1.4; padding: 10px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sfondo); color: var(--testo); resize: vertical; margin-bottom: 12px; }
   .pr-plat { font-size: 13px; color: var(--grigio); margin: -4px 0 12px; line-height: 1.35; }
@@ -436,8 +440,6 @@
   .cl-riga i { flex: none; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 15px; border: 2px solid var(--linea); } .cl-si[aria-checked="true"] i, .cl-letta i { background: #FFC94A; border-color: #FFC94A; color: #16204B; }
   .cl-riga .cl-prompt { flex: 0 1 46%; text-align: right; font-size: 14px; padding: 0; opacity: .85; } .cl-letta { padding: 12px 0; } .cl-letta small { display: block; font-size: 14px; opacity: .8; margin-top: 2px; } button.cl-riga { border-top: 1px solid var(--linea); } #cl-righe { margin-bottom: 14px; } .pr-sotto a.link { text-decoration: none; display: flex; align-items: center; }
   .pr-solo { display: block; margin: 8px auto 0; }
-  .ri-manca { padding: 14px; margin-bottom: 12px; border-radius: 14px; border: 1px solid var(--linea); } .ri-manca h4 { margin: 0 0 4px; font-size: 17px; } .ri-manca p { margin: 0; font-size: 14px; line-height: 1.4; opacity: .8; color: inherit; }
-  .ri-manca label { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; margin-top: 12px; } .ri-manca small { display: block; font-size: 14px; font-weight: 400; opacity: .8; margin-top: 2px; } .ri-manca input { display: block; width: 100%; box-sizing: border-box; margin-top: 5px; font: inherit; font-weight: 400; font-size: 16px; min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sfondo); color: var(--testo); }
   .ri-passi { margin: 0 0 14px; padding-left: 22px; font-size: 16px; line-height: 1.7; } #ri-testo { margin-top: 14px; }
   .pr-sotto { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; }
   /* nota Pagine 239: le scelte dei prompt a tendina (tendina5Html), con la ✕ dell'Admin come in «Che incontro?» (nota 171) */
@@ -4812,15 +4814,16 @@ async function accountDaEsito(azioneId, prima, dopo) {
 // Nota Pagine 198 (Ignazio 26/11: «quando scelgo l'esito, mi compaia anche "Passare a scrivere la nota"»; grafica approvata, «aumentiamo a 200 caratteri»):
 // appena salvato un esito, il foglietto «Vuoi aggiungere una nota?» (Salva / Salta, o un tocco fuori). Uno solo per scheda, Agenda, Oggi e Contatti del giorno.
 // Restituisce il testo scritto (senza spazi in più) o null.
-function chiediNotaEsito(esito, nome) {
+function chiediNotaEsito(esito, nome, tel) {
   return new Promise(risolvi => {
     const velo = document.createElement('div');
     velo.className = 'velo';
     velo.style.zIndex = 30;
-    velo.innerHTML = `<div class="foglio"><h3>Vuoi aggiungere una nota?</h3><p>${esc(['Esito: ' + esito, nome].filter(Boolean).join(' · '))}</p>
-      <div class="campo"><label>Note</label><textarea id="ne-testo" rows="3" maxlength="${MB21Agenda.MAX_NOTA}" placeholder="Cosa ti ha detto, cosa ricordare"></textarea></div>
+    velo.innerHTML = `<div class="foglio"><h3>${tel ? 'Cosa hai scoperto?' : 'Vuoi aggiungere una nota?'}</h3><p>${esc(['Esito: ' + esito, nome].filter(Boolean).join(' · '))}</p>${tel ? '<div class="ne-domande" id="ne-domande" hidden></div>' : ''}
+      <div class="campo"><label>${tel ? 'Una frase basta' : 'Note'}</label><textarea id="ne-testo" rows="3" maxlength="${MB21Agenda.MAX_NOTA}" placeholder="Cosa ti ha detto, cosa ricordare"></textarea></div>
       <button class="primario" id="ne-salva">Salva</button><button class="link" id="ne-salta">Salta</button></div>`;
     document.body.appendChild(velo);
+    if (tel && tel.chi) domandePerTelefonata(tel.chi).then(d => { const p = velo.querySelector('#ne-domande'); if (d.length && p) { p.hidden = false; p.innerHTML = `<b>Le domande di Claude</b>${d.map(x => `<span>${esc(x)}</span>`).join('')}`; } });
     const fine = v => { velo.remove(); risolvi(v); };
     velo.onclick = ev => { if (ev.target === velo) fine(null); };
     velo.querySelector('#ne-salta').onclick = () => fine(null);
@@ -4830,8 +4833,9 @@ function chiediNotaEsito(esito, nome) {
 // La nota del foglietto in fondo alle note dell'azione `e` ({ id, note, tipo_azione }): true se scritta. Niente foglietto se si guarda soltanto,
 // per il «Fatto» che porta al risultato (il foglietto viene con il risultato) e, nota 199, senza un dialogo («Telefono spento», «No Risposta»: MB21Agenda.conDialogo).
 async function notaDopoEsito(e, esito, nome) {
+  const scoperto = e.tipo_azione === 'Contatto';   // dopo una telefonata: «Cosa hai scoperto?» con le domande preparate da Claude (Ignazio 27/12/2026)
   if (soloGuardo() || !MB21Agenda.conDialogo(esito) || esito === MB21Agenda.fattoDi(e.tipo_azione)) return false;
-  const testo = await chiediNotaEsito(esito, nome);
+  const testo = await chiediNotaEsito(esito, nome, scoperto ? { chi: e.contatto_id } : null);
   if (!testo) return false;
   const nuova = (e.note ? e.note + '\n' : '') + testo;
   const { error } = await dbq('nota dell\'esito', supa.from('azioni').update({ note: nuova }).eq('id', e.id));

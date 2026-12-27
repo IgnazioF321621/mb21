@@ -27,6 +27,22 @@ function clTastoHtml() {
   if (n) return `<div class="rt-tasti"><button class="rt-claude" data-rt-claude="importa">Importa da Claude · ${p === n ? (n === 1 ? '1 pronta' : `${n} pronte`) : `${p} su ${n}`}</button></div>`;
   return q ? `<div class="rt-tasti"><button class="rt-claude" data-rt-claude="esporta">Esporta per Claude · ${q} di oggi</button></div>` : '';
 }
+// «L'ultima volta» della persona in primo piano (Ignazio 27/12/2026): com'era finita, dagli appunti. Una lettura piccola per persona, solo di chi è in vista
+const CL_ULTIME = new Map();
+function clUltimaHtml(id) {
+  const k = ST.oggi + id, u = CL_ULTIME.get(k);
+  if (u) return u.quando ? `<p class="rt-finita"><b>L'ultima volta:</b> ${esc(`${u.quando} · ${u.esito}`)}${u.nota ? `. ${u.notaDel ? `Nota del ${u.notaDel}: ` : ''}«${esc(u.nota.length > 140 ? u.nota.slice(0, 140).trim() + '…' : u.nota)}»` : ''}</p>` : '';
+  if (u === undefined) {
+    CL_ULTIME.set(k, null);
+    const adesso = new Date().toISOString();
+    dbq('ultima volta', supa.from('azioni').select('esito, inizio, note').eq('contatto_id', id).not('esito', 'is', null).lte('inizio', adesso).order('inizio', { ascending: false }).limit(10)).then(({ data, error }) => {
+      if (error) return CL_ULTIME.delete(k);
+      CL_ULTIME.set(k, MB21Lista.ultimaVolta(data, ST.oggi, adesso));
+      clAggiorna();
+    }).catch(() => CL_ULTIME.delete(k));
+  }
+  return '';
+}
 function clAggiorna() {   // solo la card, il resto della pagina sta fermo
   const posto = ST.tab === 'oggi' && app.querySelector('.rt-azione');
   if (posto) { posto.innerHTML = rtAzione(RT.mete.find(x => x.k === RT.meta) || RT.mete[0] || null); collegaRotta(); }
@@ -103,12 +119,27 @@ async function foglioEsporta() {
   let fila = Promise.resolve();
   const prepara = v => { const voce = v.voce, mio = v.testo = fila = fila.catch(() => {}).then(() => clTesto(v.c, voce)); mio.catch(() => { if (v.testo === mio) v.testo = null; }); };   // non riuscito: si rifà al tocco
   voci.filter(v => v.si).forEach(prepara);
+  // Chi non si sente da tanto ha la domanda facoltativa anche qui, senza aprire «Prepara» (Ignazio 27/12/2026). Se le letture non riescono la domanda non c'è
+  const ids = voci.map(v => v.c.id), adesso = new Date().toISOString(), [sch, az] = await Promise.all([
+    dbq('novità delle persone', supa.from('contatti').select('id, sesso, quello_che_so').in('id', ids)),
+    dbq('ultime volte', supa.from('azioni').select('contatto_id, esito, inizio, note').in('contatto_id', ids).not('esito', 'is', null).lte('inizio', adesso).order('inizio', { ascending: false }).limit(300)),
+  ]);
+  if (!sch.error && !az.error && az.data.length < 300) for (const v of voci) {
+    const s = sch.data.find(x => x.id === v.c.id), L = MB21Lista;
+    v.ultima = L.ultimaVolta(az.data.filter(a => a.contatto_id === v.c.id), ST.oggi, adesso);
+    if (!s || !v.ultima.vecchio || v.c.categoria === 'Partner') continue;
+    const r = L.caselleRicordate([{ n: 0, campo: L.CASELLA_NOVITA }], s.quello_che_so, s.sesso);
+    v.novita = { d: r.nomi[0], r: r.valori[0] || '' };
+  }
   const { velo, chiudi } = clFoglio(`<h3>Esporta per Claude</h3><p class="pr-aiuto">Le persone di oggi, ognuna con il prompt adatto al suo momento. Si può togliere chi non serve o cambiare il prompt.</p>
     <div id="cl-righe"></div><button class="primario" id="cl-esporta"></button><div class="pr-sotto"><span></span><button class="link cl-chiudi">Chiudi</button></div>`);
   const tasto = velo.querySelector('#cl-esporta');
   const disegna = () => {
     velo.querySelector('#cl-righe').innerHTML = voci.map((v, i) => `<div class="cl-riga"><button class="cl-si" role="checkbox" aria-checked="${v.si}" data-cl-si="${i}"><i>${v.si ? '✓' : ''}</i><b>${esc(v.c.nome)}</b></button>
-      ${v.pr.length > 1 ? `<button class="cl-prompt" data-cl-prompt="${i}">${esc(v.voce.titolo)}\u00a0▾</button>` : `<span class="cl-prompt">${esc(v.voce.titolo)}</span>`}</div>`).join('');
+      ${v.pr.length > 1 ? `<button class="cl-prompt" data-cl-prompt="${i}">${esc(v.voce.titolo)}\u00a0▾</button>` : `<span class="cl-prompt">${esc(v.voce.titolo)}</span>`}</div>${v.ultima && v.si ? `<div class="cl-sotto" data-cl-novita="${i}"><small>Ultima volta: ${esc(ultimaVoltaTesto(v.ultima))}</small>${v.novita ? `<label>Sai qualcosa di nuovo?${novitaHtml(v.c.nome, v.novita.r)}</label>` : ''}</div>` : ''}`).join('');
+    velo.querySelectorAll('[data-cl-novita] input').forEach(el => { const v = voci[el.closest('[data-cl-novita]').dataset.clNovita];
+      el.onchange = () => { v.novita.r = el.value.trim(); v.testo = null; v.scritta = scriviQuelloCheSo(v.c.id, { risposta: v.novita }); v.scritta.then(r => { if (!r) mostraToast('Non salvato: controlla la connessione e riprova.'); }); prepara(v); };
+      el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } }; });
     const n = voci.filter(v => v.si).length;
     tasto.textContent = `Esporta ${n === 1 ? '1 persona' : `${n} persone`} · copia per Claude`; tasto.disabled = !n;
     velo.querySelectorAll('[data-cl-si]').forEach(b => { b.onclick = () => { const v = voci[b.dataset.clSi]; v.si = !v.si; if (v.si && !v.testo) prepara(v); disegna(); }; });
@@ -122,6 +153,7 @@ async function foglioEsporta() {
     const scelte = voci.filter(v => v.si), copiata = copiaSubito(FRASE_CLAUDE);
     tasto.disabled = true; tasto.textContent = 'Preparo…';
     let nuove;
+    for (const v of scelte) if (v.scritta && !await v.scritta) { v.scritta = scriviQuelloCheSo(v.c.id, { risposta: v.novita }); v.testo = null; if (!await v.scritta) { disegna(); return mostraToast('Non salvato: controlla la connessione e riprova.'); } }
     scelte.filter(v => !v.testo).forEach(prepara);
     try {
       const testi = await Promise.all(scelte.map(v => v.testo));
@@ -175,6 +207,7 @@ function foglioImporta(copiata) {
     await clLeggi(true);
     if (!nuove.length) { velo.querySelector('#cl-stato').textContent = CL.richieste.length ? clStato() : 'Le risposte sono già nelle schede.'; return; }
     LS.risposte = null;
+    await fattiInScheda(nuove);
     chiudi(); clAggiorna();
     if (LS.contatto && document.getElementById('sezione') && nuove.some(r => r.contatto_id === LS.contatto.id)) { LS.sezione = 'azioni'; disegnaScheda(); }   // nella scheda aperta si vede subito
     const una = nuove.length === 1 && await rigaPerPrompt(nuove[0].contatto_id);
@@ -189,6 +222,13 @@ async function foglioImportate(nuove) {
     ${nuove.map((r, i) => `<button class="cl-riga cl-letta" data-cl-leggi="${i}"><i>✦</i><span><b>${esc(nomeDi(r))}</b><small>${esc(MB21Lista.inBreve(r.testo))}</small></span></button>`).join('')}
     <div class="pr-sotto"><span></span><button class="link cl-chiudi">Chiudi</button></div>`);
   velo.querySelectorAll('[data-cl-leggi]').forEach(b => { b.onclick = () => { const r = nuove[b.dataset.clLeggi]; leggiRisposta(r, righe.find(c => c.id === r.contatto_id)); }; });
+}
+// Le domande dell'ultima preparazione di Claude, se è degli ultimi 14 giorni; arrivano mentre il foglietto è già aperto (senza rete non compaiono)
+async function domandePerTelefonata(contattoId) {
+  try {
+    const { data, error } = await dbq('domande di Claude', supa.from('claude_risposte').select('testo, creata_il').eq('contatto_id', contattoId).gte('creata_il', new Date(Date.now() - 14 * 86400000).toISOString()).order('creata_il', { ascending: false }).limit(1));
+    return error || !data || !data[0] ? [] : MB21Lista.informazioniMancanti(data[0].testo).slice(0, 3).map(x => x.domanda);
+  } catch (e) { return []; }
 }
 async function clLeggiDi(contattoId) {   // «Leggi la risposta» nella card di Oggi
   const r = clRispostaDi(contattoId);
