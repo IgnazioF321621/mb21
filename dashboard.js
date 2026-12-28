@@ -706,7 +706,25 @@
     return [...tutti.filter(x => !x.gia), ...tutti.filter(x => x.gia)];
   }
 
-  const api = { traguardo, righeSettimana, passoDelNuovo, fraseRinnovo, daSeguire, METE, rotta, fraseMeta, rigaDaProporre, chiaveRiga, stessoGiornoPrima, settimanaPrima, INIZIO_VENDITE, INIZIO_TRACCE_PERCORSO, vpDalleVendite, INIZIO_AZIONI, contattiDalleAzioni, SCHEDE, CAMPI_CHECK, CAMPI_OBIETTIVI, CRESCITE, SOGLIA_AMBIZIOSO, LIBRI, haObiettivi, propostaObiettivi, aumenta, risultatiMese, ripartoGruppo, lineeDaSquadra, risultatiAmway, alGiornoTesto, sintesiRiquadro, riassuntoScheda, parolaRisultato, obiettiviDelTeam, senzaObiettivi, confrontoMese, percorsoAzione, rapportiDalloStorico, efficaciaDi, CONTATTI_PER_PM, PM_PER_ISCRITTO, VP_NUOVO_ISCRITTO, CHIAVI_FOGLIO, nomeMese, validaObiettivi, COMPLIMENTI, AUMENTO, giorniRimasti, INIZIO_PERSONE, applicaPersone, totaliMesi, riquadro, calcola, segniVitali, validaCheck, meseSpostato, unisciPartner, mesiDaGiorni, GRUPPI_OGGI, elencoOggi, fraseElencoOggi, numeroApp, prossimoInizio };
+  // ── La tecnica della settimana (Ignazio 28/12/2026). `righe` = tecnica_settimana, una per settimana; più settimane fanno un programma (`programma` = il suo
+  // primo lunedì). → null se non c'è niente, se no: `settimane` del programma in corso o dell'ultimo finito · `ora` la settimana di oggi (null = finito) ·
+  // `domenica` si chiede com'è andata · `scorsa` la settimana rimasta senza risposta, solo il lunedì (l'ultima si chiede anche a programma finito)
+  function tecnica(righe, oggi) {
+    const lunedi = piuGiorni(oggi, -((new Date(oggi + 'T12:00:00Z').getUTCDay() + 6) % 7)), iniziati = (righe || []).filter(r => r.programma <= oggi);
+    if (!iniziati.length) return null;
+    const ultimo = iniziati.reduce((m, r) => (r.programma > m ? r.programma : m), '');
+    const settimane = iniziati.filter(r => r.programma === ultimo).sort((a, b) => (a.lunedi < b.lunedi ? -1 : 1));
+    const prima = oggi === lunedi ? iniziati.find(r => r.lunedi === piuGiorni(lunedi, -7)) : null;
+    const ora = settimane.find(r => r.lunedi === lunedi) || null;
+    return { settimane, ora, finito: !ora && settimane.every(r => r.lunedi < lunedi), domenica: !!ora && oggi === piuGiorni(lunedi, 6), scorsa: prima && !prima.esito ? prima : null };
+  }
+  // «28 dic - 3 gen», «4 - 10 gen»
+  function giorniSettimana(lunedi) {
+    const dom = piuGiorni(lunedi, 6), mese = iso => nomeMese(iso).slice(0, 3).toLowerCase(), g = iso => Number(iso.slice(8, 10));
+    return `${g(lunedi)}${mese(lunedi) === mese(dom) ? '' : ` ${mese(lunedi)}`} - ${g(dom)} ${mese(dom)}`;
+  }
+
+  const api = { tecnica, giorniSettimana, traguardo, righeSettimana, passoDelNuovo, fraseRinnovo, daSeguire, METE, rotta, fraseMeta, rigaDaProporre, chiaveRiga, stessoGiornoPrima, settimanaPrima, INIZIO_VENDITE, INIZIO_TRACCE_PERCORSO, vpDalleVendite, INIZIO_AZIONI, contattiDalleAzioni, SCHEDE, CAMPI_CHECK, CAMPI_OBIETTIVI, CRESCITE, SOGLIA_AMBIZIOSO, LIBRI, haObiettivi, propostaObiettivi, aumenta, risultatiMese, ripartoGruppo, lineeDaSquadra, risultatiAmway, alGiornoTesto, sintesiRiquadro, riassuntoScheda, parolaRisultato, obiettiviDelTeam, senzaObiettivi, confrontoMese, percorsoAzione, rapportiDalloStorico, efficaciaDi, CONTATTI_PER_PM, PM_PER_ISCRITTO, VP_NUOVO_ISCRITTO, CHIAVI_FOGLIO, nomeMese, validaObiettivi, COMPLIMENTI, AUMENTO, giorniRimasti, INIZIO_PERSONE, applicaPersone, totaliMesi, riquadro, calcola, segniVitali, validaCheck, meseSpostato, unisciPartner, mesiDaGiorni, GRUPPI_OGGI, elencoOggi, fraseElencoOggi, numeroApp, prossimoInizio };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Dashboard = api;
 })(this);

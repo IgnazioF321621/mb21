@@ -13,6 +13,7 @@ async function caricaSettimana(oggi) {
   if (visto().id !== di) return;   // intanto si è scelto un altro partner
   const letta = !r.error && !!r.data, dati = letta && r.data.obiettivi ? r.data : null;
   Object.assign(ST7, { di, giorno: oggi, letta, dati });
+  if (typeof caricaTecnica === 'function') await caricaTecnica(di, letta, !!dati);   // la tecnica della settimana (pagina-tecnica.js): si legge solo per chi ha gli obiettivi
   if (!letta || guardoAltri()) return;
   try { if (dati) localStorage.setItem(CHIAVE_SETTIMANA, di); else if (localStorage.getItem(CHIAVE_SETTIMANA) === di) localStorage.removeItem(CHIAVE_SETTIMANA); } catch (e) { /* vale finché l'app è aperta */ }
 }
