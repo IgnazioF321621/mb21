@@ -119,14 +119,16 @@ function stCollega(su) {
   su('[data-st-chi]', b => stApri(b.dataset.stChi));
 }
 // Si torna a Oggi da una sua pagina («Contatti del giorno», una persona…) dopo aver scritto qualcosa: si rilegge, così i conti seguono l'esito
-async function stTorna() {
+async function stTorna(prove = 5) {
   if (stStato() !== 'si' || SCRITTURE.ultima < ST.dashLetta) return;
-  if (await caricaOggi(true) === false) setTimeout(stRidisegna, 1500);   // letta ma non disegnata (un dito sullo schermo): appena si può
+  if (await caricaOggi(true) === false) setTimeout(() => stRiprova(prove - 1), 1500);
 }
-function stRidisegna() {
+// `false` = un dito sullo schermo, prima o dopo la lettura, oppure niente rete: appena si può si rilegge (poche volte), o si disegna quello che è già letto
+function stRiprova(prove) {
   if (ST.tab !== 'oggi' || LV.vista !== 'home') return;
-  if (allineaAspetta()) { setTimeout(stRidisegna, 1500); return; }
-  disegnaOggi();
+  if (allineaAspetta()) { setTimeout(() => stRiprova(prove), 1500); return; }
+  if (SCRITTURE.ultima < ST.dashLetta) disegnaOggi();
+  else if (prove > 0) stTorna(prove);
 }
 // Pagina lasciata aperta oltre la mezzanotte: si rilegge da sola, così il lunedì la settimana riparte (mai sotto le dita: ci pensa caricaOggi)
 function stGiornoNuovo() {

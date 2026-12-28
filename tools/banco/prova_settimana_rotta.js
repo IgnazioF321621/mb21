@@ -117,7 +117,12 @@ prova('tornando a Oggi dopo un esito la settimana si rilegge; senza scritture, o
   const W = await mondo(); W.ctx.ST.dashLetta = 100;
   W.ctx.SCRITTURE.ultima = 50; await W.ctx.stTorna(); assert.equal(W.vai.length, 0);
   W.ctx.SCRITTURE.ultima = 150; await W.ctx.stTorna(); assert.deepEqual(piano(W.vai), [['ricarica', true]]);
-  let disegni = 0; W.ctx.disegnaOggi = () => { disegni++; }; W.ctx.esitoRicarica = false; await W.ctx.stTorna(); assert.equal(disegni, 1);   // letta sotto le dita: si disegna appena si può
+  // fermata da un dito dopo la lettura (dashLetta nuova): basta disegnare; prima della lettura (dashLetta vecchia): si rilegge, e senza rete ci si ferma
+  const attendi = () => new Promise(r => setImmediate(r));
+  let disegni = 0; W.ctx.disegnaOggi = () => { disegni++; }; W.vai.length = 0;
+  W.ctx.caricaOggi = async () => { W.vai.push('letta'); W.ctx.ST.dashLetta = 200; return false; }; await W.ctx.stTorna(); await attendi(); assert.deepEqual([W.vai.length, disegni], [1, 1]);
+  W.ctx.ST.dashLetta = 100; W.vai.length = 0; W.ctx.caricaOggi = async () => { W.vai.push('letta'); if (W.vai.length < 2) return false; W.ctx.ST.dashLetta = 200; }; await W.ctx.stTorna(); await attendi(); assert.deepEqual([W.vai.length, disegni], [2, 1]);
+  W.ctx.ST.dashLetta = 100; W.vai.length = 0; W.ctx.caricaOggi = async () => { W.vai.push('letta'); return false; }; await W.ctx.stTorna(); await attendi(); assert.deepEqual([W.vai.length, disegni], [5, 1]);
   const N = await mondo({ sett: { obiettivi: null } }); N.ctx.ST.dashLetta = 100; N.ctx.SCRITTURE.ultima = 150; await N.ctx.stTorna(); assert.equal(N.vai.length, 0);
   assert.match(DASH, /if \(vista === 'home' && typeof stTorna === 'function'\) stTorna\(\);/);
 });
