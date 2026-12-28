@@ -153,9 +153,9 @@ prova('chi c\'è dentro alle quattro righe: le stesse regole dei conti del datab
   assert.match(W.ctx.stElenchi('piani', null, W.ctx.ST7.dati)[0][2], /ora non si leggono/);   // senza rete non dice «nessuno»
   assert.equal((W.app.innerHTML.match(/data-st-riga=/g) || []).length, 4); assert.doesNotMatch(W.app.innerHTML.split('rt-sett')[1].split('rt-seg')[0], /data-o5/);
 });
-prova('riordini: una persona sta una volta sola, con tutti i suoi prodotti; chiusa la prima, l\'altra torna', () => {
+prova('riordini: una persona sta una volta sola, con il prodotto della telefonata che si chiude; chiusa la prima, l\'altra torna', () => {
   const az = (id, contatto_id, x) => ({ prodotto: 'Prodotto A', riordino: '2026-12-20', azione: { id, contatto_id, inizio: '2026-12-18T09:00:00Z', completata: false, esito: null }, ...x }), l = [az('1', 'x'), az('2', 'x', { prodotto: 'Prodotto A · Prodotto B' }), az('3', 'y')];
-  assert.deepEqual(A.riordiniDaSentire(l, OGGI).map(x => [x.id, x.prodotto]), [['1', 'Prodotto A · Prodotto B'], ['3', 'Prodotto A']]);
+  assert.deepEqual(A.riordiniDaSentire(l, OGGI).map(x => [x.id, x.prodotto]), [['1', 'Prodotto A'], ['3', 'Prodotto A']]);
   l[0].azione.completata = true; assert.deepEqual(A.riordiniDaSentire(l, OGGI).map(x => x.id), ['2', '3']);
 });
 prova('un tocco porta alla persona; chi è anche tra i contatti di oggi si apre con i suoi esiti; senza scheda, la Mappa', async () => {

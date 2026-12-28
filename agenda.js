@@ -477,7 +477,8 @@
   // Più quelle importate da Glide (`glide`): lì «Riordino» è l'etichetta scritta al posto dell'esito, non dice che è fatta;
   // entrano le non completate dal 1° settembre 2026 (Ignazio 18/09: le 37 più vecchie restano solo in Agenda).
   const INIZIO_RIORDINI_GLIDE = '2026-09-01';
-  // Una persona sta una volta sola, anche con più vendite da riordinare (Ignazio 28/12/2026): una riga con tutti i prodotti; chiusa quella, l'altra torna
+  // Una persona sta una volta sola, anche con più vendite da riordinare (Ignazio 28/12/2026): la telefonata più vecchia,
+  // con il suo prodotto; l'esito chiude solo quella, poi esce l'altra
   function riordiniDaSentire(vendite, oggi, glide = []) {
     const fin = a => partiRoma(a.inizio).giorno <= oggi;
     return unaPerPersona([
@@ -487,14 +488,8 @@
     ].sort((x, y) => Date.parse(x.inizio) - Date.parse(y.inizio)));
   }
   function unaPerPersona(righe) {
-    const di = new Map();
-    for (const r of righe) {
-      const k = r.contatto_id || r.id, prima = di.get(k);
-      if (!prima) { di.set(k, r); continue; }
-      const prodotti = [...new Set([...String(prima.prodotto || '').split(' · '), ...String(r.prodotto || '').split(' · ')].filter(Boolean))];
-      if (prodotti.length) di.set(k, { ...prima, prodotto: prodotti.join(' · ') });
-    }
-    return [...di.values()];
+    const visti = new Set();
+    return righe.filter(r => { const k = r.contatto_id || r.id; return !visti.has(k) && !!visti.add(k); });
   }
   // L'esito «Ordina da solo» (nota Azioni 025): dal 22/10 (V4 Vendite) segna il cliente «Ha un account cliente» invece di aprire l'attesa «ha ordinato?»
   const ESITO_ATTESA_ORDINE = 'Ordina da solo';
