@@ -62,9 +62,13 @@ function saltaProposta(chiave, perOggi, ridisegna = disegnaOggi) {   // l'Agenda
 const rtNumero = v => Number(v).toLocaleString('it-IT', { useGrouping: 'always' });
 const rtMio = () => typeof CK !== 'undefined' && CK.giorni && CK.di === visto().id;
 const rtGiornate = () => O5.di === visto().id && O5.giorno === ST.oggi;
+// «La rotta 2027» (pagina-settimana-rotta.js): 'si' = ci sono gli obiettivi della settimana · 'manca' = ci sono ma ora non si leggono · 'no' = Oggi com'era
+const rtSett = () => (typeof stStato === 'function' ? stStato() : 'no');
 function rtMete() {
   if (!DS.dati || !DS.checkMesi) return null;
-  return MB21Dashboard.rotta({ checkMesi: DS.checkMesi, obiettivi: DS.obiettivi, giorni: rtMio() ? CK.giorni : null, oggi: ST.oggi });
+  const mete = MB21Dashboard.rotta({ checkMesi: DS.checkMesi, obiettivi: DS.obiettivi, giorni: rtMio() ? CK.giorni : null, oggi: ST.oggi });
+  // con «La tua settimana» i «Contatti provati» stanno lì: l'anello del mese (stesso conto di sempre: solo chi ha risposto) si chiama «Parlati»
+  return rtSett() === 'no' ? mete : mete.map(m => (m.k === 'contatti' ? { ...m, nome: 'Parlati', uno: 'parlato' } : m));
 }
 const rtPianiOggi = () => (rtGiornate() && O5.incontri || []).filter(x => x.tipo === 'Piano Marketing' && !x.chiuso).length;
 const rtMese = iso => MB21Dashboard.nomeMese(iso).toLowerCase();
@@ -173,7 +177,9 @@ function rtProposta(m) {
   if (!altro && !ST.offline && DS.dati && DS.dati.obiettiviMancanti && !via.includes('obiettivi'))
     return { chiave: 'obiettivi', titolo: 'Scegliere gli obiettivi del mese', perche: 'Con un obiettivo la cometa sa dove andare e ogni giorno vedi se sei in linea.', si: { testo: 'Scegli', go: 'obiettivi' } };
   if (!ST.risultato) return { titolo: 'Leggo i contatti di oggi…', perche: '' };
-  const e = elencoDiOggi(), r = MB21Dashboard.rigaDaProporre(e, m ? m.k : 'contatti', via);
+  const e = rtSett() === 'si' ? stElenco(elencoDiOggi(), via) : elencoDiOggi(), seg = rtSett() === 'si' ? stProposta(e, via) : null;
+  if (seg) return seg;
+  const r = MB21Dashboard.rigaDaProporre(e, m ? m.k : 'contatti', via);
   if (r) {
     const d = r.dato || {}, tel = numeroDaChiamare(d.telefono || (d.contatti && d.contatti.telefono)), modo = r.motivo === 'scelta' && d.modalita && d.modalita !== 'Telefonata';
     const verbo = d.richiamo ? 'Richiamare' : r.motivo === 'conf' ? (d.nonPuo ? 'Spostare l\'incontro con' : 'Confermare con') : r.motivo === 'ds' ? 'Dare seguito a' : 'Sentire';
@@ -225,6 +231,7 @@ function rtGiornata() {
   return `<section class="rt-giornata"><h3>La tua giornata</h3><div>${voci.map(v => `<button data-o5="${v.k}"><small>${v.nome}</small>${v.su ? `<b>${rtNumero(v.su[0])} <i>su ${rtNumero(v.su[1])}</i></b>` : `<b class="vuoto5">${v.vuoto}</b>`}<small>${esc(v.sotto)}</small></button>`).join('')}</div></section>`;
 }
 function rtSettimana() {
+  if (rtSett() !== 'no') return stSettimanaHtml() + stSeguireHtml();
   const g = rtGiornate() ? O5.settimana : null, A = MB21Agenda;
   if (!g) return `<section class="rt-settimana"><h3>Ultimi 7 giorni</h3><button class="rt-pan" data-o5="agenda">${ST.offline ? 'Tornano con la rete' : 'Leggo la settimana…'}</button></section>`;
   const tot = g.reduce((s, x) => s + x.n, 0), max = Math.max(1, ...g.map(x => x.n)), prima = rtMio() ? MB21Dashboard.settimanaPrima(CK.giorni, A.spostaGiorno(ST.oggi, -13), A.spostaGiorno(ST.oggi, -7)) : null;
@@ -259,7 +266,7 @@ function disegnaRotta() {
   const mete = rtMete(), m = mete && (mete.find(x => x.k === RT.meta) || mete[0]), altro = guardoAltri(), d = DS.dati;
   const daScrivere = !altro && !ST.offline && oraRoma() >= ORA_CHECK && !(d && d.ultimoCheck === ST.oggi);   // nota 240: a giorno scritto sparisce
   RT.mete = mete || [];
-  app.innerHTML = `<div class="rt ${aspettoAdesso()}">${rtTestata()}
+  app.innerHTML = `<div class="rt ${aspettoAdesso()}">${rtTestata()}${rtSett() === 'no' ? '' : stTraguardoHtml()}
     ${d ? dashboardTesta(true, true) : ''}${ST.offline ? `<div class="avviso">Sei offline: è la coda salvata. Solo lettura.${percheHtml('offline')}</div>` : ''}${rigaTelefonoHtml()}${daScrivere ? o5Sera() : ''}
     <div class="rt-su"><div><div class="rt-cielo${m ? '' : ' corto'}"><svg class="rt-scena" aria-hidden="true"></svg><div class="rt-centro">${rtCentro(m)}</div></div>${mete ? rtBottoni(mete) : ''}</div>
       <div class="rt-fare"><div class="rt-azione" aria-live="polite">${rtAzione(m)}</div>${nuovoInAvvio() ? o5Traguardo() : ''}${rtRapide()}</div></div>
@@ -301,6 +308,7 @@ function rtScegliMeta(k) {
   const m = RT.mete.find(x => x.k === k);
   app.querySelector('.rt-centro').innerHTML = rtCentro(m);
   app.querySelector('.rt-azione').innerHTML = rtAzione(m);
+  if (rtSett() === 'si') stRifaiSeguire();
   app.querySelectorAll('[data-rt-meta]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rtMeta === k)));
   collegaRotta();
   rtMuovi();
@@ -316,9 +324,11 @@ function collegaRotta() {
   // «Chiama» fa partire la telefonata (è un link tel:) e intanto apre la scheda: tornando, l'esito è già lì da segnare
   su('[data-rt-prepara]', b => { if (rtRisposta(b.dataset.rtPrepara)) clLeggiDi(b.dataset.rtPrepara); else preparaDi(b.dataset.rtPrepara); });
   su('[data-rt-claude]', b => { if (b.dataset.rtClaude === 'esporta') foglioEsporta(); else foglioImporta(); });
+  if (typeof stCollega === 'function') stCollega(su);
   su('[data-rt-chiama]', b => { const chi = b.dataset.rtChiama; setTimeout(() => rtVai('persona', chi), 400); });
 }
 async function rtVai(go, chi) {
+  if (go === 'persona' && chi.startsWith('seg|')) return apriContattoDa(chi.slice(4), 'oggi');   // una persona di «Da seguire»
   if (go === 'persona') ST.aperta = chi.split('|')[1];
   if (go === 'persona') return vaiLV('persona', { persona: chi });
   if (go === 'oggi') return vaiLV('oggi');
