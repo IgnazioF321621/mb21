@@ -337,6 +337,7 @@ function vaiLV(vista, extra) {
   Object.assign(LV, extra || {});
   window.scrollTo(0, 0);
   disegnaOggi();
+  if (vista === 'home' && typeof stTorna === 'function') stTorna();   // «La rotta 2027»: dopo un esito la settimana si rilegge
 }
 const indietroLV = () => rigaSuHtml(`<button class="indietro" id="lv-indietro">‹ ${esc(nomeLV(PADRE_LV[LV.vista] || 'home'))}</button>`);
 // v5 (nota 095, Regia 25/10 sera): il Mese, l'area, il traguardo e il gradino con la testata del Check (testaCheckV5, pagina-oggi.js); senza la veste nuova come prima.

@@ -71,12 +71,18 @@ function stFoglioObiettivi() {
 // ── Da seguire ──
 const stVoci = () => (stStato() === 'si' ? MB21Dashboard.daSeguire(ST7.dati, ST.oggi) : []);
 const stNome = x => MB21Mappa.nomeLeggibile(x.nome);
+// Una telefonata fissata per oggi a un'ora precisa viene prima di «Da seguire» e dei contatti normali: finito ciò che è da chiudere, si propone quella
+const stAllOra = r => r.motivo === 'scelta' && !!r.dato && !r.dato.senza_ora && !r.dato.ritardo;
+function stElenco(e, via) {
+  const aperte = (e.gruppi || []).flatMap(g => g.righe).filter(r => !via.includes(MB21Dashboard.chiaveRiga(r))), ore = aperte.filter(stAllOra);
+  return ore.length && !aperte.some(r => r.gruppo === 'chiudere') ? { ...e, gruppi: [{ chiave: 'contattare', righe: ore }] } : e;
+}
 // La persona per «La cosa che conta adesso»: solo quando non resta niente da chiudere (richiami, conferme, riordini, seguiti), prima dei contatti normali.
 // Se è anche tra i contatti di oggi si apre quella riga, con i suoi esiti. `via` = le proposte messe da parte (saltateAdesso)
 function stProposta(e, via) {
   ST7.primo = null;
   const chiave = MB21Dashboard.chiaveRiga, righe = (e.gruppi || []).flatMap(g => g.righe);
-  if ((ST.stato || {}).contatti_al_giorno === 0 || righe.some(r => r.gruppo === 'chiudere' && !via.includes(chiave(r)))) return null;
+  if ((ST.stato || {}).contatti_al_giorno === 0 || righe.some(r => (r.gruppo === 'chiudere' || stAllOra(r)) && !via.includes(chiave(r)))) return null;
   const riga = x => righe.find(r => r.contatto_id === x.contatto_id), sua = x => (riga(x) ? chiave(riga(x)) : `seg|${x.contatto_id}`);
   const x = stVoci().find(v => v.proponi && !via.includes(`seg|${v.contatto_id}`) && !via.includes(sua(v)));
   if (!x) return null;
@@ -111,6 +117,16 @@ async function stTutti() {
 function stCollega(su) {
   su('[data-st]', b => (b.dataset.st === 'tutti' ? stTutti() : stFoglioObiettivi()));
   su('[data-st-chi]', b => stApri(b.dataset.stChi));
+}
+// Si torna a Oggi da una sua pagina («Contatti del giorno», una persona…) dopo aver scritto qualcosa: si rilegge, così i conti seguono l'esito
+async function stTorna() {
+  if (stStato() !== 'si' || SCRITTURE.ultima < ST.dashLetta) return;
+  if (await caricaOggi(true) === false) setTimeout(stRidisegna, 1500);   // letta ma non disegnata (un dito sullo schermo): appena si può
+}
+function stRidisegna() {
+  if (ST.tab !== 'oggi' || LV.vista !== 'home') return;
+  if (allineaAspetta()) { setTimeout(stRidisegna, 1500); return; }
+  disegnaOggi();
 }
 // Pagina lasciata aperta oltre la mezzanotte: si rilegge da sola, così il lunedì la settimana riparte (mai sotto le dita: ci pensa caricaOggi)
 function stGiornoNuovo() {

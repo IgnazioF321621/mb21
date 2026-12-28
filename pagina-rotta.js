@@ -177,7 +177,7 @@ function rtProposta(m) {
   if (!altro && !ST.offline && DS.dati && DS.dati.obiettiviMancanti && !via.includes('obiettivi'))
     return { chiave: 'obiettivi', titolo: 'Scegliere gli obiettivi del mese', perche: 'Con un obiettivo la cometa sa dove andare e ogni giorno vedi se sei in linea.', si: { testo: 'Scegli', go: 'obiettivi' } };
   if (!ST.risultato) return { titolo: 'Leggo i contatti di oggi…', perche: '' };
-  const e = elencoDiOggi(), seg = rtSett() === 'si' ? stProposta(e, via) : null;
+  const e = rtSett() === 'si' ? stElenco(elencoDiOggi(), via) : elencoDiOggi(), seg = rtSett() === 'si' ? stProposta(e, via) : null;
   if (seg) return seg;
   const r = MB21Dashboard.rigaDaProporre(e, m ? m.k : 'contatti', via);
   if (r) {

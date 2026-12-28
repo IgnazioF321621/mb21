@@ -78,6 +78,8 @@ begin
     from public.volumi_mese w where w.partner_id = pid and w.mese = to_char(giorno, 'YYYYMM')::integer;
 
   -- ── Da seguire: solo chi sta sotto la persona che si guarda (con i passi nel ramo), mai lei stessa ──
+  -- La scheda è la prima non archiviata con quel codice Amway; un contatto segnato su un'altra scheda della stessa persona vale lo stesso.
+  -- Chi ha solo schede archiviate resta fuori; chi non ha nessuna scheda si vede (nella Mappa)
   with recursive giu as (
     select q.partner_id, 1 as passo from public.squadra q where q.sponsor_id = pid
     union
@@ -87,6 +89,12 @@ begin
 
   if exists (select 1 from public.squadra q where q.partner_id = any(ramo) and q.data_ingresso between giorno - 30 and giorno) then
     avvii := public.avvio_del_ramo();   -- la scheda che vale e i passi: la regola di «Partner da avviare»
+    with schede as (
+      select c.id, c.codice_amway, c.telefono, c.creato_il, coalesce(c.categoria, '') <> 'Archiviato' and c.eliminato_il is null as viva,
+             (select max(case when z.tipo_azione = 'Contatto' then z.esito_il else (z.inizio at time zone 'Europe/Rome')::date end)
+                from public.azioni z where z.contatto_id = c.id and z.user_id = v and z.esito is not null and z.esito not in ('Rimandato', 'No Show')) as sentito
+        from public.contatti c where c.user_id = v and c.codice_amway = any(ramo)
+    )
     select coalesce(jsonb_agg(jsonb_build_object('partner_id', q.partner_id, 'nome', q.nome, 'ingresso', q.data_ingresso, 'giorni', giorno - q.data_ingresso,
              'contatto_id', k.id, 'telefono', k.telefono, 'sentito_il', k.sentito,
              'ordine', coalesce((r.x->>'onb_ordine')::boolean, false) or exists (select 1 from public.volumi_mese w where w.partner_id = q.partner_id and w.vpp > 0),
@@ -97,26 +105,30 @@ begin
            ) order by q.data_ingresso, q.nome), '[]'::jsonb) into nuovi
       from public.squadra q
       left join lateral (select x from jsonb_array_elements(avvii) x where x->>'partner_id' = q.partner_id limit 1) r on true
-      left join lateral (select c.id, c.telefono, (select max(case when z.tipo_azione = 'Contatto' then z.esito_il else (z.inizio at time zone 'Europe/Rome')::date end)
-                            from public.azioni z where z.contatto_id = c.id and z.user_id = v and z.esito is not null and z.esito not in ('Rimandato', 'No Show')) as sentito
-                           from public.contatti c where c.user_id = v and c.codice_amway = q.partner_id order by c.creato_il limit 1) k on true
+      left join lateral (select (array_agg(c.id order by c.creato_il, c.id) filter (where c.viva))[1] as id, (array_agg(c.telefono order by c.creato_il, c.id) filter (where c.viva))[1] as telefono,
+                                max(c.sentito) as sentito, count(*) as schede from schede c where c.codice_amway = q.partner_id) k on true
      where q.partner_id = any(ramo) and q.data_ingresso between giorno - 30 and giorno
-       and r.x->>'avvio_concluso_il' is null and r.x->>'avvio_in_pausa_dal' is null;
+       and (k.id is not null or k.schede = 0) and r.x->>'avvio_concluso_il' is null and r.x->>'avvio_in_pausa_dal' is null;
   end if;
 
   if extract(month from giorno) in (11, 12, 1) then
     st_da := make_date(extract(year from giorno)::integer - case when extract(month from giorno) = 1 then 1 else 0 end, 11, 1);
     st_a  := (st_da + interval '3 months')::date - 1;
+    with schede as (
+      select c.id, c.codice_amway, c.telefono, c.creato_il, coalesce(c.categoria, '') <> 'Archiviato' and c.eliminato_il is null as viva,
+             (select max(case when z.tipo_azione = 'Contatto' then z.esito_il else (z.inizio at time zone 'Europe/Rome')::date end)
+                from public.azioni z where z.contatto_id = c.id and z.user_id = v and z.esito is not null and z.esito not in ('Rimandato', 'No Show')) as sentito
+        from public.contatti c where c.user_id = v and c.codice_amway = any(ramo)
+    )
     select coalesce(jsonb_agg(jsonb_build_object('partner_id', q.partner_id, 'nome', q.nome, 'scade', q.data_rinnovo, 'giorni', q.data_rinnovo - giorno,
              'file', (q.aggiornato_il at time zone 'Europe/Rome')::date, 'ordinato', o.si, 'contatto_id', k.id, 'telefono', k.telefono, 'sentito_il', k.sentito)
              order by o.si desc, q.data_rinnovo, q.nome), '[]'::jsonb) into rinn
       from public.squadra q
       cross join lateral (select exists (select 1 from public.volumi_mese w where w.partner_id = q.partner_id and w.vpp > 0
                             and w.mese between extract(year from q.data_rinnovo - 31)::integer * 100 + 1 and extract(year from q.data_rinnovo - 31)::integer * 100 + 12) as si) o
-      left join lateral (select c.id, c.telefono, (select max(case when z.tipo_azione = 'Contatto' then z.esito_il else (z.inizio at time zone 'Europe/Rome')::date end)
-                            from public.azioni z where z.contatto_id = c.id and z.user_id = v and z.esito is not null and z.esito not in ('Rimandato', 'No Show')) as sentito
-                           from public.contatti c where c.user_id = v and c.codice_amway = q.partner_id order by c.creato_il limit 1) k on true
-     where q.partner_id = any(ramo) and q.data_rinnovo between st_da and st_a;
+      left join lateral (select (array_agg(c.id order by c.creato_il, c.id) filter (where c.viva))[1] as id, (array_agg(c.telefono order by c.creato_il, c.id) filter (where c.viva))[1] as telefono,
+                                max(c.sentito) as sentito, count(*) as schede from schede c where c.codice_amway = q.partner_id) k on true
+     where q.partner_id = any(ramo) and q.data_rinnovo between st_da and st_a and (k.id is not null or k.schede = 0);
   end if;
 
   return jsonb_build_object('obiettivi', jsonb_build_object('contatti', ob.contatti, 'piani', ob.piani, 'colloqui', ob.colloqui, 'clienti', ob.clienti),

@@ -684,7 +684,7 @@
     return x.secondo ? null : entro('il secondo ordine', 30);
   }
   function fraseRinnovo(x, oggi) {
-    const g = x.giorni, il = giornoEsteso(x.scade), anno = x.scade.slice(0, 4);
+    const g = x.giorni, il = giornoEsteso(x.scade), anno = piuGiorni(x.scade, -31).slice(0, 4);   // lo stesso anno di `ordinato`: quello prima della scadenza, anche se scade a gennaio
     // scaduto: finché il file è di prima della scadenza non si sa se nel frattempo ha rinnovato
     const quando = g > 1 ? `Il rinnovo scade tra ${g} giorni` : g === 1 ? 'Il rinnovo scade domani' : g === 0 ? 'Il rinnovo scade oggi'
       : x.file > x.scade ? `Il rinnovo è scaduto ${il}` : `Il rinnovo scadeva ${il}, dal file Amway ${delGiorno(x.file)}`;
