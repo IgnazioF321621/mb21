@@ -225,9 +225,10 @@ function mtTestoHtml(testo, parole = []) {
     + t.parti.map((p, i) => (p.titolo ? blocco(p.titolo, p.pezzi, i === 0) : `<div class="trn-capitolo">${mtPezzi(p.pezzi, parole)}</div>`)).join('')
     + (t.termini.length ? blocco('Termini', t.termini, false, true) : '');
 }
-async function mtApri(r) {
+// `cerca` = le parole da evidenziare: da Oggi (pagina-tecnica.js) nessuna, anche se in «Materiale BSM» è rimasta una ricerca
+async function mtApri(r, cerca = MT.cerca) {
   if (!r) return;
-  const libro = r.tipo === 'libro', a = mtArgomenti(r.bsm), parole = mtParole(MT.cerca);
+  const libro = r.tipo === 'libro', a = mtArgomenti(r.bsm), parole = mtParole(cerca);
   const velo = document.createElement('div');
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto trn-foglio mt-foglio" style="--col:var(--z-materiale)">${trnTesta(libro ? 'libro' : 'audio', libro ? r.titolo : 'Traccia BSM · ' + a.argomenti.join(' · '), libro ? r.capitolo || r.titolo : r.titolo)}
