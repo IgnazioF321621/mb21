@@ -154,6 +154,7 @@ prova('chi c\'è dentro alle quattro righe: le stesse regole dei conti del datab
   assert.deepEqual(g('clienti'), [['Nei prossimi 90 giorni', ['Persona R', 'Persona cS', 'Persona cT']], ['Più avanti', ['Persona cU', 'Persona cV']], ['Già sentiti questa settimana', ['Finto c1']]]);
   assert.deepEqual(piano(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, P)[0][1].map(x => x.sotto)), ['oggi · Riordino', '12/01/2027 · telefonata', '18/03/2027 · Riordino']);
   assert.match(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, null)[0][2], /ora non si leggono/); assert.equal(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, null)[0][1].length, 1);
+  assert.match(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, null)[1][2], /prossimi ora non si leggono/);   // un nome solo non deve sembrare l'elenco completo
   const sei = D.clientiDaSentire([1, 2, 3, 4, 5, 6].map(n => ({ contatto: 'x' + n, giorno: '2027-01-0' + n })), '2027-03-18'); assert.deepEqual([sei.vicini.length, sei.poi.length], [6, 0]);
   assert.match(W.ctx.stElenchi('piani', null, W.ctx.ST7.dati)[0][2], /ora non si leggono/);   // senza rete non dice «nessuno»
   assert.equal((W.app.innerHTML.match(/data-st-riga=/g) || []).length, 4); assert.doesNotMatch(W.app.innerHTML.split('rt-sett')[1].split('rt-seg')[0], /data-o5/);

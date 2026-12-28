@@ -68,7 +68,7 @@ function stElenchi(k, azioni, dati, prossime) {
     const dopo = (prossime || []).filter(x => x.contatto_id).map(x => ({ nome: (x.contatti && x.contatti.nome) || 'Senza nome', contatto: x.contatto_id, giorno: MB21Agenda.partiRoma(x.inizio).giorno,
       sotto: [MB21Lista.data(x.inizio), (x.note || '').startsWith('Riordino') ? x.note : x.esito === 'Riordino' ? 'Riordino' : 'telefonata'].join(' · ') }));
     const { vicini, poi: altri } = D.clientiDaSentire([...oggi, ...dopo], MB21Agenda.spostaGiorno(ST.oggi, 90));
-    gruppi.unshift([poi, vicini, prossime ? 'Nessuna telefonata in agenda.' : 'I nomi ora non si leggono: tornano con la rete.'], ['Più avanti', altri, '']);
+    gruppi.unshift([poi, vicini, prossime ? 'Nessuna telefonata in agenda.' : 'I nomi ora non si leggono: tornano con la rete.'], ['Più avanti', altri, !prossime && vicini.length ? 'I prossimi ora non si leggono: tornano con la rete.' : '']);
     gruppi[2][0] = 'Già sentiti questa settimana';
   }
   return gruppi.filter(([, voci, vuoto]) => voci.length || vuoto);
