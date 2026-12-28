@@ -26,7 +26,7 @@ prova('il traguardo: quanto manca, la data del file, mai uno zero al posto di un
 });
 prova('le quattro righe: fatti, obiettivo e quanti ne restano', () => {
   assert.deepEqual(D.righeSettimana(SETT()).map(r => [r.nome, r.v, r.t, r.sotto, r.resta]), [['Contatti provati', 9, 15, '6 hanno risposto', 'ne restano 6'], ['Piani fatti', 1, 2, '', 'ne resta 1'],
-    ['Colloqui con i partner', 3, 3, '', 'obiettivo raggiunto'], ['Clienti sentiti', 7, 5, '', '2 in più']]);
+    ['Colloqui con i partner', 3, 3, '', 'obiettivo raggiunto'], ['Clienti da sentire', 7, 5, '', '2 in più']]);
   assert.equal(D.righeSettimana(SETT({ conti: { contatti: 1, risposto: 1 } }))[0].sotto, '1 ha risposto');
 });
 prova('nuovi iscritti: un passo solo, in ordine; le date sono un\'indicazione e passate spariscono; il secondo ordine «non ancora noto»', () => {
@@ -70,7 +70,7 @@ async function mondo({ sett = SETT(), offline = false, altro = false, memoria = 
     nuovoInAvvio: () => false, percorsoDash: () => null, elencoDiOggi: () => righe, elencoVoci: x => x.join(', '), dashboardTesta: () => '', rigaTelefonoHtml: () => '', percheHtml: () => '', cerchiettoProfilo: () => '',
     versione: () => '', TRAINING_VISIBILE: true, numeroDaChiamare: t => (t && t.startsWith('+') ? t : null), copiatoDi: () => null, mostraToast: t => vai.push(['avviso', t]), vaiLV: (v, x) => vai.push(['lv', v, x || null]),
     apriObiettivi: () => vai.push(['obiettivi']), foglioSegnala() {}, mostraTab: async () => vai.push(['tab', ctx.ST.tab]), apriContattoDa: (id, r) => vai.push(['scheda', id, r]),
-    sceltaDa: async (t, voci) => { vai.push(['scelta', t, voci.length]); return voci[1]; }, caricaOggi: async q => { vai.push(['ricarica', q]); return ctx.esitoRicarica; }, SCRITTURE: { ultima: 0 }, RIO: { futuri: [] }, sottoOggi: x => x.targhetta || '', allineaAspetta: () => !!ctx.dito,
+    sceltaDa: async (t, voci) => { vai.push(['scelta', t, voci.length]); return voci[1]; }, caricaOggi: async q => { vai.push(['ricarica', q]); return ctx.esitoRicarica; }, SCRITTURE: { ultima: 0 }, sottoOggi: x => x.targhetta || '', allineaAspetta: () => !!ctx.dito,
     supa: { rpc: (n, p) => ({ n, p }) }, dbq: async (cosa, r) => { scritte.push(r); return sett instanceof Error ? { data: null, error: sett } : { data: sett, error: null }; },
     window: { scrollTo() {} }, document: { visibilityState: 'visible', getElementById: id => app.getElementById(id), querySelector: () => null } };
   vm.createContext(ctx);
@@ -144,12 +144,17 @@ prova('chi c\'è dentro alle quattro righe: le stesse regole dei conti del datab
   assert.deepEqual(['contatti', 'piani', 'colloqui', 'clienti'].map(k => chi(v(k).fissati)), [[], ['q3'], ['t8'], []]);
   // il foglio: quattro elenchi diversi; il riordino sta solo tra i clienti
   const W = await mondo({ rio: [riga('R', 'Cliente', { contatto_id: 'cR' })], coda: [riga('A', 'Prospect'), riga('B', 'Partner')] });
-  W.ctx.RIO.futuri = [{ contatto_id: 'cR', inizio: '2027-01-10T09:00:00Z', contatti: { nome: 'Persona R' } }, { contatto_id: 'cS', inizio: '2027-01-12T09:00:00Z', prodotto: 'Prodotto finto', contatti: { nome: 'Persona S' } }];
-  const g = k => piano(W.ctx.stElenchi(k, dati, W.ctx.ST7.dati)).map(([t, voci]) => [t, voci.map(x => x.nome)]);
+  const tel = (c, inizio, x) => ({ contatto_id: c, inizio, esito: null, note: 'Riordino · Prodotto finto', contatti: { nome: 'Persona ' + c }, ...x });   // oggi = 18/12: i 90 giorni finiscono il 18/3
+  const P = [tel('cR', '2027-01-10T09:00:00Z'), tel('cT', '2027-03-18T09:00:00Z', { esito: 'Riordino', note: null }), tel('cS', '2027-01-12T09:00:00Z', { note: null }), tel('cU', '2027-03-19T09:00:00Z'), tel('cS', '2027-05-01T09:00:00Z'), tel('cV', '2027-06-01T09:00:00Z'), tel('cZ', '2027-07-01T09:00:00Z')];
+  const g = k => piano(W.ctx.stElenchi(k, dati, W.ctx.ST7.dati, P)).map(([t, voci]) => [t, voci.map(x => x.nome)]);
   assert.deepEqual(g('contatti'), [['Già contati questa settimana', ['Finto p1', 'Finto p2']], ['Da sentire oggi', ['Persona A']]]);
   assert.deepEqual(g('piani'), [['Già contati questa settimana', ['Finto q1']], ['In agenda questa settimana', ['Finto q3']]]);
   assert.deepEqual(g('colloqui'), [['Già contati questa settimana', ['Finto t1']], ['In agenda questa settimana', ['Finto t8']], ['Partner da seguire', ['Uno Finto1', 'Uno Finto2', 'Uno Finto3', 'Uno Finto4']]]);
-  assert.deepEqual(g('clienti'), [['Già contati questa settimana', ['Finto c1']], ['Riordini da sentire oggi', ['Persona R']], ['Prossimi riordini', ['Persona S']]]);
+  // clienti: da oggi ai 90 giorni in ordine di data, una volta sola; se sono meno di 5 si arriva a 5; in fondo i già sentiti
+  assert.deepEqual(g('clienti'), [['Nei prossimi 90 giorni', ['Persona R', 'Persona cS', 'Persona cT']], ['Più avanti', ['Persona cU', 'Persona cV']], ['Già sentiti questa settimana', ['Finto c1']]]);
+  assert.deepEqual(piano(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, P)[0][1].map(x => x.sotto)), ['oggi · Riordino', '12/01/2027 · telefonata', '18/03/2027 · Riordino']);
+  assert.match(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, null)[0][2], /ora non si leggono/); assert.equal(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, null)[0][1].length, 1);
+  const sei = D.clientiDaSentire([1, 2, 3, 4, 5, 6].map(n => ({ contatto: 'x' + n, giorno: '2027-01-0' + n })), '2027-03-18'); assert.deepEqual([sei.vicini.length, sei.poi.length], [6, 0]);
   assert.match(W.ctx.stElenchi('piani', null, W.ctx.ST7.dati)[0][2], /ora non si leggono/);   // senza rete non dice «nessuno»
   assert.equal((W.app.innerHTML.match(/data-st-riga=/g) || []).length, 4); assert.doesNotMatch(W.app.innerHTML.split('rt-sett')[1].split('rt-seg')[0], /data-o5/);
 });
