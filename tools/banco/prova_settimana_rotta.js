@@ -58,9 +58,9 @@ prova('l\'ordine: nuovi, rinnovi, in fondo chi ha già un contatto questa settim
 const PO = leggi('pagina-oggi.js'), PR = leggi('pagina-rotta.js'), PS = leggi('pagina-settimana-rotta.js'), IDX = leggi('index.html'), DASH = leggi('pagina-dashboard.js');
 const SQL = leggi('supabase/migrations/' + fs.readdirSync(path.join(__dirname, '..', '..', 'supabase', 'migrations')).find(f => f.endsWith('_rotta_settimana.sql')));
 const riga = (id, cat, x) => ({ id, nome: 'Persona ' + id, categoria: cat, ...x });
-async function mondo({ sett = SETT(), offline = false, altro = false, memoria = {}, rio = [], coda: nomi = [riga('A', 'Prospect')], scelte = [], senza = false, stato = { contatti_al_giorno: 5 } } = {}) {
+async function mondo({ sett = SETT(), offline = false, altro = false, memoria = {}, rio = [], coda: nomi = [riga('A', 'Prospect')], scelte = [], conf = [], senza = false, stato = { contatti_al_giorno: 5 } } = {}) {
   const app = new Nodo(), vai = [], scritte = [], esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const righe = D.elencoOggi([], rio, [], nomi, scelte, []);
+  const righe = D.elencoOggi(conf, rio, [], nomi, scelte, []);
   const ctx = { console, Promise, Date, Intl, Math, JSON, Number, String, Array, Object, Set, Map, setTimeout: f => f(), clearTimeout() {}, app, esc, ic: n => `[${n}]`,
     MB21Agenda: A, MB21Lista: L, MB21Check: C, MB21Dashboard: D, MB21Mappa: M, MB21Coda: { oggiRoma: () => OGGI },
     localStorage: { getItem: k => memoria[k] || null, setItem: (k, v) => { memoria[k] = v; }, removeItem: k => { delete memoria[k]; } },
@@ -70,7 +70,7 @@ async function mondo({ sett = SETT(), offline = false, altro = false, memoria = 
     nuovoInAvvio: () => false, percorsoDash: () => null, elencoDiOggi: () => righe, elencoVoci: x => x.join(', '), dashboardTesta: () => '', rigaTelefonoHtml: () => '', percheHtml: () => '', cerchiettoProfilo: () => '',
     versione: () => '', TRAINING_VISIBILE: true, numeroDaChiamare: t => (t && t.startsWith('+') ? t : null), copiatoDi: () => null, mostraToast: t => vai.push(['avviso', t]), vaiLV: (v, x) => vai.push(['lv', v, x || null]),
     apriObiettivi: () => vai.push(['obiettivi']), foglioSegnala() {}, mostraTab: async () => vai.push(['tab', ctx.ST.tab]), apriContattoDa: (id, r) => vai.push(['scheda', id, r]),
-    sceltaDa: async (t, voci) => { vai.push(['scelta', t, voci.length]); return voci[1]; }, caricaOggi: async q => { vai.push(['ricarica', q]); return ctx.esitoRicarica; }, SCRITTURE: { ultima: 0 }, allineaAspetta: () => !!ctx.dito,
+    sceltaDa: async (t, voci) => { vai.push(['scelta', t, voci.length]); return voci[1]; }, caricaOggi: async q => { vai.push(['ricarica', q]); return ctx.esitoRicarica; }, SCRITTURE: { ultima: 0 }, RIO: { futuri: [] }, sottoOggi: x => x.targhetta || '', allineaAspetta: () => !!ctx.dito,
     supa: { rpc: (n, p) => ({ n, p }) }, dbq: async (cosa, r) => { scritte.push(r); return sett instanceof Error ? { data: null, error: sett } : { data: sett, error: null }; },
     window: { scrollTo() {} }, document: { visibilityState: 'visible', getElementById: id => app.getElementById(id), querySelector: () => null } };
   vm.createContext(ctx);
@@ -86,19 +86,22 @@ prova('Oggi: traguardo, settimana, da seguire; «Contatti provati» nella settim
   assert.match(t, /Verso il 12% · mancano 1\.280 punti questo mese Dal file Amway del 17 dicembre/);
   assert.match(t, /La tua settimana Cambia obiettivi › Contatti provati 9 su 15 6 hanno risposto ne restano 6 Piani fatti 1 su 2 ne resta 1/);
   assert.match(t, /31 Parlati/); assert.doesNotMatch(t, /Ultimi 7 giorni/);
-  assert.match(t, /La cosa che conta adesso Sentire Uno Finto1 › Nel team da 12 giorni\. Prossimo passo: la Lista Start\./);
-  assert.match(t, /Da seguire Vedi tutti › Uno Finto2 .*Uno Finto3 .*Uno Finto4 /); assert.doesNotMatch(t, /Finto5/);   // al massimo tre, senza chi è già sopra
+  assert.match(t, /Chi sentire adesso Sentire Uno Finto1 › Nel team da 12 giorni\. Prossimo passo: la Lista Start\./);
+  assert.match(t, /Da seguire Vedi tutti › Nuovi iscritti e partner con il rinnovo in scadenza Uno Finto2 .*Uno Finto3 .*Uno Finto4 /); assert.doesNotMatch(t, /Finto5/);   // al massimo tre, senza chi è già sopra
   assert.doesNotMatch(t, /undefined|NaN|null/);
   assert.deepEqual(piano(W.scritte), [{ n: 'rotta_settimana', p: { p_utente: 'io', p_giorno: OGGI } }]);   // una lettura sola
 });
 prova('la prossima mossa resta una: prima ciò che è da chiudere, poi «Da seguire», poi i contatti normali; «Ignora» passa avanti', async () => {
+  // «in alto non deve uscire» un altro nome finché c'è qualcuno da seguire: né un riordino, né un contatto fermo; con ogni obiettivo del mese toccato
   const R = await mondo({ rio: [riga('R', 'Cliente', { prodotto: 'Prodotto finto' })] });
-  for (const k of ['piani', 'contatti', 'iscritti', 'punti']) { R.app.clic(`[data-rt-meta="${k}"]`); assert.doesNotMatch(R.testo(), /Sentire Uno Finto/); }
-  assert.match(R.testo(), /Da seguire Vedi tutti › Uno Finto1/);
+  for (const k of ['piani', 'contatti', 'iscritti', 'punti']) { R.app.clic(`[data-rt-meta="${k}"]`); assert.match(R.testo(), /Chi sentire adesso Sentire Uno Finto1/); }
+  // davanti solo ciò che ha un'ora: una conferma, un «Richiamare» di oggi
+  assert.match((await mondo({ conf: [riga('K', 'Prospect', { quando: '2026-12-18T18:30:00Z', inizio: '2026-12-18T18:30:00Z' })] })).testo(), /Chi sentire adesso Confermare con Persona K/);
+  assert.match((await mondo({ coda: [riga('H', 'Prospect', { richiamo: '17:00' })] })).testo(), /Chi sentire adesso Richiamare Persona H/);
   const W = await mondo();
   assert.equal((W.app.innerHTML.match(/class="rt-si"/g) || []).length, 1);
   W.app.clic('[data-rt-salta]', 1); assert.match(W.testo(), /Sentire Uno Finto2 › Il rinnovo scade tra 13 giorni\. Quest'anno ha ordinato\. \[telefonate\]Chiama/);
-  assert.match(W.testo(), /Da seguire Vedi tutti › Uno Finto1/);
+  assert.match(W.testo(), /Da seguire Vedi tutti › Nuovi iscritti e partner con il rinnovo in scadenza Uno Finto1/);
   for (let i = 0; i < 3; i++) W.app.clic('[data-rt-salta]', 1);
   assert.match(W.testo(), /Sentire Persona A/); assert.doesNotMatch(JSON.stringify(W.memoria), /Finto|Persona/i);
   const P = await mondo({ stato: { contatti_al_giorno: 0 }, coda: [] }); assert.match(P.testo(), /Sei in pausa/);
@@ -106,11 +109,11 @@ prova('la prossima mossa resta una: prima ciò che è da chiudere, poi «Da segu
 prova('una telefonata fissata per oggi a un\'ora viene prima di «Da seguire» e dei contatti normali; senza orario, o rimasta da ieri, no', async () => {
   const tel = x => ({ id: 'T', contatto_id: 'cT', contatti: { nome: 'Finta Telefonata', categoria: 'Prospect' }, modalita: 'Telefonata', inizio: '2026-12-18T12:30:00Z', giorno: OGGI, ritardo: 0, senza_ora: false, ...x });
   const W = await mondo({ scelte: [tel()] });
-  for (const k of ['piani', 'contatti', 'iscritti', 'punti']) { W.app.clic(`[data-rt-meta="${k}"]`); assert.match(W.testo(), /La cosa che conta adesso Sentire Finta Telefonata/); }
-  assert.match(W.testo(), /Da seguire Vedi tutti › Uno Finto1/);
+  for (const k of ['piani', 'contatti', 'iscritti', 'punti']) { W.app.clic(`[data-rt-meta="${k}"]`); assert.match(W.testo(), /Chi sentire adesso Sentire Finta Telefonata/); }
+  assert.match(W.testo(), /Da seguire Vedi tutti › Nuovi iscritti e partner con il rinnovo in scadenza Uno Finto1/);
   W.app.clic('[data-rt-salta]', 1); assert.match(W.testo(), /Sentire Uno Finto1/);
   for (const x of [{ senza_ora: true }, { ritardo: 1 }]) assert.match((await mondo({ scelte: [tel(x)] })).testo(), /Sentire Uno Finto1/);
-  assert.doesNotMatch((await mondo({ scelte: [tel()], rio: [riga('R', 'Cliente', { prodotto: 'Prodotto finto' })] })).testo(), /Sentire Finta Telefonata/);
+  assert.match((await mondo({ scelte: [tel()], rio: [riga('R', 'Cliente', { prodotto: 'Prodotto finto' })] })).testo(), /Sentire Finta Telefonata/);
   const p = { scelte: [tel()], sett: { obiettivi: null } }; assert.equal((await mondo(p)).app.innerHTML, (await mondo({ ...p, senza: true })).app.innerHTML);   // gli altri account come prima
 });
 prova('tornando a Oggi dopo un esito la settimana si rilegge; senza scritture, o per gli altri account, nessuna lettura in più', async () => {
@@ -125,6 +128,35 @@ prova('tornando a Oggi dopo un esito la settimana si rilegge; senza scritture, o
   W.ctx.ST.dashLetta = 100; W.vai.length = 0; W.ctx.caricaOggi = async () => { W.vai.push('letta'); return false; }; await W.ctx.stTorna(); await attendi(); assert.deepEqual([W.vai.length, disegni], [5, 1]);
   const N = await mondo({ sett: { obiettivi: null } }); N.ctx.ST.dashLetta = 100; N.ctx.SCRITTURE.ultima = 150; await N.ctx.stTorna(); assert.equal(N.vai.length, 0);
   assert.match(DASH, /if \(vista === 'home' && typeof stTorna === 'function'\) stTorna\(\);/);
+});
+// Le stesse azioni finte con cui è stata provata rotta_settimana() su Postgres: contatti 2 (1 risposto), Piani 1, colloqui 1, clienti 1
+prova('chi c\'è dentro alle quattro righe: le stesse regole dei conti del database, una riga per persona, ognuna i suoi nomi', async () => {
+  const a = (contatto_id, categoria, tipo_azione, esito, quando, x) => ({ id: 'a' + contatto_id + quando, contatto_id, categoria, tipo_azione, modalita: 'T', esito, esito_il: tipo_azione === 'Contatto' ? quando.slice(0, 10) : null, inizio: quando, contatti: { nome: 'Finto ' + contatto_id }, ...x });
+  const M7 = '2026-12-16T10:00:00Z', dati = [a('p1', 'Prospect', 'Contatto', 'No Risposta', M7), a('p2', null, 'Contatto', 'Richiamare', M7), a('p3', 'Prospect', 'Contatto', 'Richiamare', M7, { esito_il: '2026-12-13' }), a('p4', 'Prospect', 'Contatto', 'PM Fissato', M7, { esito_il: null }),
+    a('c1', 'Cliente', 'Contatto', 'Ordine', M7), a('c1', 'Cliente', 'Consulenza PRD', 'Vendita', M7), a('c2', 'Cliente', 'Contatto', 'No Risposta', M7),
+    a('t1', 'Partner', 'Appuntamento', 'Motivazione', '2026-12-13T23:30:00Z'), a('t1', 'Partner', 'Appuntamento', 'RolePlay', M7), a('t2', 'Partner', 'Appuntamento', 'Rimandato', M7), a('t3', 'Partner', 'Appuntamento', 'c/Upline', M7),
+    a('t4', 'Partner', 'Appuntamento', 'Motivazione', M7, { su_cosa: ['c/Upline'] }), a('t5', 'Partner', 'Appuntamento', 'Incontro N21', M7, { modalita: 'Meeting/Evento' }), a('t6', 'Partner', 'Appuntamento', 'Telefonate', '2026-12-20T23:30:00Z'),
+    a('q1', 'Prospect', 'Piano Marketing', 'Presentazione', M7), a('q2', 'Prospect', 'Piano Marketing', 'No Show', M7), a('t7', 'Partner', 'Contatto', 'Richiamare', M7),
+    a('q3', 'Prospect', 'Piano Marketing', null, '2026-12-19T18:30:00Z'), a('t8', 'Partner', 'Appuntamento', null, '2026-12-20T09:00:00Z')];
+  const v = (k, oggi = OGGI) => D.vociSettimana(k, dati, { da: '2026-12-14', a: '2026-12-20', oggi, giornoDi: x => A.partiRoma(x).giorno }), chi = x => x.map(y => y.contatto_id);
+  assert.deepEqual(['contatti', 'piani', 'colloqui', 'clienti'].map(k => chi(v(k).fatti)), [['p1', 'p2'], ['q1'], ['t1'], ['c1']]);
+  assert.deepEqual([v('colloqui').fatti[0].volte, v('clienti').fatti[0].volte], [2, 2]);
+  assert.deepEqual(['contatti', 'piani', 'colloqui', 'clienti'].map(k => chi(v(k).fissati)), [[], ['q3'], ['t8'], []]);
+  // il foglio: quattro elenchi diversi; il riordino sta solo tra i clienti
+  const W = await mondo({ rio: [riga('R', 'Cliente', { contatto_id: 'cR' })], coda: [riga('A', 'Prospect'), riga('B', 'Partner')] });
+  W.ctx.RIO.futuri = [{ contatto_id: 'cR', inizio: '2027-01-10T09:00:00Z', contatti: { nome: 'Persona R' } }, { contatto_id: 'cS', inizio: '2027-01-12T09:00:00Z', prodotto: 'Prodotto finto', contatti: { nome: 'Persona S' } }];
+  const g = k => piano(W.ctx.stElenchi(k, dati, W.ctx.ST7.dati)).map(([t, voci]) => [t, voci.map(x => x.nome)]);
+  assert.deepEqual(g('contatti'), [['Già contati questa settimana', ['Finto p1', 'Finto p2']], ['Da sentire oggi', ['Persona A']]]);
+  assert.deepEqual(g('piani'), [['Già contati questa settimana', ['Finto q1']], ['In agenda questa settimana', ['Finto q3']]]);
+  assert.deepEqual(g('colloqui'), [['Già contati questa settimana', ['Finto t1']], ['In agenda questa settimana', ['Finto t8']], ['Partner da seguire', ['Uno Finto1', 'Uno Finto2', 'Uno Finto3', 'Uno Finto4']]]);
+  assert.deepEqual(g('clienti'), [['Già contati questa settimana', ['Finto c1']], ['Riordini da sentire oggi', ['Persona R']], ['Prossimi riordini', ['Persona S']]]);
+  assert.match(W.ctx.stElenchi('piani', null, W.ctx.ST7.dati)[0][2], /ora non si leggono/);   // senza rete non dice «nessuno»
+  assert.equal((W.app.innerHTML.match(/data-st-riga=/g) || []).length, 4); assert.doesNotMatch(W.app.innerHTML.split('rt-sett')[1].split('rt-seg')[0], /data-o5/);
+});
+prova('riordini: una persona sta una volta sola, con il prodotto della telefonata che si chiude; chiusa la prima, l\'altra torna', () => {
+  const az = (id, contatto_id, x) => ({ prodotto: 'Prodotto A', riordino: '2026-12-20', azione: { id, contatto_id, inizio: '2026-12-18T09:00:00Z', completata: false, esito: null }, ...x }), l = [az('1', 'x'), az('2', 'x', { prodotto: 'Prodotto A · Prodotto B' }), az('3', 'y')];
+  assert.deepEqual(A.riordiniDaSentire(l, OGGI).map(x => [x.id, x.prodotto]), [['1', 'Prodotto A'], ['3', 'Prodotto A']]);
+  l[0].azione.completata = true; assert.deepEqual(A.riordiniDaSentire(l, OGGI).map(x => x.id), ['2', '3']);
 });
 prova('un tocco porta alla persona; chi è anche tra i contatti di oggi si apre con i suoi esiti; senza scheda, la Mappa', async () => {
   const W = await mondo();

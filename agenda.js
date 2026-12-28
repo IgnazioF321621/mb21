@@ -477,13 +477,19 @@
   // Più quelle importate da Glide (`glide`): lì «Riordino» è l'etichetta scritta al posto dell'esito, non dice che è fatta;
   // entrano le non completate dal 1° settembre 2026 (Ignazio 18/09: le 37 più vecchie restano solo in Agenda).
   const INIZIO_RIORDINI_GLIDE = '2026-09-01';
+  // Una persona sta una volta sola, anche con più vendite da riordinare (Ignazio 28/12/2026): la telefonata più vecchia,
+  // con il suo prodotto; l'esito chiude solo quella, poi esce l'altra
   function riordiniDaSentire(vendite, oggi, glide = []) {
     const fin = a => partiRoma(a.inizio).giorno <= oggi;
-    return [
+    return unaPerPersona([
       ...vendite.filter(v => v.azione && !v.azione.completata && !v.azione.esito && fin(v.azione))
         .map(v => ({ ...v.azione, riordino: v.riordino, prodotto: v.prodotto })),
       ...glide.filter(a => a.glide_id && a.esito === 'Riordino' && !a.completata && fin(a) && partiRoma(a.inizio).giorno >= INIZIO_RIORDINI_GLIDE),
-    ].sort((x, y) => Date.parse(x.inizio) - Date.parse(y.inizio));
+    ].sort((x, y) => Date.parse(x.inizio) - Date.parse(y.inizio)));
+  }
+  function unaPerPersona(righe) {
+    const visti = new Set();
+    return righe.filter(r => { const k = r.contatto_id || r.id; return !visti.has(k) && !!visti.add(k); });
   }
   // L'esito «Ordina da solo» (nota Azioni 025): dal 22/10 (V4 Vendite) segna il cliente «Ha un account cliente» invece di aprire l'attesa «ha ordinato?»
   const ESITO_ATTESA_ORDINE = 'Ordina da solo';
@@ -994,7 +1000,7 @@
 
   const api = { ESITI_NON_ANDATI, ESITI_SENZA_DIALOGO, conDialogo, esitiInDueRighe, ESITI_CON_GIORNO, fineSlittata, SOTTOTIPI, TIPI, CATEGORIE, DURATE, COLORI, GIORNI, tipiPer, sottotipiPer, fasiPer, suCosaPer, passiSuggeriti, passiAmmessi, TUTTI_I_PASSI, PASSI_RIPRESA, nomePasso, NOMI_PASSO, conOspite, sceltePerModifica, ETICHETTE_SOTTOTIPO, etichettaSottotipo,
     partiRoma, isoDaRoma, spostaGiorno, settimana, titoloMese, eventiDelGiorno, riga, orario,
-    oraProposta, passatiSenzaEsito, validaAppuntamento, tipoDaCoda, senzaDoppioniCoda, ORE_CONFERMA, confermeDaFare, testoConferma, rispostaValida, confermeConRisposte, quandoBreve, risposteNuove, riordiniDaSentire, INIZIO_RIORDINI_GLIDE, ESITO_ATTESA_ORDINE,
+    oraProposta, passatiSenzaEsito, validaAppuntamento, tipoDaCoda, senzaDoppioniCoda, ORE_CONFERMA, confermeDaFare, testoConferma, rispostaValida, confermeConRisposte, quandoBreve, risposteNuove, riordiniDaSentire, unaPerPersona, INIZIO_RIORDINI_GLIDE, ESITO_ATTESA_ORDINE,
     SEGNAPOSTO_COMPITO, MODI_SENZA_ORA, contattoDiModo, ORA_DA, ORA_A, PASSO_MIN, MINIMO_VISTA, DURATA_CONTATTO, DURATA_NORMALE, durataPredefinita, avvisoFissato, inMinuti, daMinuti, alQuarto,
     fascia, disposizioneGiorno, estremiGriglia, oreUtili, puntiGiorni, contaPerTipo, tipoCorto, ORDINE_TIPI, sovrapposti, stessoIncontro, incontri, fasceLibere, oreProposte,
     AVVENUTO, RISULTATI, daChiudere, passiEsito, passiIncontro, vociIncontro, esitoDaVoci, ESITO_ALTRO, NON_AVVENUTI_INCONTRO, passiFatti, esitoDaiPassi, senzaApp, ramoDellaLinea, parteDi, schedeDelCodice, stessoCodiceDi, frontaleDi, personeConApp, domandaEsito, dopoTelefonata, fattoDi, esitoDaDare, ESITI_CHIUSURA, GIORNI_CHIUSURA, GIORNI_RELAZIONE, GIORNI_NO_RISPOSTA, GIORNI_TELEFONO_SPENTO, GIORNI_STORICO, nelPassato, chiudeRelazione, giorniRisentire, proponeVendita, ICONE_TIPO, controllaGiorno,

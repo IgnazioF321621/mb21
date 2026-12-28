@@ -233,14 +233,16 @@ async function moduloVendita(v, proposta) {
     $('v-fra').style.display = modoR === 'fra' ? '' : 'none';
     $('v-riordino-data').style.display = modoR === 'data' ? '' : 'none';
     const quando = modoR === 'fra' && mesiR && baseR() ? MB21Lista.riordinoFra(baseR(), mesiR) : '';
-    $('v-riordino-aiuto').textContent = quando ? `Il ${MB21Lista.data(quando)}: 10 giorni prima trovi in Agenda la telefonata «Riordino».`
+    const giornoR = modoR === 'fra' ? quando : modoR === 'data' ? $('v-riordino').value : '';   // 28/12/2026: una vendita vecchia non crea la telefonata (stessi 90 giorni di mb21_vendita_agenda)
+    $('v-riordino-aiuto').textContent = !v && giornoR && giornoR < MB21Agenda.spostaGiorno(MB21Coda.oggiRoma(), -90) ? `Il ${MB21Lista.data(giornoR)}: è passato da più di 90 giorni, quindi in Agenda non arriva nessuna telefonata.`
+      : quando ? `Il ${MB21Lista.data(quando)}: 10 giorni prima trovi in Agenda la telefonata «Riordino».`
       : modoR === 'data' ? '10 giorni prima trovi in Agenda la telefonata «Riordino».' : modoR === 'fra' ? 'Scegli fra quanti mesi.'
       : modoR === 'nessuno' ? (conAccount ? 'Cliente con account: nessuna telefonata di riordino.' : 'Nessuna telefonata di riordino: torna tra i contatti del giorno quando è il suo momento.') : '';
     segnaGruppi();
   };
   velo.querySelectorAll('[data-riordino]').forEach(b => b.onclick = () => { modoR = b.dataset.riordino; toccatoR = true; segnaRiordino(); });
   velo.querySelectorAll('[data-mesi]').forEach(b => b.onclick = () => { mesiR = Number(b.dataset.mesi); toccatoR = true; segnaRiordino(); });
-  $('v-data').addEventListener('change', segnaRiordino);
+  $('v-data').addEventListener('change', segnaRiordino); $('v-riordino').addEventListener('change', segnaRiordino);
   if ($('v-consegna')) $('v-consegna').addEventListener('change', segnaRiordino);
   velo.querySelectorAll('[data-quando]').forEach(b => b.onclick = () => { dopo = b.dataset.quando === 'dopo'; segnaQuando(); });
   segnaQuando();

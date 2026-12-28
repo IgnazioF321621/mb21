@@ -161,7 +161,7 @@ function raMinuto() {
 if (typeof setInterval === 'function') setInterval(raMinuto, 60000);
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => { if (typeof AG !== 'undefined' && AG.giorno) raDipingi(raAdesso()); });
 
-// ── «La cosa che conta adesso» (solo oggi) ──
+// ── «Il prossimo passo» (solo oggi) ──
 // Prima un incontro finito senza esito (il più recente), poi un impegno di oggi da confermare, poi domani se oggi è finito, poi un appuntamento se oggi è libero.
 // `chiudere`: gli incontri finiti senza esito. Rende { chiave, titolo, perche, si: { testo, go }, a } o null. «Più tardi»: la stessa memoria di Oggi (pagina-rotta.js).
 function raProposta(voci, chiudere, oggi, adesso, via) {
@@ -181,7 +181,7 @@ function raProposta(voci, chiudere, oggi, adesso, via) {
   if (si.length) return via.includes('domani') ? null : { chiave: 'domani', titolo: 'Dare un\'occhiata a domani', perche: 'Gli impegni di oggi sono finiti: così domani si parte già pronti.', si: { testo: 'Vedi domani', go: 'domani' } };
   return via.includes('fissa') ? null : { chiave: 'fissa', titolo: 'Fissare un appuntamento', perche: 'Oggi l\'agenda è libera: un incontro nasce da un nome e da un\'ora.', si: { testo: 'Scegli', go: 'fissa' } };
 }
-const raPropostaHtml = p => (!p ? '' : `<div class="rt-azione"><small>La cosa che conta adesso</small><h2>${esc(p.titolo)}</h2><p>${esc(p.perche)}</p>
+const raPropostaHtml = p => (!p ? '' : `<div class="rt-azione"><small>Il prossimo passo</small><h2>${esc(p.titolo)}</h2><p>${esc(p.perche)}</p>
     <div class="rt-tasti"><button class="rt-si" data-ra="${p.si.go}">${esc(p.si.testo)}</button><button data-ra="dopo" title="Torna fra 2 ore">Più tardi</button></div></div>`);
 
 // ── Il Giorno ──
