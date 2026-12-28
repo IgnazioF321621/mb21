@@ -83,6 +83,8 @@ function base(s) { s.f.querySelectorAll('[data-brand]')[0].onclick(); s.$('v-pro
 prova('vendita vecchia registrata adesso: il modulo dice che la telefonata non arriva (stessi 90 giorni del database); una vendita già salvata no', async () => {
   const s = await apri(null, true); base(s); scegli(s.f, 'riordino', 'data');
   const con = g => { s.$('v-riordino').value = g; scegli(s.f, 'riordino', 'data'); return s.$('v-riordino-aiuto').textContent; };   // oggi = 22/10/2026
+  const gia = await apri({ id: 'v1', brand: L.BRAND[0][0], prodotto: 'Filtro', vp: 88.47, sconto: 0, data: '2026-01-20', consegna: null, ordinata_il: null, riordino: '2026-07-20', riordino_a_rottura: false }, true);
+  assert.doesNotMatch(gia.$('v-riordino-aiuto').textContent, /nessuna telefonata/);
   assert.match(con('2026-07-23'), /passato da più di 90 giorni.*nessuna telefonata/); assert.match(con('2026-07-24'), /^10 giorni prima/); assert.match(con(''), /^10 giorni prima/);
 });
 prova('V2/V2b: senza storico niente è scelto e si può salvare senza riordino; «Fra» chiede quanti mesi; «Fra 2 mesi» salva il 20/12 e durata_mesi 2', async () => {
