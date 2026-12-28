@@ -649,7 +649,64 @@
     return giorni.reduce((s, g) => s + (g.data >= da && g.data <= a ? n(g.contatti) : 0), 0);
   }
 
-  const api = { METE, rotta, fraseMeta, rigaDaProporre, chiaveRiga, stessoGiornoPrima, settimanaPrima, INIZIO_VENDITE, INIZIO_TRACCE_PERCORSO, vpDalleVendite, INIZIO_AZIONI, contattiDalleAzioni, SCHEDE, CAMPI_CHECK, CAMPI_OBIETTIVI, CRESCITE, SOGLIA_AMBIZIOSO, LIBRI, haObiettivi, propostaObiettivi, aumenta, risultatiMese, ripartoGruppo, lineeDaSquadra, risultatiAmway, alGiornoTesto, sintesiRiquadro, riassuntoScheda, parolaRisultato, obiettiviDelTeam, senzaObiettivi, confrontoMese, percorsoAzione, rapportiDalloStorico, efficaciaDi, CONTATTI_PER_PM, PM_PER_ISCRITTO, VP_NUOVO_ISCRITTO, CHIAVI_FOGLIO, nomeMese, validaObiettivi, COMPLIMENTI, AUMENTO, giorniRimasti, INIZIO_PERSONE, applicaPersone, totaliMesi, riquadro, calcola, segniVitali, validaCheck, meseSpostato, unisciPartner, mesiDaGiorni, GRUPPI_OGGI, elencoOggi, fraseElencoOggi, numeroApp, prossimoInizio };
+  // ── La rotta 2027 (Ignazio 28/12/2026): traguardo, settimana e «Da seguire». I dati arrivano da rotta_settimana(); qui solo parole e ordine ──
+  const intero = v => Number(v).toLocaleString('it-IT', { useGrouping: 'always' });
+  const giornoEsteso = iso => { const g = Number(iso.slice(8, 10)); return `${g === 1 ? "l'1" : g === 8 || g === 11 ? `l'${g}` : `il ${g}`} ${nomeMese(iso).toLowerCase()}`; };   // «il 31 dicembre», «l'8 gennaio»
+  const delGiorno = iso => giornoEsteso(iso).replace(/^il /, 'del ').replace(/^l'/, "dell'");
+  const piuGiorni = (iso, k) => new Date(Date.parse(iso + 'T12:00:00Z') + k * 86400000).toISOString().slice(0, 10);
+  // «Verso il 12% · mancano N punti questo mese». `vpg` = l'obiettivo del mese, `amway` = i punti del file (null = il file del mese non c'è ancora),
+  // `file` = il giorno del file, `gradino` = la percentuale di quell'obiettivo (MB21Check.gradinoDaVpg; null = un numero fuori dalla scala)
+  function traguardo({ vpg, amway, file, gradino, oggi }) {
+    if (!(n(vpg) > 0)) return { titolo: 'Il traguardo del mese', testo: 'si sceglie in Obiettivi del mese', sotto: '' };
+    const titolo = gradino ? `Verso il ${gradino}%` : `Verso ${intero(Math.round(n(vpg)))} punti`;
+    if (amway == null) return { titolo, testo: `manca il file Amway di ${nomeMese(oggi).toLowerCase()}`, sotto: '' };
+    const manca = Math.ceil(n(vpg) - n(amway));
+    return { titolo, testo: manca > 0 ? `${manca === 1 ? 'manca 1 punto' : `mancano ${intero(manca)} punti`} questo mese` : 'punti del mese raggiunti', sotto: file ? `Dal file Amway ${delGiorno(file)}` : '' };
+  }
+  // Le quattro righe della settimana; `go` = dove porta il tocco (o5Vai)
+  function righeSettimana({ obiettivi, conti }) {
+    const riga = (k, nome, go, sotto) => {
+      const v = n(conti[k]), t = n(obiettivi[k]), r = t - v;
+      return { k, nome, go, v, t, sotto: sotto || '', resta: r > 1 ? `ne restano ${intero(r)}` : r === 1 ? 'ne resta 1' : r === 0 ? 'obiettivo raggiunto' : `${intero(-r)} in più` };
+    };
+    const ok = n(conti.risposto);
+    return [riga('contatti', 'Contatti provati', 'contatti', n(conti.contatti) ? (ok === 1 ? '1 ha risposto' : `${intero(ok)} hanno risposto`) : ''), riga('piani', 'Piani fatti', 'agenda'),
+      riga('colloqui', 'Colloqui con i partner', 'agenda'), riga('clienti', 'Clienti sentiti', 'clienti')];
+  }
+  // Il solo passo che manca a un nuovo iscritto (null = li ha fatti tutti). Il secondo ordine si vede dai punti del mese dopo: `secondo` null = non ancora noto.
+  // Le date sono un'indicazione: passate, non si scrivono più (Ignazio 18/09: «nessun allarme sui 30 giorni»)
+  function passoDelNuovo(x, oggi) {
+    const entro = (testo, giorni) => { const d = piuGiorni(x.ingresso, giorni); return { testo: d >= oggi ? `${testo}, entro ${giornoEsteso(d)}` : testo }; };
+    if (!x.ordine) return { testo: 'il primo ordine' };
+    if (!x.lista) return { testo: 'la Lista Start' };
+    if (!x.piano) return entro('il primo Piano', 14);
+    if (x.secondo == null) return { testo: null };
+    return x.secondo ? null : entro('il secondo ordine', 30);
+  }
+  function fraseRinnovo(x, oggi) {
+    const g = x.giorni, il = giornoEsteso(x.scade), anno = x.scade.slice(0, 4);
+    // scaduto: finché il file è di prima della scadenza non si sa se nel frattempo ha rinnovato
+    const quando = g > 1 ? `Il rinnovo scade tra ${g} giorni` : g === 1 ? 'Il rinnovo scade domani' : g === 0 ? 'Il rinnovo scade oggi'
+      : x.file > x.scade ? `Il rinnovo è scaduto ${il}` : `Il rinnovo scadeva ${il}, dal file Amway ${delGiorno(x.file)}`;
+    return `${quando}.${x.ordinato ? (anno === oggi.slice(0, 4) ? ' Quest\'anno ha ordinato.' : ` Nel ${anno} ha ordinato.`) : ''}`;
+  }
+  // L'elenco «Da seguire»: prima i nuovi iscritti con un passo da fare, poi i rinnovi (chi ha ordinato davanti: l'ordine arriva dal database), poi i nuovi di
+  // cui il secondo ordine non è ancora noto; in fondo chi ha già un contatto segnato questa settimana. `proponi` = può stare in «La cosa che conta adesso».
+  function daSeguire({ nuovi, rinnovi, da }, oggi) {
+    const voce = (x, perche, noto) => {
+      const gia = !!x.sentito_il && x.sentito_il >= da;
+      return { contatto_id: x.contatto_id || null, partner_id: x.partner_id, telefono: x.telefono || null, nome: x.nome, perche: gia ? `${perche} Contatto già segnato questa settimana.` : perche, gia, proponi: noto && !gia && !!x.contatto_id };
+    };
+    const primi = [], ultimi = [];
+    for (const x of nuovi || []) {
+      const p = passoDelNuovo(x, oggi), da0 = `Nel team da ${x.giorni === 0 ? 'oggi' : x.giorni === 1 ? '1 giorno' : `${x.giorni} giorni`}.`;
+      if (p) (p.testo ? primi : ultimi).push(voce(x, p.testo ? `${da0} Prossimo passo: ${p.testo}.` : `${da0} Secondo ordine: non ancora noto.`, !!p.testo));
+    }
+    const tutti = [...primi, ...(rinnovi || []).map(x => voce(x, fraseRinnovo(x, oggi), true)), ...ultimi];
+    return [...tutti.filter(x => !x.gia), ...tutti.filter(x => x.gia)];
+  }
+
+  const api = { traguardo, righeSettimana, passoDelNuovo, fraseRinnovo, daSeguire, METE, rotta, fraseMeta, rigaDaProporre, chiaveRiga, stessoGiornoPrima, settimanaPrima, INIZIO_VENDITE, INIZIO_TRACCE_PERCORSO, vpDalleVendite, INIZIO_AZIONI, contattiDalleAzioni, SCHEDE, CAMPI_CHECK, CAMPI_OBIETTIVI, CRESCITE, SOGLIA_AMBIZIOSO, LIBRI, haObiettivi, propostaObiettivi, aumenta, risultatiMese, ripartoGruppo, lineeDaSquadra, risultatiAmway, alGiornoTesto, sintesiRiquadro, riassuntoScheda, parolaRisultato, obiettiviDelTeam, senzaObiettivi, confrontoMese, percorsoAzione, rapportiDalloStorico, efficaciaDi, CONTATTI_PER_PM, PM_PER_ISCRITTO, VP_NUOVO_ISCRITTO, CHIAVI_FOGLIO, nomeMese, validaObiettivi, COMPLIMENTI, AUMENTO, giorniRimasti, INIZIO_PERSONE, applicaPersone, totaliMesi, riquadro, calcola, segniVitali, validaCheck, meseSpostato, unisciPartner, mesiDaGiorni, GRUPPI_OGGI, elencoOggi, fraseElencoOggi, numeroApp, prossimoInizio };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Dashboard = api;
 })(this);
