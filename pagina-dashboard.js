@@ -2010,7 +2010,7 @@ function dashboardTesta(senzaPS, senzaObiettivi) {   // senzaPS (v5, «Oggi»): 
   const avvisi = [
     AVVISI_TEAM.messaggi && typeof bannerMessaggi === 'function' ? bannerMessaggi() : '',
     // Scaduto (Ignazio 17/09): niente Check del Giorno e niente Obiettivi, i numeri si guardano soltanto
-    // «La rotta» (25/12/2026): gli obiettivi mancanti li propone «La cosa che conta adesso» (senzaObiettivi), una volta sola
+    // «La rotta» (25/12/2026): gli obiettivi mancanti li propone la card in alto (senzaObiettivi), una volta sola
     d.obiettiviMancanti && !senzaObiettivi ? `<button class="banner-grande obiettivi" id="ds-obiettivi"><span class="ico">${ic('obiettivi')}</span>
     <span><b>Imposta gli obiettivi del mese!</b><small>Clicca su questo banner</small></span></button>` : '',
     AVVISI_TEAM.biglietti ? riquadriBiglietto() : '',

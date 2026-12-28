@@ -1,4 +1,4 @@
-// MB21 · la tecnica della settimana in Oggi (Ignazio 28/12/2026: «ok» sul disegno): una riga sotto «La cosa che conta adesso», al tocco il foglio con la frase,
+// MB21 · la tecnica della settimana in Oggi (Ignazio 28/12/2026: «ok» sul disegno): una riga sotto la card in alto, al tocco il foglio con la frase,
 // il capitolo, la traccia e le settimane del programma; la domenica (e il lunedì, se manca la risposta) la domanda «Com'è andata la tecnica?», due tocchi.
 // I testi stanno nel database (tabella tecnica_settimana), mai qui. Vale per chi ha una riga lì; per gli altri Oggi resta com'era e non si legge niente in
 // più. Quale settimana è, lo dice MB21Dashboard.tecnica. Capitoli e tracce sono righe di n21_plat: si aprono con mtApri e non contano nel Check.

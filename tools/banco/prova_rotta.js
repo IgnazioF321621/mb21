@@ -68,7 +68,7 @@ function mondo({ obiettivi = [OB], righe = elenco(), offline = false, ora = 10, 
 }
 prova('la pagina: una cosa sola in primo piano, le giornate con i confronti, le righe da aprire', () => {
   const W = mondo(), t = W.testo();
-  assert.match(t, /2 su 6 Piani/); assert.match(t, /La cosa che conta adesso Richiamare Persona H › Vi eravate detti oggi alle 17:00\. Apri la scheda \[lampo\] Prepara Più tardi Ignora/);
+  assert.match(t, /2 su 6 Piani/); assert.match(t, /Chi sentire adesso Richiamare Persona H › Vi eravate detti oggi alle 17:00\. Apri la scheda \[lampo\] Prepara Più tardi Ignora/);
   assert.match(t, /Contatti 0 su 5 ieri 5 Incontri 1 su 2 senza orario Ripasso 12 su 20 5 giorni di fila/);
   assert.match(t, /21 contatti/);
   for (const x of ['Il tuo ritmo', 'Segni Vitali', 'I tuoi traguardi', 'Le tue linee', 'Aspetto']) assert.ok(t.includes(x), x);

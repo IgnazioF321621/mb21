@@ -40,7 +40,68 @@ function stSettimanaHtml() {
   const segni = r => (r.t <= 20 ? Array.from({ length: r.t }, (_, i) => `<u${i < r.v ? ' class="si"' : ''}></u>`).join('')
     : `${r.v ? `<u class="si" style="flex:${Math.min(r.v, r.t)}"></u>` : ''}${r.v < r.t ? `<u style="flex:${r.t - r.v}"></u>` : ''}`);
   return `<section class="rt-sett"><div class="rt-capo"><h3>La tua settimana</h3>${guardoAltri() ? '' : '<button data-st="obiettivi">Cambia obiettivi ›</button>'}</div><div class="rt-pan">${MB21Dashboard.righeSettimana(ST7.dati).map(r =>
-    `<button class="rt-voce" data-o5="${r.go}"><b>${r.nome}</b><strong>${rtNumero(r.v)} <i>su ${rtNumero(r.t)}</i></strong><small>${r.sotto}</small><small class="rt-resta">${r.resta}</small><em aria-hidden="true">${segni(r)}</em></button>`).join('')}</div></section>`;
+    `<button class="rt-voce" data-st-riga="${r.k}"><b>${r.nome}</b><strong>${rtNumero(r.v)} <i>su ${rtNumero(r.t)}</i></strong><small>${r.sotto}</small><small class="rt-resta">${r.resta}</small><em aria-hidden="true">${segni(r)}</em></button>`).join('')}</div></section>`;
+}
+// Toccata una riga: chi c'è dentro e chi viene dopo, ognuna il suo (Ignazio 28/12/2026: prima si finiva sempre sugli stessi nomi). Una lettura sola, al tocco
+const ST_RIGHE = {
+  contatti: ['Conta ogni tentativo, anche se non rispondono. Partner e clienti non contano qui.', 'Da sentire oggi', 'telefonate'],
+  piani: ['Conta ogni Piano fatto davvero. Quelli rimandati o saltati non contano.', 'In agenda questa settimana', 'agenda'],
+  colloqui: ['Conta ogni partner incontrato per un colloquio. Riunioni ed eventi non contano.', 'In agenda questa settimana', 'persona'],
+  clienti: ['Conta ogni cliente con cui hai parlato. Chi non risponde non conta.', 'Riordini da sentire oggi', 'persona'],
+};
+function stGiorno(iso) {   // un giorno («lun 28») o un istante («lun 28 alle 19:30»)
+  const conOra = iso.length > 10, q = conOra ? MB21Agenda.partiRoma(iso) : { giorno: iso };
+  return `${['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'][new Date(q.giorno + 'T12:00:00Z').getUTCDay()]} ${Number(q.giorno.slice(8))}${conOra ? ` alle ${q.ora}` : ''}`;
+}
+// Gli elenchi del foglio: [titolo, voci, frase se è vuoto]. Una voce: { nome, sotto, contatto } apre la scheda; con `chiave` la riga di oggi, con i suoi esiti
+function stElenchi(k, azioni, dati) {
+  const D = MB21Dashboard, { fatti, fissati } = D.vociSettimana(k, azioni || [], { da: dati.da, a: dati.a, oggi: ST.oggi, giornoDi: x => MB21Agenda.partiRoma(x).giorno });
+  const visti = new Set(), una = x => !x.contatto || (!visti.has(x.contatto) && !!visti.add(x.contatto));
+  const righe = elencoDiOggi().gruppi.flatMap(g => g.righe), daElenco = x => ({ nome: x.nome, sotto: sottoOggi(x), contatto: x.contatto_id, chiave: D.chiaveRiga(x) });
+  const cat = x => (x.dato && (x.dato.categoria || (x.dato.contatti && x.dato.contatti.categoria))) || '', poi = ST_RIGHE[k][1];
+  const gruppi = [['Già contati questa settimana', fatti.map(x => ({ nome: x.nome, contatto: x.contatto_id, sotto: [stGiorno(x.giorno), x.esito, x.volte > 1 ? `${x.volte} volte` : ''].filter(Boolean).join(' · ') })), azioni ? 'Ancora nessuno.' : 'I nomi ora non si leggono: tornano con la rete.']];
+  if (k === 'contatti') gruppi.push([poi, righe.filter(x => !['conf', 'rio'].includes(x.motivo) && !['Partner', 'Cliente'].includes(cat(x))).map(daElenco).filter(una), 'Nessuno per oggi.']);
+  if (k === 'piani' || k === 'colloqui') gruppi.push([poi, fissati.map(x => ({ nome: x.nome, contatto: x.contatto_id, sotto: stGiorno(x.inizio) })), !azioni ? '' : k === 'piani' ? 'Ancora nessun Piano fissato.' : 'Ancora nessun colloquio fissato.']);
+  if (k === 'colloqui') gruppi.push(['Partner da seguire', stVoci().filter(x => x.contatto_id && !x.gia).slice(0, 5).map(x => ({ nome: stNome(x), sotto: x.perche, contatto: x.contatto_id })), '']);
+  if (k === 'clienti') {
+    gruppi.push([poi, righe.filter(x => x.motivo === 'rio').map(daElenco).filter(una), 'Nessun riordino da sentire oggi.']);
+    gruppi.push(['Prossimi riordini', (RIO.futuri || []).map(x => ({ nome: (x.contatti && x.contatti.nome) || '', sotto: [MB21Lista.data(x.inizio), x.prodotto].filter(Boolean).join(' · '), contatto: x.contatto_id })).filter(una).slice(0, 5), '']);
+  }
+  return gruppi.filter(([, voci, vuoto]) => voci.length || vuoto);
+}
+async function stFoglioRiga(k) {
+  if (stStato() !== 'si') return;
+  const A = MB21Agenda, di = ST7.di, dati = ST7.dati, r = MB21Dashboard.righeSettimana(dati).find(x => x.k === k);
+  const velo = document.createElement('div'), chiudi = () => velo.remove();
+  velo.className = 'velo';
+  velo.innerHTML = `<div class="foglio trn-foglio st-dentro">${trnTesta(ST_RIGHE[k][2], `La tua settimana · ${rtNumero(r.v)} su ${rtNumero(r.t)}`, r.nome)}<div class="trn-foglio-corpo"><p class="rt-spiega">${ST_RIGHE[k][0]}</p><div id="st-elenchi"><p class="rt-spiega">Leggo i nomi…</p></div></div></div>`;
+  document.body.appendChild(velo);
+  velo.onclick = e => { if (e.target === velo) chiudi(); };
+  velo.querySelector('.trn-x').onclick = chiudi;
+  let azioni = null;
+  try {
+    const dalle = A.isoDaRoma(dati.da, '00:00'), alle = A.isoDaRoma(A.spostaGiorno(dati.a, 1), '00:00');
+    const l = await dbq('La settimana: i nomi', supa.from('azioni').select('id, contatto_id, tipo_azione, modalita, categoria, esito, esito_il, inizio, completata, su_cosa, contatti(nome)').eq('user_id', di)
+      .in('tipo_azione', ['Contatto', 'Appuntamento', 'Consulenza PRD', 'Piano Marketing']).or(`and(esito_il.gte.${dati.da},esito_il.lte.${dati.a}),and(inizio.gte."${dalle}",inizio.lt."${alle}")`).limit(1000));
+    if (!l.error && Array.isArray(l.data)) azioni = l.data;
+  } catch (e) { /* senza rete */ }
+  if (!velo.isConnected || ST7.di !== di) return;
+  const gruppi = stElenchi(k, azioni, dati), voci = gruppi.flatMap(g => g[1]), fissa = guardoAltri() ? '' : k === 'piani' ? 'Fissa un Piano' : k === 'colloqui' ? 'Fissa un colloquio' : '';
+  let i = 0;
+  velo.querySelector('#st-elenchi').innerHTML = gruppi.map(([titolo, x, vuoto]) => `<h4>${titolo}</h4>${x.length ? x.map(v =>
+    `<button class="rt-riga" data-st-voce="${i++}"><span><b>${esc(v.nome)}</b><small>${esc(v.sotto)}</small></span><em>›</em></button>`).join('') : `<p class="rt-spiega">${vuoto}</p>`}`).join('')
+    + (fissa ? `<button class="primario" id="st-fissa">${fissa}</button>` : '');
+  velo.querySelectorAll('[data-st-voce]').forEach(b => { b.onclick = () => {
+    const v = voci[Number(b.dataset.stVoce)];
+    if (!v.chiave && !v.contatto) return;
+    chiudi();
+    if (v.chiave) rtVai('persona', v.chiave); else apriContattoDa(v.contatto, 'oggi');
+  }; });
+  if (fissa) velo.querySelector('#st-fissa').onclick = async () => {
+    chiudi();
+    const creato = await nuovoAppuntamento({ resta: true, tipo: k === 'piani' ? 'Piano Marketing' : 'Appuntamento' });
+    if (creato && ST.tab === 'oggi') caricaOggi();
+  };
 }
 // I quattro obiettivi, che si cambiano da qui
 const OBIETTIVI_SETT = [['contatti', 'Contatti provati', 200], ['piani', 'Piani fatti', 50], ['colloqui', 'Colloqui con i partner', 50], ['clienti', 'Clienti sentiti', 100]];
@@ -72,18 +133,18 @@ function stFoglioObiettivi() {
 // ── Da seguire ──
 const stVoci = () => (stStato() === 'si' ? MB21Dashboard.daSeguire(ST7.dati, ST.oggi) : []);
 const stNome = x => MB21Mappa.nomeLeggibile(x.nome);
-// Una telefonata fissata per oggi a un'ora precisa viene prima di «Da seguire» e dei contatti normali: finito ciò che è da chiudere, si propone quella
-const stAllOra = r => r.motivo === 'scelta' && !!r.dato && !r.dato.senza_ora && !r.dato.ritardo;
+// Chi sta in alto (Ignazio 28/12/2026: finché c'è qualcuno da seguire non esce un contatto fermo da anni). Prima ciò che ha un'ora: conferme, «Richiamare»
+// di oggi e telefonate fissate per oggi; poi le persone di «Da seguire», nello stesso ordine del riquadro; poi il resto dell'elenco di oggi
+const stAllOra = r => r.motivo === 'conf' || !!(r.dato && (r.dato.richiamo || (r.motivo === 'scelta' && !r.dato.senza_ora && !r.dato.ritardo)));
 function stElenco(e, via) {
-  const aperte = (e.gruppi || []).flatMap(g => g.righe).filter(r => !via.includes(MB21Dashboard.chiaveRiga(r))), ore = aperte.filter(stAllOra);
-  return ore.length && !aperte.some(r => r.gruppo === 'chiudere') ? { ...e, gruppi: [{ chiave: 'contattare', righe: ore }] } : e;
+  const ore = (e.gruppi || []).flatMap(g => g.righe).filter(r => stAllOra(r) && !via.includes(MB21Dashboard.chiaveRiga(r)));
+  return ore.length ? { ...e, gruppi: [{ chiave: 'chiudere', righe: ore }] } : e;
 }
-// La persona per «La cosa che conta adesso»: solo quando non resta niente da chiudere (richiami, conferme, riordini, seguiti), prima dei contatti normali.
-// Se è anche tra i contatti di oggi si apre quella riga, con i suoi esiti. `via` = le proposte messe da parte (saltateAdesso)
+// Se la persona è anche tra i contatti di oggi si apre quella riga, con i suoi esiti. `via` = le proposte messe da parte (saltateAdesso)
 function stProposta(e, via) {
   ST7.primo = null;
   const chiave = MB21Dashboard.chiaveRiga, righe = (e.gruppi || []).flatMap(g => g.righe);
-  if ((ST.stato || {}).contatti_al_giorno === 0 || righe.some(r => (r.gruppo === 'chiudere' || stAllOra(r)) && !via.includes(chiave(r)))) return null;
+  if ((ST.stato || {}).contatti_al_giorno === 0 || righe.some(r => stAllOra(r) && !via.includes(chiave(r)))) return null;
   const riga = x => righe.find(r => r.contatto_id === x.contatto_id), sua = x => (riga(x) ? chiave(riga(x)) : `seg|${x.contatto_id}`);
   const x = stVoci().find(v => v.proponi && !via.includes(`seg|${v.contatto_id}`) && !via.includes(sua(v)));
   if (!x) return null;
@@ -91,11 +152,15 @@ function stProposta(e, via) {
   const tel = guardoAltri() ? null : numeroDaChiamare(x.telefono);
   return { chiave: sua(x), prepara: guardoAltri() ? null : x.contatto_id, titolo: `Sentire ${stNome(x)}`, perche: x.perche, si: tel ? { testo: 'Chiama', tel } : { testo: 'Apri la scheda', go: 'persona' } };
 }
+function stSpiega() {
+  const nuovi = (ST7.dati.nuovi || []).length, rinnovi = (ST7.dati.rinnovi || []).length;
+  return nuovi && rinnovi ? 'Nuovi iscritti e partner con il rinnovo in scadenza' : nuovi ? 'I nuovi iscritti dei primi 30 giorni' : 'Partner con il rinnovo in scadenza';
+}
 // Al massimo tre, senza chi è già in primo piano; nessuno = niente riquadro
 function stSeguireHtml() {
   const tutte = stVoci(), voci = tutte.filter(x => !x.contatto_id || x.contatto_id !== ST7.primo);
   if (!voci.length) return '';
-  return `<section class="rt-seg"><div class="rt-capo"><h3>Da seguire</h3>${voci.length > 3 ? '<button data-st="tutti">Vedi tutti ›</button>' : ''}</div><div class="rt-pan">${voci.slice(0, 3).map(x =>
+  return `<section class="rt-seg"><div class="rt-capo"><h3>Da seguire</h3>${voci.length > 3 ? '<button data-st="tutti">Vedi tutti ›</button>' : ''}</div><p class="rt-spiega">${stSpiega()}</p><div class="rt-pan">${voci.slice(0, 3).map(x =>
     `<button class="rt-riga" data-st-chi="${esc(x.partner_id)}"><span><b>${esc(stNome(x))}</b><small>${esc(x.perche)}</small></span><em>›</em></button>`).join('')}</div></section>`;
 }
 // Toccato un altro obiettivo del mese, la persona in primo piano può cambiare: l'elenco sotto la segue
@@ -117,6 +182,7 @@ async function stTutti() {
 }
 function stCollega(su) {
   su('[data-st]', b => (b.dataset.st === 'tutti' ? stTutti() : stFoglioObiettivi()));
+  su('[data-st-riga]', b => stFoglioRiga(b.dataset.stRiga));
   su('[data-st-chi]', b => stApri(b.dataset.stChi));
 }
 // Si torna a Oggi da una sua pagina («Contatti del giorno», una persona…) dopo aver scritto qualcosa: si rilegge, così i conti seguono l'esito
