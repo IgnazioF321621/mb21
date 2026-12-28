@@ -1,5 +1,5 @@
 // Prova de «La rotta 2027» in Oggi (Ignazio 28/12/2026): traguardo, settimana, «Da seguire» e prossima mossa; dati e nomi inventati.
-// I conti della settimana li fa il database (rotta_settimana, migrazione 20261228210000): qui le parole, l'ordine, gli agganci e la pagina.
+// I conti della settimana li fa il database (rotta_settimana, migrazione 20261228203626): qui le parole, l'ordine, gli agganci e la pagina.
 // Uso: node tools/banco/prova_settimana_rotta.js
 const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const D = require('../../dashboard.js'), A = require('../../agenda.js'), L = require('../../lista.js'), C = require('../../check.js'), M = require('../../mappa.js');

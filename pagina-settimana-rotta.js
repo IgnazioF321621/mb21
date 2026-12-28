@@ -1,6 +1,6 @@
 // MB21 · «La rotta 2027» in Oggi (Ignazio 28/12/2026: «ok procedi» sul disegno): il traguardo sopra la cometa, «La tua settimana» al posto di «Ultimi 7
 // giorni» e «Da seguire» (nuovi iscritti e rinnovi). La vede chi ha i suoi obiettivi della settimana (tabella obiettivi_settimana: all'inizio solo l'Admin);
-// per gli altri Oggi resta com'era. Una lettura sola, rotta_settimana() (migrazione 20261228210000): niente si scrive a mano, tranne i quattro obiettivi.
+// per gli altri Oggi resta com'era. Una lettura sola, rotta_settimana() (migrazione 20261228203626): niente si scrive a mano, tranne i quattro obiettivi.
 // Parole e ordine sono in dashboard.js (traguardo, righeSettimana, daSeguire), lo stile in index.html. Si carica dopo pagina-rotta.js: solo definizioni.
 const ST7 = { di: null, giorno: null, dati: null, letta: false, primo: null };
 // Chi ha gli obiettivi si ricorda qui (solo il codice), così senza rete la pagina dice che la settimana ora non si legge e non torna a quella di prima
