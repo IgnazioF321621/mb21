@@ -630,6 +630,8 @@
   .vn-momento { font-size: 13px; color: var(--testo-soft); margin-top: 3px; line-height: 1.35; }
   .vn-prodotto .vn-brand { vertical-align: 2px; }
   .vn-netto { margin-top: 6px; font-weight: 600; }
+  .vn-alto { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: #FFC94A; color: #1B1F3B; font-size: 14px; font-weight: 400; line-height: 1.35; }
+  .vn-alto b { display: block; margin-bottom: 3px; font-size: 15px; font-weight: 700; } .vn-alto small { display: block; margin-top: 3px; color: inherit; }
   .vn-netto small { display: block; font-weight: 400; color: var(--testo-tenue); }
   .vn-sito { padding: 10px 2px 4px; }
   .vn-stesso { display: block; margin: -4px auto 12px; font-weight: 600; }   /* 078: «Stesso ordine: aggiungi un altro brand» */
@@ -3717,6 +3719,10 @@
   .rt-voce em { grid-column: 1 / 3; display: flex; gap: 4px; margin-top: 7px; } .rt-voce em u { flex: 1; height: 7px; border-radius: 4px; background: #33407D; text-decoration: none; } .rt.chiaro .rt-voce em u { background: #E1E6F5; }
   .rt .rt-voce em u.si { background: #FFC94A; }
   .rt .rt-spiega { margin: 0 0 10px; font-size: 14px; line-height: 1.4; color: var(--rt-tenue); } .rt-seg .rt-spiega { margin-top: -4px; }
+  .rt .rt-sett .rt-pan + .rt-capo { margin-top: 24px; }
+  .st-prop { padding: 3px 0 0; border-top: 1px solid var(--rt-linea); } h4 + .st-prop { border-top: 0; padding-top: 0; }
+  .rf .st-prop .rt-riga { border-top: 0; padding-bottom: 0; } .rf .st-prop div { display: flex; gap: 6px; margin-left: -8px; } .rf .st-prop div button { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--rt-testo); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rt-tenue); }
+  .rf .st-piega { margin-top: 10px; border-radius: 14px; background: var(--rt-linea); padding: 0 14px; } .st-piega summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; font-size: 15px; font-weight: 600; color: var(--rt-testo); cursor: pointer; list-style: none; } .st-piega summary span + span { white-space: nowrap; } .st-piega summary::-webkit-details-marker { display: none; } .rf .st-piega .rt-spiega { margin: 0 0 12px; } #st-proposti + .st-piega { margin-top: 20px; }
   .rf .foglio.st-dentro h4 { margin: 18px 0 4px; font-size: 15px; font-weight: 700; color: var(--rt-testo); } .rf .st-dentro .rt-spiega { margin: 8px 0 0; } .st-dentro .primario { margin-top: 18px; } .rf .st-dentro h4 + .rt-riga { border-top: 0; }
   @media (min-width: 1000px) {
     .rt .rt-verso { font-size: 18px; padding-top: 14px; } .rt-verso small { font-size: 15px; }

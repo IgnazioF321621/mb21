@@ -293,7 +293,10 @@ async function moduloVendita(v, proposta) {
     const sconto = MB21Lista.importo($('v-sconto').value), s0 = sconto > 0 ? sconto : 0, k = conti(), inc = incassatoScritto(), n = x => esc(MB21Lista.numero(x, true));
     const t = MB21Lista.rigaPrezzo(MB21Lista.importo($('v-prezzo').value), sconto);
     const come = !k || sulSito ? '' : inc != null ? `incassato ${n(inc)} − tuo costo ${n(k.costo)}` : s0 > 0 ? `provvigione ${n(k.provvigione)} − sconto ${n(s0)}` : '';
-    const netto = come ? `<div class="vn-netto">Guadagno netto stimato: ${n(k.netto)}<small>${come}</small></div>` : '';
+    // piano vendite (28/12/2026), per ora solo chi ha gli obiettivi della settimana: sconto oltre un quarto della provvigione = il riquadro giallo
+    const alto = come && MB21Lista.scontoAlto(k, s0) && typeof stMio === 'function' && stMio();
+    const netto = alto ? `<div class="vn-alto"><b>${k.netto > 0 ? `A te restano ${n(k.netto)} invece di ${n(k.provvigione)}` : `Con questo sconto a te non resta niente: ${n(k.netto)}`}</b>Lo sconto toglie più di un quarto della provvigione. Si può salvare lo stesso.<small>${come}</small></div>`
+      : come ? `<div class="vn-netto">Guadagno netto stimato: ${n(k.netto)}<small>${come}</small></div>` : '';
     $('v-riga-prezzo').innerHTML = esc(t) + netto; $('v-riga-prezzo').hidden = !t && !netto;
   };
   const segnaProvv = () => {
