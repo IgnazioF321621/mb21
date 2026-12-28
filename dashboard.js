@@ -707,11 +707,11 @@
     const fa = g => (g === 0 ? 'oggi' : g === 1 ? 'ieri' : `${g} giorni fa`), da = iso => Math.round((Date.parse(oggi) - Date.parse(iso)) / 86400000);
     const PAROLE = {
       riordino: x => { const g = -da(x.giorno); return `Il riordino ${g > 1 ? `è tra ${g} giorni` : g === 1 ? 'è domani' : g === 0 ? 'è oggi' : `era previsto ${fa(-g)}`}: ${x.cosa}.`; },
-      comeva: x => `Ha comprato ${fa(da(x.giorno))}: «Come ti trovi?»`,
+      comeva: x => `Ha il prodotto da ${da(x.giorno)} giorni: «Come ti trovi?»`,
       linea: x => `Ha solo ${x.cosa}: possibile un secondo prodotto.`,
-      silenzio: x => { if (!x.giorno) return 'Nessun contatto segnato finora.'; const m = Math.floor(da(x.giorno) / 30.44); return `Non vi sentite da ${m < 24 ? `${m} mesi` : `${Math.floor(m / 12)} anni`}.`; },
+      silenzio: x => { if (!x.giorno) return 'Nessun contatto segnato finora.'; const m = Math.round(da(x.giorno) / 30.44); return `Non vi sentite da ${m < 24 ? `${m} mesi` : `${Math.floor(m / 12)} anni`}.`; },
       interesse: x => `Non è ancora cliente. Interesse segnato nella scheda: ${x.cosa}.`,
-      nopiano: x => `Ha detto no al Piano ${da(x.giorno) < 730 ? `${Math.floor(da(x.giorno) / 30.44)} mesi` : `${Math.floor(da(x.giorno) / 365.25)} anni`} fa: possibile proporre un prodotto.`,
+      nopiano: x => `Ha detto no al Piano ${da(x.giorno) < 730 ? `${Math.round(da(x.giorno) / 30.44)} mesi` : `${Math.floor(da(x.giorno) / 365.25)} anni`} fa: possibile proporre un prodotto.`,
     };
     return (voci || []).slice(0, Math.max(0, Math.min(5, quanti) - sentiti)).map(x => ({ contatto: x.contatto_id, nome: x.nome, sotto: PAROLE[x.motivo] ? PAROLE[x.motivo](x) : '' }));
   }

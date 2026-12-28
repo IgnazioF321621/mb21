@@ -892,7 +892,7 @@
     return f && isFinite(Number(f.valore)) ? contiVendita({ vp: v, fc: Number(f.valore), ...soldi }) : null;
   }
   // Piano vendite (Ignazio 28/12/2026): lo sconto toglie più di un quarto della provvigione? `k` = contiStimati(...). Solo un avviso: si salva lo stesso
-  const scontoAlto = (k, sconto) => !!k && k.costo != null && Number(sconto) > 0 && k.netto < k.provvigione * 0.75 - 0.005;
+  const scontoAlto = (k, sconto) => !!k && k.costo != null && Number(sconto) > k.provvigione / 4 + 0.005;   // lo sconto, non il netto: con un acconto il netto scende per altro
   // «1.234,56» (due decimali, all'italiana); con euro «1.234,56 €»
   const numero = (v, euro) => Number(v || 0).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (euro ? ' €' : '');
 

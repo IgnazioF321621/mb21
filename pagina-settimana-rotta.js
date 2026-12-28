@@ -59,7 +59,7 @@ function stFoglioVendite() {
   velo.onclick = e => { if (e.target === velo) velo.remove(); };
   velo.querySelector('#st-no').onclick = () => velo.remove();
   velo.querySelector('#st-si').onclick = async e => {
-    const tasto = e.currentTarget, testo = velo.querySelector('#st-euro').value.replace(/[\s€.]/g, ''), v = /^\d+$/.test(testo) ? Number(testo) : 0;
+    const tasto = e.currentTarget, testo = velo.querySelector('#st-euro').value.replace(/[\s€]/g, ''), v = /^(\d+|\d{1,3}(\.\d{3})+)$/.test(testo) ? Number(testo.replace(/\./g, '')) : 0;
     if (v < 1 || v > 100000) { velo.querySelector('#st-err').textContent = 'Serve un numero intero, senza centesimi.'; return; }
     tasto.disabled = true;
     const { error } = await dbqAvvisa('obiettivo sulle vendite', supa.from('obiettivi_settimana').update({ rimasti_mese: v, aggiornato_il: new Date().toISOString() }).eq('user_id', di));
@@ -270,7 +270,7 @@ async function stTutti() {
   const v = await sceltaDa('Da seguire', stVoci().map(x => ({ pid: x.partner_id, etichetta: stNome(x), nota: x.perche })));
   if (v) stApri(v.pid);
 }
-const stVaiVendite = () => { RP.da = null; PV.vista = 'mese'; PV.mese = ST.oggi.slice(0, 8) + '01'; ST.tab = 'vendite'; LS.ritorno = null; mostraTab(); window.scrollTo(0, 0); };
+const stVaiVendite = () => { RP.da = { oggi: true, nome: 'Oggi' }; PV.vista = 'mese'; PV.mese = ST.oggi.slice(0, 8) + '01'; ST.tab = 'vendite'; LS.ritorno = null; mostraTab(); window.scrollTo(0, 0); };
 function stCollega(su) {
   su('[data-st]', b => ({ tutti: stTutti, vendite: stFoglioVendite, 'pagina-vendite': stVaiVendite }[b.dataset.st] || stFoglioObiettivi)());
   su('[data-st-riga]', b => stFoglioRiga(b.dataset.stRiga));

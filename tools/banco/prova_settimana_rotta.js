@@ -212,7 +212,7 @@ const SQLC = leggi('supabase/migrations/' + fs.readdirSync(path.join(__dirname, 
 prova('i 5 clienti: ognuno con il motivo in parole; mai più di 5; chi è già sentito toglie un posto; senza dati lo dice', () => {
   const x = (motivo, giorno, cosa) => ({ contatto_id: motivo, nome: motivo, motivo, giorno, cosa }), frasi = (l, o) => D.clientiProposti(l, { quanti: 5, sentiti: 0, oggi: OGGI, ...o }).map(v => v.sotto);
   assert.deepEqual(frasi([x('riordino', '2026-12-30', 'Filtro finto'), x('riordino', '2026-12-08', 'Filtro finto'), x('comeva', '2026-11-24', 'Filtro finto'), x('linea', null, 'eSpring'), x('silenzio', '2026-08-10')]),
-    ['Il riordino è tra 12 giorni: Filtro finto.', 'Il riordino era previsto 10 giorni fa: Filtro finto.', 'Ha comprato 24 giorni fa: «Come ti trovi?»', 'Ha solo eSpring: possibile un secondo prodotto.', 'Non vi sentite da 4 mesi.']);
+    ['Il riordino è tra 12 giorni: Filtro finto.', 'Il riordino era previsto 10 giorni fa: Filtro finto.', 'Ha il prodotto da 24 giorni: «Come ti trovi?»', 'Ha solo eSpring: possibile un secondo prodotto.', 'Non vi sentite da 4 mesi.']);
   assert.deepEqual(frasi([x('silenzio', null), x('silenzio', '2023-12-01'), x('interesse', null, 'eSpring'), x('nopiano', '2026-06-15'), x('riordino', '2026-12-19', 'Filtro finto')]),
     ['Nessun contatto segnato finora.', 'Non vi sentite da 3 anni.', 'Non è ancora cliente. Interesse segnato nella scheda: eSpring.', 'Ha detto no al Piano 6 mesi fa: possibile proporre un prodotto.', 'Il riordino è domani: Filtro finto.']);
   const sei = Array(6).fill(x('linea', null, 'Home')); assert.deepEqual([[5, 0], [8, 0], [3, 0], [5, 2], [5, 7]].map(([quanti, sentiti]) => frasi(sei, { quanti, sentiti }).length), [5, 5, 3, 3, 0]);
@@ -228,19 +228,19 @@ prova('i 5 clienti nel foglio: tre tasti per persona, i messi da parte si rimett
 prova('le vendite del mese: lo stesso numero della pagina Vendite, solo sul proprio account; senza obiettivo si propone di sceglierlo', async () => {
   const W = await mondo(); assert.match(W.testo(), /Le vendite di dicembre Quanto resta a te ora non si legge/);   // mai uno zero al posto di un dato che manca
   const con = v => { W.ctx.ST7.vendite = v; W.ctx.disegnaOggiV5(); return W.testo(); };
-  assert.match(con({ resta: 180.4, su: 300 }), /Cambia obiettivo › Quanto resta a te 180,4 € su 300 € sconti già tolti mancano 119,6 €/);
-  assert.match(con({ resta: 320, su: 300 }), /obiettivo raggiunto/); assert.match(con({ resta: 0, su: null }), /Scegli obiettivo › Quanto resta a te 0 € sconti già tolti Da seguire/); assert.match(con({ resta: -20, su: 300 }), /-20 € su 300 € sconti già tolti mancano 320 €/);
+  assert.match(con({ resta: 180.4, su: 240 }), /Cambia obiettivo › Quanto resta a te 180,4 € su 240 € sconti già tolti mancano 59,6 €/);
+  assert.match(con({ resta: 320, su: 240 }), /obiettivo raggiunto/); assert.match(con({ resta: 0, su: null }), /Scegli obiettivo › Quanto resta a te 0 € sconti già tolti Da seguire/); assert.match(con({ resta: -20, su: 240 }), /-20 € su 240 € sconti già tolti mancano 260 €/);
   const righe = [{ data: '2026-12-02', conta_il: '2026-12-02', provvigione: 50, guadagno_netto: 40.5 }, { data: '2026-12-10', conta_il: null, consegna: '2027-03-01', provvigione: 50, guadagno_netto: 10 }], chieste = [];
   const q = (t, data) => { const c = { select: () => c, eq: (k, v) => (chieste.push([t, k, v]), c), gte: () => c, lt: () => c, maybeSingle: () => c, data, error: null }; return c; };
-  W.ctx.supa.from = t => q(t, t === 'vendite_conti' ? righe : { rimasti_mese: 300 }); W.ctx.dbq = async (_, r) => r;
-  await W.ctx.stCaricaVendite('io', OGGI); assert.deepEqual(piano(W.ctx.ST7.vendite), { resta: 50.5, su: 300 }); assert.equal(L.provvigioniMese(righe, '2026-12-01').totali.netto, 50.5);
+  W.ctx.supa.from = t => q(t, t === 'vendite_conti' ? righe : { rimasti_mese: 240 }); W.ctx.dbq = async (_, r) => r;
+  await W.ctx.stCaricaVendite('io', OGGI); assert.deepEqual(piano(W.ctx.ST7.vendite), { resta: 50.5, su: 240 }); assert.equal(L.provvigioniMese(righe, '2026-12-01').totali.netto, 50.5);
   assert.ok(chieste.every(x => x[1] === 'user_id' && x[2] === 'io'));
   assert.doesNotMatch((await mondo({ altro: true })).testo(), /Le vendite di/);
   assert.equal(W.ctx.stMio(), true); assert.equal((await mondo({ sett: { obiettivi: null } })).ctx.stMio(), false);
 });
 prova('lo sconto che toglie più di un quarto della provvigione si vede; un quarto giusto no; pagata sul sito mai', () => {
   const k = (netto, costo = 200) => ({ costo, provvigione: 40, netto });
-  assert.deepEqual([L.scontoAlto(k(29), 11), L.scontoAlto(k(30), 10), L.scontoAlto(k(-5), 45), L.scontoAlto(k(10), 0), L.scontoAlto(k(10, null), 30), L.scontoAlto(null, 30)], [true, false, true, false, false, false]);
+  assert.deepEqual([L.scontoAlto(k(29), 11), L.scontoAlto(k(30), 10), L.scontoAlto(k(-5), 45), L.scontoAlto(k(10), 0), L.scontoAlto(k(10, null), 30), L.scontoAlto(null, 30), L.scontoAlto(k(-40), 3)], [true, false, true, false, false, false, false]);
   assert.match(leggi('pagina-vendite.js'), /scontoAlto\(k, s0\) && typeof stMio === 'function' && stMio\(\)/);
 });
 prova('la migrazione dei clienti: solo aggiunte, permessi chiusi, niente vendita a chi è delicato', () => {
