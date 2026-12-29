@@ -105,7 +105,7 @@ prova('095/098/148: le letture in più — appuntamenti e Contatti di oggi (poch
   assert.ok(chieste.some(x => x[0] === 'training_carte') && chieste.some(x => x[0] === 'training_giorni'));
   assert.ok(chieste.filter(x => x[0].startsWith('training')).every(([, p]) => p.some(y => y[0] === 'eq' && y[1] === 'user_id' && y[2] === 'io')));
   assert.match(DASH, /const v5 = typeof caricaOggiV5 === 'function' \? caricaOggiV5\(oggi\)\.catch\(\(\) => \{\}\) : null;/);   // parte prima della coda (nota 098: i «Richiamare» di oggi)
-  assert.match(DASH, /await Promise\.all\(\[leggiCandidati\(oggi\), caricaScelte\(oggi\), v5\]\);/);
+  assert.match(DASH, /await Promise\.all\(\[leggiCandidati\(oggi\), caricaScelte\(oggi\), v5, altro \? AL\.arrivo : null\]\);/);
 });
 
 prova('098: il «Richiamare» di oggi (caso del 26/10 con dati finti) — dalla lettura dei Contatti di oggi in O5.richiami con l\'ora', async () => {

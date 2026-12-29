@@ -62,8 +62,9 @@ prova('la migrazione: solo aggiunte; legge i segni e gli impegni di un altro sol
   for (const n of ['segni_di', 'impegni_ricevuti_per']) { assert.match(s, new RegExp(`revoke [^;]*public\\.${n}\\([^;]*from public, anon`)); assert.match(s, new RegExp(`grant execute on function public\\.${n}\\([^;]*to authenticated`)); }
   assert.ok((s.match(/_guardo_ok|is_admin\(\)/g) || []).length >= 4);
 });
-prova('cambiando persona mentre si legge: la pagina di prima non resta toccabile, la lettura vecchia si butta, sul dispositivo niente di altri', () => {
-  const s = IDX.slice(IDX.indexOf('async function scegliPartner()'), IDX.indexOf('// ── Tab ──')); assert.match(s, /if \(guardoUno\(\)\) \{[^\n]*\n    app\.innerHTML = [^\n]*\n    let tardi = false;\n    await Promise\.race\(\[leggiSegniDiAltri\(\)/);
+prova('cambiando persona mentre si legge: la pagina cambia subito, la lettura vecchia si butta, sul dispositivo niente di altri', () => {
+  const s = IDX.slice(IDX.indexOf('async function scegliPartner()'), IDX.indexOf('// ── Tab ──')); assert.match(s, /AL\.arrivo = guardoUno\(\) \? leggiSegniDiAltri\(\)/); assert.doesNotMatch(s.slice(s.indexOf('PS.scelto = nuovo')), /await/);   // la pagina cambia subito, senza attese
+  assert.match(leggi('pagina-dashboard.js'), /v5, altro \? AL\.arrivo : null\]\);/);
   const d = leggi('pagina-dashboard.js'), c = d.slice(d.indexOf('async function caricaOggi('), d.indexOf('// «Da catalogare» per la Lista Nomi')); assert.equal((c.match(/if \(cambiata\(\)\) return false;/g) || []).length, 3);
   assert.ok(c.indexOf('cambiata()) return false') < c.indexOf('in_coda_dal: oggi'));
   assert.match(leggi('pagina-settimana-rotta.js'), /if \(!letta \|\| guardoAltri\(\) \|\| visto\(\)\.id !== di\) return;/);
@@ -72,7 +73,7 @@ prova('cambiando persona mentre si legge: la pagina di prima non resta toccabile
 prova('passando in fretta da una persona all\'altra, Oggi mostra sempre la coda e i numeri di chi si guarda', async () => {
   const d = leggi('pagina-dashboard.js'), taglia = (a, b) => { const x = d.slice(d.indexOf(a), d.indexOf(b)); assert.ok(x.length > 100, a); return x; }, w = ms => new Promise(r => setTimeout(r, ms));
   const codice = taglia('const chiGuardo', '// Nota Pagine 081, punto 3') + taglia('const DASH_FRESCA_MS', 'async function caricaOggi(quieta)').split('\n').slice(0, 4).join('\n') + '\n' + taglia('async function caricaOggi(quieta)', '// «Da catalogare» per la Lista Nomi');
-  const finta = () => { const niente = async () => {}, c = { console, Date, Promise, setTimeout, JSON, Object, Array, navigator: { onLine: true }, LV: { vista: 'home' }, ROTTA: true, app: {}, SCE: { righe: [] }, disegni: [], SCRITTURE: { ultima: 0 }, ST: { utente: { id: 'io' }, tab: 'oggi' }, PS: { scelto: null }, DS: {}, localStorage: { getItem: () => null }, CHIAVE_CACHE: 'x', coda: niente,
+  const finta = () => { const niente = async () => {}, c = { console, Date, Promise, setTimeout, JSON, Object, Array, navigator: { onLine: true }, LV: { vista: 'home' }, ROTTA: true, app: {}, SCE: { righe: [] }, disegni: [], SCRITTURE: { ultima: 0 }, ST: { utente: { id: 'io' }, tab: 'oggi' }, PS: { scelto: null }, DS: {}, AL: { arrivo: null }, localStorage: { getItem: () => null }, CHIAVE_CACHE: 'x', coda: niente,
       esc: x => x, dataEstesa: x => x, testataDashboard: () => '', rottaAttesa: () => '', allineaAspetta: () => false, salvaCache() {}, leggiSquadraMese() {}, chiaveTeam: () => '', richiamiDiOggi: x => ({ daSentire: [], resto: x, fatti: 0 }), altriCoda: () => 0, dbq: async (_, p) => p,
       MB21Coda: { oggiRoma: () => OGGI, senzaScelte: x => x, calcolaCoda: x => ({ coda: x, candidati: 1, nuoviInCoda: [] }) } };
     for (const f of ['caricaConferme', 'caricaRiordini', 'caricaAvvio', 'caricaObiettiviTeam', 'caricaTracceDaControllare', 'caricaMioPercorso', 'caricaRicordi', 'caricaCoachYes', 'caricaScelte']) c[f] = niente;

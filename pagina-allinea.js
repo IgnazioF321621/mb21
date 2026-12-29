@@ -8,7 +8,7 @@
 // dell'Agenda, aspetto scuro o chiaro, gruppi chiusi) restano apposta di ogni dispositivo.
 // Usa ciò che definiscono index.html e le altre pagine (supa, dbq, ST, SCRITTURE, visto, vediTutti…). Solo definizioni e ascolti.
 const CHIAVE_SEGNI = 'mb21_segni', AL_OGNI = 5 * 60000, AL_RITORNO = 5000;
-const AL = { memoria: null, altrui: null, di: null, impronta: null, fino: null, fatto: 0, corsa: null, ancora: false, segnato: false, mosso: 0, nomi: null, disegna: false, nonPrima: 0, tocco: 0, premuto: false };
+const AL = { memoria: null, altrui: null, arrivo: null, di: null, impronta: null, fino: null, fatto: 0, corsa: null, ancora: false, segnato: false, mosso: 0, nomi: null, disegna: false, nonPrima: 0, tocco: 0, premuto: false };
 
 // ── I segni: { chiave: { g: giorno, v: valore (null = tolto), q: quando, m: 1 se è ancora da mandare } } ──
 function leggiSegni() {

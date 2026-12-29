@@ -4365,12 +4365,8 @@ async function scegliPartner() {
   CK.giorni = null; SL.chi = null; SL.segniAl = undefined; RP.azioni = null; RP.vista = 'report'; LS.contatto = null; LS.ritorno = null; LS.ultimaScheda = null; ST.aperta = null;
   ST.catalogo = null; ST.catalogoDi = null; ST.vistaCatalogo = false;   // nota Pagine 019: «Da catalogare» della Lista mostrava i nomi del partner di prima
   MP.efficacia = null; MP.schede = null; MP.targhe = null; MP.aperti = new Set(); MP.cerca = ''; MP.completa = null;
-  if (guardoUno()) {   // quello che ha già smarcato oggi: intanto la pagina di prima non si tocca, e con la rete lenta si va avanti (arrivati dopo, ridisegna pagina-allinea.js)
-    app.innerHTML = `<div class="vuoto" id="ps-apro">Apro l'app di ${esc(nomeDi(visto()))}…</div>`;
-    let tardi = false;
-    await Promise.race([leggiSegniDiAltri().then(r => { if (tardi && r) { AL.segnato = true; if (r === 'coda') scade(); } }), new Promise(ok => setTimeout(() => { tardi = true; ok(); }, 2500))]);
-    if (PS.scelto !== nuovo || !document.getElementById('ps-apro')) return;   // intanto si è scelto altro, o aperta un'altra pagina
-  }
+  // quello che ha già smarcato oggi: parte insieme alla pagina, che cambia subito; Oggi lo aspetta con le sue letture, il resto si ridisegna (pagina-allinea.js)
+  AL.arrivo = guardoUno() ? leggiSegniDiAltri().then(r => { if (r) AL.segnato = true; if (r === 'coda') scade(); }) : null;
   window.scrollTo(0, 0);
   mostraTab();
 }

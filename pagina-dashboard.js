@@ -122,7 +122,7 @@ async function caricaOggi(quieta) {
     stato = data;   // { contatti_al_giorno, fatti_oggi }
     const posti = stato.contatti_al_giorno - stato.fatti_oggi;   // `fatti_oggi` conta anche le telefonate scelte a mano fatte oggi (stato_oggi): chi ne ha fatte 5 ha fatto i suoi 5
     // le telefonate scelte a mano (nota 012) si leggono insieme ai candidati: chi ne ha una aperta non entra anche nella coda automatica (una scheda sola)
-    const [candidati] = await Promise.all([leggiCandidati(oggi), caricaScelte(oggi), v5]);
+    const [candidati] = await Promise.all([leggiCandidati(oggi), caricaScelte(oggi), v5, altro ? AL.arrivo : null]);
     if (cambiata()) return false;
     // nota Pagine 098 (Ignazio 26/10, «A»): chi ha un «Richiamare» per oggi (la lettura dei Contatti di oggi di caricaOggiV5, la stessa dell'Agenda) ed è
     // ancora da sentire entra in cima, IN PIÙ ai posti della coda; quello già sentito oggi (non è più tra i candidati) non toglie un posto alla coda
