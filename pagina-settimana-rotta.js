@@ -36,20 +36,23 @@ function stMio() {
 const stEuro = x => { const v = Math.round(x * 100) / 100; return `${v % 1 ? v.toLocaleString('it-IT', { useGrouping: 'always', minimumFractionDigits: 2 }) : rtNumero(v)} €`; };   // «30 €», «30,50 €»
 async function stCaricaVendite(di, oggi) {
   if (!ST7.dati || guardoAltri()) return;
-  const mese = oggi.slice(0, 8) + '01', { da, a } = ST7.dati, domenica = oggi === a, dopo = MB21Agenda.spostaGiorno(mese, 32).slice(0, 8) + '01';
+  const mese = oggi.slice(0, 8) + '01', { da, a } = ST7.dati, sposta = MB21Agenda.spostaGiorno, chiusa = oggi === a ? [da, a] : [sposta(da, -7), sposta(da, -1)], dopo = MB21Agenda.spostaGiorno(mese, 32).slice(0, 8) + '01';
   try {
-    const [v, o] = await Promise.all([dbq('Oggi: le vendite del mese', supa.from('vendite_conti').select('data, conta_il, consegna, ordinata_il, vp, sconto, provvigione, guadagno_netto').eq('user_id', di).gte('data', domenica && da < mese ? da : mese).lt('data', dopo)),
+    const [v, o] = await Promise.all([dbq('Oggi: le vendite del mese', supa.from('vendite_conti').select('data, conta_il, consegna, ordinata_il, vp, sconto, provvigione, guadagno_netto').eq('user_id', di).gte('data', chiusa[0] < mese ? chiusa[0] : mese).lt('data', dopo)),
       dbq('Oggi: l\'obiettivo sulle vendite', supa.from('obiettivi_settimana').select('rimasti_mese, prima_vendita, prima_vendita_il').eq('user_id', di).maybeSingle())]);
     if (ST7.di !== di || v.error || o.error || !Array.isArray(v.data)) return;
     ST7.vendite = { resta: MB21Lista.provvigioniMese(v.data, mese).totali.netto, su: (o.data && o.data.rimasti_mese) || null };
-    if (domenica) ST7.riepilogo = MB21Dashboard.riepilogoVendite(v.data, da, a);
-    await stCaricaPrima(di, oggi, domenica ? MB21Agenda.spostaGiorno(a, 1) : oggi, o.data);
+    const il = o.data && o.data.prima_vendita_il;   // scelta la persona, dal giorno dopo il riepilogo non serve più
+    if (oggi === a || !il || il < da || il === sposta(oggi, 1)) ST7.riepilogo = { da: chiusa[0], ...MB21Dashboard.riepilogoVendite(v.data, ...chiusa) };
+    await stCaricaPrima(di, oggi, o.data);
   } catch (e) { /* senza rete */ }
 }
-// ── Il riepilogo della domenica (piano vendite, Ignazio 29/12/2026) ── Tre numeri e una domanda; la persona scelta esce in alto il lunedì, e solo quel giorno.
-// `giorno` = il lunedì per cui vale. Il lunedì si rilegge tutto: chi intanto ha un momento delicato, è archiviato o ha già un esito di oggi non esce
-async function stCaricaPrima(di, oggi, giorno, o) {
-  if (!o || !o.prima_vendita || o.prima_vendita_il !== giorno) return;
+// ── Il riepilogo della domenica (piano vendite, Ignazio 29/12/2026) ── Tre numeri e una domanda; la persona scelta esce in alto il giorno dopo, e solo quello.
+// Nato per la domenica, resta anche nei giorni dopo (con la settimana già chiusa) finché non si sceglie la persona (Ignazio 29/12: «farlo partire da domenica 27»).
+// `giorno` = il giorno per cui vale la scelta. Quel giorno si rilegge tutto: chi intanto ha un momento delicato, è archiviato o ha già un esito di oggi non esce
+async function stCaricaPrima(di, oggi, o) {
+  const giorno = o && o.prima_vendita_il;
+  if (!giorno || !o.prima_vendita || (giorno !== oggi && giorno !== MB21Agenda.spostaGiorno(oggi, 1))) return;
   const { data: p, error } = await dbq('Oggi: la persona scelta', supa.from('contatti').select('id, nome, telefono, categoria, eliminato_il, quello_che_so').eq('id', o.prima_vendita).maybeSingle());
   if (error || !p || p.eliminato_il || p.categoria === 'Archiviato' || (p.quello_che_so && p.quello_che_so.delicato === true)) return;
   let sotto = '';
@@ -64,17 +67,17 @@ async function stCaricaPrima(di, oggi, giorno, o) {
   if (ST7.di === di) ST7.prima = { giorno, contatto_id: p.id, nome: p.nome, telefono: p.telefono, sotto };
 }
 function stRiepilogoHtml() {
-  const r = ST7.riepilogo, p = ST7.prima;
-  if (guardoAltri() || !r || ST.oggi !== ST7.dati.a) return '';
+  const r = ST7.riepilogo, p = ST7.prima && ST7.prima.giorno !== ST.oggi ? ST7.prima : null;
+  if (guardoAltri() || !r) return '';
   const n = stEuro, voce = (nome, valore, sotto) => `<button class="rt-voce" data-st="pagina-vendite"><b>${nome}</b><strong>${valore}</strong><small>${sotto}</small></button>`;
-  return `<div class="rt-capo"><h3>Il riepilogo della settimana</h3></div><div class="rt-pan">${voce('Ordini', rtNumero(r.ordini), 'vendite da lunedì a oggi')}${voce('Rimasto a te', n(r.resta), 'sconti già tolti')}${
+  return `<div class="rt-capo"><h3>Il riepilogo della settimana</h3></div><div class="rt-pan">${voce('Ordini', rtNumero(r.ordini), r.da === ST7.dati.da ? 'vendite da lunedì a oggi' : `vendite della settimana ${MB21Dashboard.giorniSettimana(r.da)}`)}${voce('Rimasto a te', n(r.resta), 'sconti già tolti')}${
     voce('Sconti fatti', n(r.sconti), r.provvigione > 0 ? `su ${n(r.provvigione)} di provvigione` : '')}${p ? stRigaVendite('prima', `Domani: ${esc(p.nome)}`, 'La prima vendita da seguire. Domani esce in alto in Oggi') : stRigaVendite('prima', 'Qual è la prima vendita da seguire domani?', 'Un tocco per scegliere la persona')}</div>`;
 }
 async function stFoglioPrima() {
   if (stStato() !== 'si' || guardoAltri() || !ST7.riepilogo) return;
-  const velo = document.createElement('div'), di = ST7.di, giorno = MB21Agenda.spostaGiorno(ST7.dati.a, 1), box = () => velo.querySelector('#st-chi');
+  const velo = document.createElement('div'), di = ST7.di, giorno = MB21Agenda.spostaGiorno(ST.oggi, 1), box = () => velo.querySelector('#st-chi');
   velo.className = 'velo';
-  velo.innerHTML = `<div class="foglio trn-foglio st-dentro">${trnTesta('vendite', `Per domani, lunedì ${MB21Dashboard.giornoEsteso(giorno).replace(/^il |^l'/, '')}`, 'Qual è la prima vendita da seguire?')}<div class="trn-foglio-corpo"><h4>Clienti consigliati</h4><div id="st-chi"><p class="rt-spiega">Leggo i nomi…</p></div>
+  velo.innerHTML = `<div class="foglio trn-foglio st-dentro">${trnTesta('vendite', `Per domani, ${new Date(giorno + 'T12:00:00Z').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}`, 'Qual è la prima vendita da seguire?')}<div class="trn-foglio-corpo"><h4>Clienti consigliati</h4><div id="st-chi"><p class="rt-spiega">Leggo i nomi…</p></div>
     <button class="link" id="st-altra">Un'altra persona ›</button><p class="rt-spiega">Basta un nome: domani esce in alto in Oggi.</p></div></div>`;
   document.body.appendChild(velo);
   velo.onclick = e => { if (e.target === velo) velo.remove(); };
@@ -108,7 +111,7 @@ async function stConsigliati(di) {
     return via && voci.filter(x => !via.has(x.contatto)).map(x => ({ id: x.contatto, nome: x.nome, sotto: x.sotto }));
   } catch (e) { return null; }
 }
-// Una persona dalla lista, mai chi ha un momento delicato. `noArchiviati`: il lunedì un archiviato non uscirebbe in alto, quindi si dice subito
+// Una persona dalla lista, mai chi ha un momento delicato. `noArchiviati`: il giorno dopo un archiviato non uscirebbe in alto, quindi si dice subito
 async function stAltraPersona(di, titolo, noArchiviati) {
   const x = await scegliScheda({ titolo, userId: di });
   if (!x || !x.id) return null;
@@ -393,7 +396,7 @@ function stFoglioObiettivi() {
 const stVoci = () => (stStato() === 'si' ? MB21Dashboard.daSeguire(ST7.dati, ST.oggi) : []);
 const stNome = x => MB21Mappa.nomeLeggibile(x.nome);
 // Chi sta in alto (Ignazio 28/12/2026: finché c'è qualcuno da seguire non esce un contatto fermo da anni). Prima ciò che ha un'ora: conferme, «Richiamare»
-// di oggi e telefonate fissate per oggi; il lunedì la persona scelta la domenica (stFoglioPrima); poi le persone di «Da seguire», nello stesso ordine del riquadro; poi il resto dell'elenco di oggi
+// di oggi e telefonate fissate per oggi; la persona scelta il giorno prima (stFoglioPrima); poi le persone di «Da seguire», nello stesso ordine del riquadro; poi il resto dell'elenco di oggi
 const stAllOra = r => r.motivo === 'conf' || !!(r.dato && (r.dato.richiamo || (r.motivo === 'scelta' && !r.dato.senza_ora && !r.dato.ritardo)));
 function stElenco(e, via) {
   const ore = (e.gruppi || []).flatMap(g => g.righe).filter(r => stAllOra(r) && !via.includes(MB21Dashboard.chiaveRiga(r)));
@@ -410,7 +413,7 @@ function stProposta(e, via) {
   if (!x) return null;
   ST7.primo = x.contatto_id;
   const tel = guardoAltri() ? null : numeroDaChiamare(x.telefono);
-  return { chiave: sua(x), prepara: guardoAltri() ? null : x.contatto_id, titolo: `Sentire ${prima ? x.nome : stNome(x)}`, perche: prima ? `La prima vendita da seguire, scelta domenica. ${x.sotto}`.trim() : x.perche, si: tel ? { testo: 'Chiama', tel } : { testo: 'Apri la scheda', go: 'persona' } };
+  return { chiave: sua(x), prepara: guardoAltri() ? null : x.contatto_id, titolo: `Sentire ${prima ? x.nome : stNome(x)}`, perche: prima ? `La prima vendita da seguire, scelta ieri. ${x.sotto}`.trim() : x.perche, si: tel ? { testo: 'Chiama', tel } : { testo: 'Apri la scheda', go: 'persona' } };
 }
 function stSpiega() {
   const nuovi = (ST7.dati.nuovi || []).length, rinnovi = (ST7.dati.rinnovi || []).length;
