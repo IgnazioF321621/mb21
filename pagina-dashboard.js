@@ -9,12 +9,15 @@
 // permessi di chi chiama: gli stessi dati di prima, con gli stessi campi. `PRE.dati` vale solo mentre la Dashboard si carica: ogni lettura chiede prima
 // qui (`letta`) e, se la chiave manca o la funzione non c'è ancora (prima del rilascio), fa la sua richiesta come prima. Con Partner Select «Tutti»
 // non si usa (ogni coda è di un partner). Fuori dal caricamento (dopo un esito, una conferma…) `PRE.dati` è vuoto e si rilegge dalla rete.
-const PRE = { dati: null };
+// I dati valgono solo per la persona per cui sono stati letti: cambiata nel Partner Select, `dati` è vuoto (29/12/2026)
+const chiGuardo = () => (vediTutti() ? 'tutti' : visto() && visto().id);
+const PRE = { letti: null, di: null, get dati() { return this.letti && this.di === chiGuardo() ? this.letti : null; }, set dati(x) { this.letti = x; this.di = chiGuardo(); } };
 async function preleggiOggi(oggi, altro) {
+  const di = chiGuardo();
   PRE.dati = null;
   try {
     const { data, error } = await dbq('la Dashboard in una lettura', supa.rpc('apri_oggi', { p_utente: visto().id, p_oggi: oggi, p_altro: !!altro }));
-    if (!error && data && typeof data === 'object' && Array.isArray(data.coda)) PRE.dati = data;
+    if (!error && data && typeof data === 'object' && Array.isArray(data.coda) && di === chiGuardo()) PRE.dati = data;
   } catch (e) { PRE.dati = null; }
   if (PRE.dati && !altro && typeof segnaleRisposte === 'function') segnaleRisposte(PRE.dati.risposte);   // nota 041: «hai una risposta» sul tasto Invia Feedback
 }
@@ -102,6 +105,7 @@ async function caricaOggi(quieta) {
   if (vediTutti()) {   // Partner Select «Tutti»: solo i numeri, ogni coda è di un partner
     ST.oggi = oggi; ST.offline = false;
     await caricaDashboard(oggi);
+    if (!vediTutti()) return false;
     dashLetta(oggi);
     return lascia() ? false : disegnaOggi();
   }
@@ -1868,6 +1872,7 @@ async function caricaDashboard(oggi) {
       letta('wes', 'eventi WES', () => supa.from('wes').select('data, giorno, creato_il')),
       leggiSquadraMese(oggi),   // la Squadra del mese (prime linee, linee riceventi Bonus, 15 Planner, totale gruppo) dal file Amway
     ]);
+    if (idVisti().join() !== ids.join()) return;   // intanto si guarda un'altra persona
     // `breve` = nel riquadro piccolo, `lungo` = nel foglio obiettivi. Solo BBS e WES hanno un evento: il CEP è un numero da raggiungere (Ignazio 01/10: «oggi 5, vogliamo arrivare a 10»)
     const sigla = e => (e ? { breve: e.etichetta, lungo: `${e.etichetta} · ${e.inCorso ? 'in corso' : 'il prossimo'}` } : null);
     DS.eventi = { BBS: evBbs.error ? null : sigla(MB21Lista.eventoDaMostrare(evBbs.data, oggi)), WES: evWes.error ? null : sigla(MB21Lista.eventoDaMostrare(evWes.data, oggi)) };

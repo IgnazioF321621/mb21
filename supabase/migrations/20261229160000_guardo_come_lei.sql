@@ -16,7 +16,7 @@ create policy "promozione_mese_admin" on public.promozione_mese for all to authe
 create function public.segni_di(p_utente uuid)
 returns jsonb language sql stable security definer set search_path to 'public' as $$
   select case when public._guardo_ok(p_utente) then
-    coalesce((select jsonb_agg(jsonb_build_object('chiave', s.chiave, 'giorno', s.giorno, 'valore', s.valore))
+    coalesce((select jsonb_agg(jsonb_build_object('chiave', s.chiave, 'giorno', s.giorno, 'valore', s.valore) order by s.chiave)
                 from public.segni s where s.user_id = p_utente and s.giorno >= (now() at time zone 'Europe/Rome')::date), '[]'::jsonb) end;
 $$;
 revoke execute on function public.segni_di(uuid) from public, anon;

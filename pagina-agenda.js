@@ -88,10 +88,11 @@ async function caricaAgendaLetture() {
   const coseDa = griglia0 < AG.settimana[0] ? griglia0 : AG.settimana[0], coseA = griglia1 > AG.settimana[6] ? griglia1 : AG.settimana[6];
   AG.lettiDa = null;   // nota 184: i giorni letti (appuntamenti, spazi, ricevuti), [lettiDa, lettiA): si scrivono a lettura finita
   PRE.dati = null;
+  const di = chiGuardo();
   if (!vediTutti()) try {
     const { data, error } = await dbq('Agenda in una lettura', supa.rpc('apri_agenda', { p_utente: visto().id, p_giorno: AG.giorno, p_da: da, p_a: a,
       p_cose_da: coseDa, p_cose_a: coseA, p_limite: limite, p_spazi: vediSpazi(), p_oggi: oggi }));
-    if (!error && data && typeof data === 'object' && Array.isArray(data.appuntamenti)) PRE.dati = data;
+    if (!error && data && typeof data === 'object' && Array.isArray(data.appuntamenti) && di === chiGuardo()) PRE.dati = data;
   } catch (e) { PRE.dati = null; }
   const richieste = [
     letta('appuntamenti', 'agenda appuntamenti', () => supa.from('azioni').select(CAMPI_AZIONE).in('user_id', ids).neq('tipo_azione', 'Contatto').gte('inizio', da).lt('inizio', a)),

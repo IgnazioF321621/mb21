@@ -63,9 +63,29 @@ prova('la migrazione: solo aggiunte; legge i segni e gli impegni di un altro sol
   assert.ok((s.match(/_guardo_ok|is_admin\(\)/g) || []).length >= 4);
 });
 prova('cambiando persona mentre si legge: la pagina di prima non resta toccabile, la lettura vecchia si butta, sul dispositivo niente di altri', () => {
-  const s = IDX.slice(IDX.indexOf('async function scegliPartner()'), IDX.indexOf('// ── Tab ──')); assert.match(s, /if \(guardoUno\(\)\) \{[^\n]*\n    app\.innerHTML = [^\n]*\n    await Promise\.race\(\[leggiSegniDiAltri\(\)/);
+  const s = IDX.slice(IDX.indexOf('async function scegliPartner()'), IDX.indexOf('// ── Tab ──')); assert.match(s, /if \(guardoUno\(\)\) \{[^\n]*\n    app\.innerHTML = [^\n]*\n    let tardi = false;\n    await Promise\.race\(\[leggiSegniDiAltri\(\)/);
   const d = leggi('pagina-dashboard.js'), c = d.slice(d.indexOf('async function caricaOggi('), d.indexOf('// «Da catalogare» per la Lista Nomi')); assert.equal((c.match(/if \(cambiata\(\)\) return false;/g) || []).length, 3);
   assert.ok(c.indexOf('cambiata()) return false') < c.indexOf('in_coda_dal: oggi'));
   assert.match(leggi('pagina-settimana-rotta.js'), /if \(!letta \|\| guardoAltri\(\) \|\| visto\(\)\.id !== di\) return;/);
+});
+// La lettura di Oggi vera, con la rete e il disegno finti: qualunque giro si faccia tra le persone, coda e numeri sono sempre di chi si guarda
+prova('passando in fretta da una persona all\'altra, Oggi mostra sempre la coda e i numeri di chi si guarda', async () => {
+  const d = leggi('pagina-dashboard.js'), taglia = (a, b) => { const x = d.slice(d.indexOf(a), d.indexOf(b)); assert.ok(x.length > 100, a); return x; }, w = ms => new Promise(r => setTimeout(r, ms));
+  const codice = taglia('const chiGuardo', '// Nota Pagine 081, punto 3') + taglia('const DASH_FRESCA_MS', 'async function caricaOggi(quieta)').split('\n').slice(0, 4).join('\n') + '\n' + taglia('async function caricaOggi(quieta)', '// «Da catalogare» per la Lista Nomi');
+  const finta = () => { const niente = async () => {}, c = { console, Date, Promise, setTimeout, JSON, Object, Array, navigator: { onLine: true }, LV: { vista: 'home' }, ROTTA: true, app: {}, SCE: { righe: [] }, disegni: [], SCRITTURE: { ultima: 0 }, ST: { utente: { id: 'io' }, tab: 'oggi' }, PS: { scelto: null }, DS: {}, localStorage: { getItem: () => null }, CHIAVE_CACHE: 'x', coda: niente,
+      esc: x => x, dataEstesa: x => x, testataDashboard: () => '', rottaAttesa: () => '', allineaAspetta: () => false, salvaCache() {}, leggiSquadraMese() {}, chiaveTeam: () => '', richiamiDiOggi: x => ({ daSentire: [], resto: x, fatti: 0 }), altriCoda: () => 0, dbq: async (_, p) => p,
+      MB21Coda: { oggiRoma: () => OGGI, senzaScelte: x => x, calcolaCoda: x => ({ coda: x, candidati: 1, nuoviInCoda: [] }) } };
+    for (const f of ['caricaConferme', 'caricaRiordini', 'caricaAvvio', 'caricaObiettiviTeam', 'caricaTracceDaControllare', 'caricaMioPercorso', 'caricaRicordi', 'caricaCoachYes', 'caricaScelte']) c[f] = niente;
+    c.rete = id => w(60).then(() => ({ data: id, error: null }));
+    c.supa = { rpc: (n, p) => w(30).then(() => ({ error: null, data: n === 'stato_oggi' ? { contatti_al_giorno: 5, fatti_oggi: 0 } : { coda: [p.p_utente], check_mesi: p.p_utente, stato: { contatti_al_giorno: 5, fatti_oggi: 0 } } })) };
+    vm.createContext(c); vm.runInContext(`const vediTutti = () => PS.scelto === 'tutti', guardoAltri = () => !!PS.scelto, visto = () => (PS.scelto && !vediTutti() ? { id: PS.scelto } : ST.utente);` + codice + `
+      async function leggiCandidati() { return PRE.dati ? PRE.dati.coda.slice() : [visto().id]; }
+      async function caricaDashboard() { const chi = chiGuardo(), r = await letta('check_mesi', '', () => rete(chi)); if (chi === chiGuardo()) DS.dati = r.data; }
+      function disegnaOggi() { disegni.push([PS.scelto || 'io', PS.scelto === 'tutti' ? 'tutti' : ST.risultato && ST.risultato.coda[0], DS.dati]); }`, c);
+    c.scegli = x => { c.PS.scelto = x; c.ST.dashLetta = 0; return c.caricaOggi(); }; return c; };
+  assert.match(IDX, /PS\.scelto = nuovo; ST\.dashLetta = 0;/); assert.match(d, /if \(idVisti\(\)\.join\(\) !== ids\.join\(\)\) return;/);
+  const giri = [[null, 'tutti'], ['tutti', 'due'], ['due', null, 'due'], [null, 'due', null], ['due', 'tutti', 'due', null]];
+  await Promise.all(giri.flatMap(g => [5, 40, 75].map(async pausa => { const c = finta(); let p; for (const x of g) { p = c.scegli(x); await w(pausa); } await p; await w(250);
+    assert.ok(c.disegni.length, g.join()); for (const [chi, coda, numeri] of c.disegni) assert.deepEqual([coda, numeri], [chi, chi], g.join() + ' ' + pausa); assert.equal(c.disegni.at(-1)[0], g.at(-1) || 'io'); })));
 });
 (async () => { for (const [nome, fn] of coda) { await fn(); console.log('ok  ' + nome); } console.log(`\n${coda.length} prove superate`); })().catch(e => { console.error(e); process.exit(1); });
