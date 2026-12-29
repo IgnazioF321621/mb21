@@ -228,7 +228,8 @@ prova('i 5 clienti nel foglio: tre tasti per persona, i messi da parte si rimett
 prova('le vendite del mese: lo stesso numero della pagina Vendite, solo sul proprio account; senza obiettivo si propone di sceglierlo', async () => {
   const W = await mondo(); assert.match(W.testo(), /Le vendite di dicembre Quanto resta a te ora non si legge/);   // mai uno zero al posto di un dato che manca
   const con = v => { W.ctx.ST7.vendite = v; W.ctx.disegnaOggiV5(); return W.testo(); };
-  assert.match(con({ resta: 180.4, su: 240 }), /Cambia obiettivo › Quanto resta a te 180,4 € su 240 € sconti già tolti mancano 59,6 €/);
+  assert.match(con({ resta: 180.4, su: 240 }), /Cambia obiettivo › Quanto resta a te 180,40 € su 240 € sconti già tolti mancano 59,60 €/);
+  assert.match(con({ resta: 1489.75, su: 2500 }), /1\.489,75 € su 2\.500 € sconti già tolti mancano 1\.010,25 €/);
   assert.match(con({ resta: 320, su: 240 }), /obiettivo raggiunto/); assert.match(con({ resta: 0, su: null }), /Scegli obiettivo › Quanto resta a te 0 € sconti già tolti Da seguire/); assert.match(con({ resta: -20, su: 240 }), /-20 € su 240 € sconti già tolti mancano 260 €/);
   const righe = [{ data: '2026-12-02', conta_il: '2026-12-02', provvigione: 50, guadagno_netto: 40.5 }, { data: '2026-12-10', conta_il: null, consegna: '2027-03-01', provvigione: 50, guadagno_netto: 10 }], chieste = [];
   const q = (t, data) => { const c = { select: () => c, eq: (k, v) => (chieste.push([t, k, v]), c), gte: () => c, lt: () => c, maybeSingle: () => c, data, error: null }; return c; };
@@ -278,5 +279,47 @@ prova('la migrazione della promozione: una tabella, ognuno la sua riga; nel codi
   const s = leggi('supabase/migrations/20261229045740_promozione_mese.sql').replace(/--[^\n]*/g, '');
   assert.doesNotMatch(s, /\b(drop |update public|delete from|security definer|is_admin|create or replace)/i); assert.match(s, /enable row level security/); assert.match(s, /revoke all on public\.promozione_mese from public, anon/);
   const f = PS.slice(PS.indexOf('async function stFoglioPromo'), PS.indexOf('function stFoglioConsegne')); assert.doesNotMatch(f, /wa\.me|sms:|linkWhatsApp|apriFuori|functions\.invoke/);
+});
+// ── Il riepilogo della domenica e la prima vendita del lunedì (Ignazio 29/12/2026) ──
+prova('il riepilogo: le vendite pagate da lunedì a domenica, anche a cavallo di due mesi; solo sul proprio account', async () => {
+  const v = (data, p, s) => ({ data, conta_il: null, provvigione: p, sconto: s, guadagno_netto: p - s });
+  assert.deepEqual(D.riepilogoVendite([v('2026-12-13', 9, 0), v('2026-12-14', 60, 20), v('2026-12-20', 100, 0), v('2026-12-21', 9, 0)], '2026-12-14', '2026-12-20'), { ordini: 2, resta: 140, sconti: 20, provvigione: 160 });
+  assert.deepEqual(D.riepilogoVendite(null, 'a', 'b'), { ordini: 0, resta: 0, sconti: 0, provvigione: 0 });
+  const W = await mondo(); assert.doesNotMatch(W.testo(), /riepilogo della settimana/); W.ctx.ST7.riepilogo = { da: '2026-12-07', ordini: 2, resta: 140, sconti: 20, provvigione: 160 }; W.ctx.disegnaOggiV5(); assert.match(W.testo(), /Ordini 2 vendite della settimana 7 - 13 dic Rimasto/);
+  W.ctx.ST7.riepilogo.da = '2026-12-14'; W.ctx.disegnaOggiV5(); assert.match(W.testo(), /Il riepilogo della settimana Ordini 2 vendite da lunedì a oggi Rimasto a te 140 € sconti già tolti Sconti fatti 20 € su 160 € di provvigione Qual è la prima vendita da seguire domani\?/);
+  W.ctx.ST7.prima = { giorno: '2026-12-19', contatto_id: 'z', nome: 'Finta <b>', sotto: '' }; W.ctx.disegnaOggiV5(); assert.match(W.testo(), /Domani: Finta &lt;b&gt; La prima vendita da seguire/); assert.doesNotMatch(W.testo(), /Sentire Finta/);   // esce solo il giorno dopo
+  const chieste = [], q = (t, data) => { const c = { select: () => c, eq: () => c, gte: (k, x) => (chieste.push(x), c), lt: () => c, maybeSingle: () => c, data, error: null }; return c; };
+  let ob = {}; W.ctx.supa.from = t => q(t, t === 'vendite_conti' ? [v('2026-12-27', 30, 0), v('2026-12-28', 50, 5)] : ob); W.ctx.dbq = async (_, r) => r; Object.assign(W.ctx.ST7.dati, { da: '2026-12-28', a: '2027-01-03' });
+  await W.ctx.stCaricaVendite('io', '2027-01-03'); const visto = async (oggi, il) => { W.ctx.ST7.riepilogo = null; ob = { prima_vendita_il: il }; await W.ctx.stCaricaVendite('io', oggi); return W.ctx.ST7.riepilogo && [W.ctx.ST7.riepilogo.da, W.ctx.ST7.riepilogo.resta]; };
+  assert.deepEqual(await visto('2027-01-03', '2026-12-30'), ['2026-12-28', 45]);
+  // negli altri giorni resta la settimana chiusa, finché non si sceglie: scelta per domani si vede ancora, da quel giorno in poi no
+  assert.deepEqual([await visto('2026-12-29', null), await visto('2026-12-29', '2026-12-21'), await visto('2026-12-29', '2026-12-30')], Array(3).fill(['2026-12-21', 30]));
+  assert.deepEqual([await visto('2026-12-30', '2026-12-30'), await visto('2026-12-31', '2026-12-30'), await visto('2026-12-28', '2026-12-28')], [null, null, null]); assert.deepEqual(chieste.slice(0, 3), ['2026-12-28', '2026-12-28', '2026-12-01']);
+  assert.doesNotMatch((await mondo({ altro: true })).testo(), /riepilogo della settimana/);
+});
+prova('la persona scelta la domenica esce in alto il lunedì, con il motivo; non se è delicata, archiviata, già sentita oggi o scelta per un altro giorno', async () => {
+  const W = await mondo(), leggi2 = async (persona, azioni = [], il = OGGI) => {
+    W.ctx.ST7.prima = null; W.ctx.dbq = async (_, r) => r;
+    W.ctx.supa.rpc = () => ({ data: { voci: [{ contatto_id: 'z', nome: 'Finta', motivo: 'comeva', giorno: '2026-11-24', cosa: 'X' }] }, error: null });
+    const c = { select: () => c, eq: () => c, not: () => c, or: () => c, data: azioni, error: azioni ? null : {} };
+    W.ctx.supa.from = t => (t === 'contatti' ? { select: () => ({ eq: () => ({ maybeSingle: () => ({ data: { id: 'z', nome: 'Finta Persona', telefono: '+390000000009', categoria: 'Cliente', eliminato_il: null, quello_che_so: null, ...persona }, error: null }) }) }) } : c);
+    await W.ctx.stCaricaPrima('io', OGGI, { prima_vendita: 'z', prima_vendita_il: il });
+    return W.ctx.ST7.prima;
+  };
+  assert.equal(await leggi2({ quello_che_so: { delicato: true } }), null); assert.equal(await leggi2({ categoria: 'Archiviato' }), null); assert.equal(await leggi2({ eliminato_il: 'x' }), null); assert.equal(await leggi2({}, [], '2026-12-11'), null); assert.equal(await leggi2({}, null), null);
+  assert.equal(await leggi2({}, [{ tipo_azione: 'Contatto', esito: 'No Risposta', esito_il: OGGI, inizio: OGGI + 'T09:00:00Z' }]), null);
+  assert.equal((await leggi2({}, [{ tipo_azione: 'Contatto', esito: 'Ordine', esito_il: '2026-12-10', inizio: OGGI + 'T09:00:00Z' }])).contatto_id, 'z');
+  await leggi2({}); const p = W.ctx.stProposta({ gruppi: [] }, []);
+  assert.deepEqual([p.titolo, p.perche, p.chiave, p.si.tel], ['Sentire Finta Persona', 'La prima vendita da seguire, scelta ieri. Ha il prodotto da 24 giorni: «Come ti trovi?»', 'seg|z', '+390000000009']);
+  assert.notEqual(W.ctx.stProposta({ gruppi: [] }, ['seg|z']).chiave, 'seg|z');   // «Più tardi» e «Ignora» passano avanti
+  assert.equal(W.ctx.stProposta({ gruppi: [{ righe: [{ motivo: 'conf', contatto_id: 'k', dato: {} }] }] }, []), null);   // prima ciò che ha un'ora
+});
+prova('«Un\'altra persona» per il lunedì: un archiviato si rifiuta subito, con una frase', async () => {
+  const W = await mondo(), detto = []; W.ctx.scegliScheda = async () => ({ id: 'z', nome: 'Finta', categoria: 'Archiviato' }); W.ctx.chiediConferma = (...x) => detto.push(x[0]); W.ctx.stDelicati = async () => new Set();
+  assert.equal(await W.ctx.stAltraPersona('io', 't', true), null); assert.deepEqual(detto, ['È tra gli archiviati']); assert.equal((await W.ctx.stAltraPersona('io', 't')).id, 'z');
+});
+prova('la migrazione della prima vendita: due campi facoltativi e basta', () => {
+  const s = leggi('supabase/migrations/20261229051843_prima_vendita.sql').replace(/--[^\n]*/g, '');
+  assert.doesNotMatch(s, /\b(drop |update public|delete from|create |policy|grant|not null)/i); assert.match(s, /on delete set null/);
 });
 (async () => { for (const [nome, fn] of coda) { await fn(); ok++; console.log('OK  ' + nome); } console.log(`\n${ok} prove superate`); })().catch(e => { console.error(e); process.exit(1); });
