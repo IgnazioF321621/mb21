@@ -26,7 +26,7 @@ function mondo({ stato = { contatti_al_giorno: 5, fatti_oggi: 3 }, codaNomi = ['
     ST: { tab: 'oggi', oggi: OGGI, stato, risultato: { coda: codaNomi.map((nome, i) => ({ id: 'c' + i, nome })) }, offline: false, utente: { id: 'io' } },
     LV: { vista: 'home' }, DS: { dati: { ultimoCheck: fattoGiorno ? OGGI : null }, sqLettura: Promise.resolve({ sq: [{ partner_id: 'P1' }, { partner_id: 'P2', sponsor_id: 'P1' }, { partner_id: 'P3', sponsor_id: 'P2' }, { partner_id: 'P9', sponsor_id: 'X' }] }) },
     RIO: { righe: riordini, prossimo }, AVV: { mio: nuovo ? { avvio: true } : null }, LS: {}, PF: { aperte: new Set() }, RP: {}, AD: {}, TRN: {}, ORA_CHECK: 20, PUNTI_LC1: { wes: 'Ticket WES', bbs: 'Ticket BBS' },
-    visto: () => ({ id: 'io', partner_id: 'P1' }), guardoAltri: () => altro, vediTutti: () => false, eAdmin: () => admin, oraRoma: () => ora, dataEstesa: () => 'domenica 25 ottobre',
+    visto: () => ({ id: 'io', partner_id: 'P1' }), guardoAltri: () => altro, guardoUno: () => altro, mentreGuardo: () => altro, chiediRicevuti: (p_da, p_a) => ctx.supa.rpc(altro ? 'impegni_ricevuti_per' : 'impegni_ricevuti', { p_da, p_a }), vediTutti: () => false, eAdmin: () => admin, oraRoma: () => ora, dataEstesa: () => 'domenica 25 ottobre',
     nuovoInAvvio: () => nuovo, percorsoDash: () => percorso, MB21Mappa: { nomeLeggibile: n => n }, conteggioVoci: CONTEGGIO_VOCI, elencoVoci: ELENCO_VOCI, nomeGradino: g => g.titolo, mancaCorto: xs => xs.join(', '), fraseTraguardo: () => 'frase',
     dashboardTesta: senza => `<div id="finta-testa">${senza ? '' : 'fascia'}</div>`, PS: { persone: admin ? [{ id: 'io' }, { id: 'u2' }] : [] }, nomeVisto: () => 'Persona Due Finta', rigaTelefonoHtml: () => '', daSeguireHtml: () => '<div id="finto-seguire"></div>', percheHtml: () => '', altriCodaHtml: () => '', caricaAltriCoda: () => {}, cerchiettoProfilo: () => '<button id="ds-profilo">IF</button>', versione: () => '',
     elencoDiOggi: () => ({ gruppi: [], fatti: stato.fatti_oggi || 0, totale: stato.contatti_al_giorno ? Math.max(stato.contatti_al_giorno, stato.fatti_oggi || 0) : 0 }),   // nota 189: il conto unico (finto; il vero in dashboard.js)
@@ -69,7 +69,7 @@ prova('095/148: la sera (dalle 20) «Com\'è andata oggi?» in cima, sopra «La 
   assert.match(W.app.innerHTML, /<div class="o5-riquadri"><button class="o5-r o5-sera"/);   // la prima cosa dei riquadri
   assert.match(testo(W.app.innerHTML), /Com'è andata oggi\? È ora: scrivi la tua giornata nel Check/);
   W.app.clic('[data-o5="sera"]'); assert.deepEqual(JSON.parse(JSON.stringify(W.vai)), [['lv', 'ckgiorno', { ckData: null }]]);   // nota 098: la scheda Giorno del Check
-  for (const X of [mondo({ ora: 19 }), mondo({ ora: 21, altro: true })]) { X.ctx.disegna(); assert.doesNotMatch(X.app.innerHTML, /o5-sera/); }
+  { const X = mondo({ ora: 19 }); X.ctx.disegna(); assert.doesNotMatch(X.app.innerHTML, /o5-sera/); }
   // nota 240 (Ignazio 06/12, «si esatto»; prima, nota 096, restava come «Check di oggi ✓»): scritto il giorno, il riquadro sparisce
   const F = mondo({ ora: 21, fattoGiorno: true }); F.ctx.disegna();
   assert.match(F.app.innerHTML, /<div class="o5 sera">/);

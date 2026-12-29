@@ -25,7 +25,7 @@ const memoria = { dati: {}, rotta: false,
 const ctx = { localStorage: memoria, JSON, Number, Date, Object, Math, Promise, ricariche: 0, giorno: '2026-11-03', altro: false,
   ST: { utente: { id: 'io' }, risultato: null, stato: { contatti_al_giorno: 5 }, offline: false, dashLetta: 123 } };
 ctx.MB21Coda = { oggiRoma: () => ctx.giorno };
-ctx.guardoAltri = () => ctx.altro;
+ctx.guardoAltri = ctx.guardoUno = ctx.mentreGuardo = () => ctx.altro; ctx.vediTutti = () => false; ctx.visto = () => ({ id: ctx.altro ? 'due' : ctx.ST.utente.id });
 ctx.caricaOggi = () => { ctx.ricariche++; };
 vm.createContext(ctx);
 vm.runInContext(require('./finti_segni.js').SEGNI + pezzo(DASH, "const ALTRI_CODA", '// `quieta` === true') + '\nthis.altriCoda = altriCoda; this.caricaAltriCoda = caricaAltriCoda; this.altriCodaHtml = altriCodaHtml;', ctx);
@@ -47,14 +47,16 @@ prova('«Carica altri 5»: 5 posti in più per oggi a ogni tocco, la coda si rif
   memoria.rotta = false;
 });
 
-prova('Il pulsante c\'è solo per sé, in rete, fuori pausa e se ci sono altre persone da sentire', () => {
+prova('Il pulsante c\'è in rete, fuori pausa e se ci sono altre persone da sentire', () => {
   ctx.ST.risultato = { coda: [1, 2, 3, 4, 5], ancora: true };
   assert.equal(ctx.altriCodaHtml(), '<button class="primario" id="altri-coda">Carica altri 5</button>');
   ctx.ST.risultato.ancora = false; assert.equal(ctx.altriCodaHtml(), '');   // nessun altro da sentire
   ctx.ST.risultato.ancora = true;
   ctx.ST.offline = true; assert.equal(ctx.altriCodaHtml(), ''); ctx.ST.offline = false;
   ctx.ST.stato.contatti_al_giorno = 0; assert.equal(ctx.altriCodaHtml(), ''); ctx.ST.stato.contatti_al_giorno = 5;   // in pausa
-  ctx.altro = true; assert.equal(ctx.altriCodaHtml(), ''); ctx.altro = false;   // la coda di un altro partner: si guarda soltanto
+  ctx.altro = true; assert.match(ctx.altriCodaHtml(), /Carica altri 5/);   // guardando un altro si vede com\'è da lui, e il tocco non scrive niente (Ignazio 29/12/2026)
+  const prima = JSON.stringify(memoria.dati), rilette = ctx.ricariche; ctx.caricaAltriCoda(); assert.deepEqual([JSON.stringify(memoria.dati), ctx.ricariche], [prima, rilette]); ctx.altro = false;
+  ctx.vediTutti = () => true; assert.equal(ctx.altriCodaHtml(), ''); ctx.vediTutti = () => false;
   ctx.ST.risultato = null; assert.equal(ctx.altriCodaHtml(), '');
 });
 
@@ -69,7 +71,7 @@ prova('La coda con 5 posti in più: 10 persone; «ancora» dice se ce ne sono al
 });
 
 prova('Collegato dove serve: la coda di oggi conta i posti in più e i due elenchi (v5 e quello di prima) hanno il pulsante', () => {
-  assert.match(DASH, /posti \+ rich\.fatti \+ \(altro \? 0 : altriCoda\(oggi\)\)/);
+  assert.match(DASH, /posti \+ rich\.fatti \+ altriCoda\(oggi\)/);
   assert.match(DASH, /risultato\.ancora = risultato\.candidati > risultato\.coda\.length;[^\n]*\n\s+risultato\.coda = \[\.\.\.rich\.daSentire/);
   const v5 = pezzo(OGGI, 'function disegnaContattiV5()', '\n}\n');
   assert.match(v5, /\$\{altriCodaHtml\(\)\}/); assert.match(v5, /ac\.onclick = caricaAltriCoda/);

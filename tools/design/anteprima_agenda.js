@@ -135,6 +135,7 @@ const stub = {
   MB21Agenda: A, MB21Icone, MB21Spazi, MB21Perche: require(path.join(BASE, 'perche.js')), app, AG, LIMITE_SENZA_ESITO: 50, MB21Mappa: require(path.join(BASE, 'mappa.js')), MB21Lista: require(path.join(BASE, 'lista.js')),
   ST: { utente: { id: 'io', partner_id: 'IO1' }, tab: 'agenda' }, RIO: { righe: [{}] }, CONF: { righe: [{}, {}] }, FATTO_APERTO: new Set(),
   MB21Coda: { ...require(path.join(BASE, 'coda.js')), oggiRoma: () => OGGI, adesso: () => A.isoDaRoma(OGGI, '12:00') },   // il motore vero (contoGiorno), con l'oggi fermo e «adesso» a mezzogiorno
+  guardoAltri: () => modo.tutti, guardoUno: () => false, mentreGuardo: () => false, chiediRicevuti: (p_da, p_a) => stub.supa.rpc('impegni_ricevuti', { p_da, p_a }),
   vediTutti: () => modo.tutti, visto: () => ({ id: 'io' }), eAdmin: () => modo.admin, soloGuardo: () => false, idVisti: () => ['io'], CAMPI_AZIONE: '*',
   partnerSelect: () => '', collegaPartnerSelect: () => {}, versione: () => '', rigaSuHtml: x => x, sulComputer: () => false, apriFuori: u => stub.window.open && stub.window.open(u, '_blank', 'noopener'),   // nota 166: come sul telefono
   contattaHtml: () => '<div class="contatta"><a href="#">Chiama</a><a href="#">Messaggio</a><a href="#">WhatsApp</a><a href="#">Telegram</a></div>',

@@ -10,7 +10,7 @@ const OGGI = '2026-12-25', q = (o, g = OGGI) => Date.parse(A.isoDaRoma(g, o));
 
 function mondo({ tutti = false, v5 = true, tre = false } = {}) {
   const ctx = { console, Date, Math, JSON, Number, String, Array, Set, MB21Agenda: A, MB21Coda: { oggiRoma: () => OGGI }, AG: { giorno: OGGI, azioni: [], vista: 'compiti' }, CONF: { righe: [] }, giornoV5: () => v5, largo: () => tre,
-    vediTutti: () => tutti, visto: () => ({ id: 'io' }), eAdmin: () => true, elencoVoci: x => x.join(' e '), quandoChiudereV5: a => a.quandoScritto || 'ieri 18:00', ic: n => `[${n}]`,
+    guardoUno: () => false, mentreGuardo: () => false, vediTutti: () => tutti, visto: () => ({ id: 'io' }), eAdmin: () => true, elencoVoci: x => x.join(' e '), quandoChiudereV5: a => a.quandoScritto || 'ieri 18:00', ic: n => `[${n}]`,
     esc: s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
     vociSezioni: () => [['oggi', 'Oggi', 'a', ''], ['prossimi', 'Prossimi 7 giorni', 'b', ''], ['calendario', 'Calendario', 'c', ''], ['compiti', 'Compiti', 'd', 7], ['abitudini', 'Abitudini', 'e', ''], ['feedback', 'Feedback', 'f', ''], ['chiudere', 'Da chiudere', 'g', '100+'], ['tag', 'Tag', 'h', '']] };
   vm.createContext(ctx);
@@ -59,7 +59,7 @@ prova('i compleanni e gli altri riquadri del Giorno hanno un posto scritto per l
   assert.match(PA, /<div class="ag-compleanni">/); assert.match(IDX, /\.ra-giorno \.ag-compleanni, \.ra-giorno \.ag-so-giorno \{ order: 4; \}/);
 });
 prova('compleanni: card stretta con i tre tasti; dopo il messaggio resta solo il nome, per oggi e senza nomi in memoria', () => {
-  const mem = {}, c = { AG: { giorno: OGGI }, vediTutti: () => false, visto: () => ({ id: 'io' }), ST: { utente: { id: 'io' } }, MB21Coda: { oggiRoma: () => OGGI }, JSON, Set, Array, Object, Date, Math, Promise, classeCat: () => 'cat-prospect', ic: n => `[${n}]`, esc: s => String(s).replace(/</g, '&lt;'),
+  const mem = {}, c = { AG: { giorno: OGGI }, guardoUno: () => false, mentreGuardo: () => false, vediTutti: () => false, visto: () => ({ id: 'io' }), ST: { utente: { id: 'io' } }, MB21Coda: { oggiRoma: () => OGGI }, JSON, Set, Array, Object, Date, Math, Promise, classeCat: () => 'cat-prospect', ic: n => `[${n}]`, esc: s => String(s).replace(/</g, '&lt;'),
     contattaHtml: (t, solo) => `<div class="contatta">${t}|${solo}</div>`, localStorage: { getItem: k => mem[k] || null, setItem: (k, v) => { mem[k] = v; } } };
   c.AG.compleanni = { chiave: `io|${OGGI}`, righe: [{ id: 'c1', nome: 'Nora <Bellini', telefono: '+39' }, { id: 'c2', nome: 'Davide Corsi', telefono: '+39' }] };
   vm.createContext(c);

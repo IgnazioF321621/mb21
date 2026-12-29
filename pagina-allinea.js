@@ -8,7 +8,7 @@
 // dell'Agenda, aspetto scuro o chiaro, gruppi chiusi) restano apposta di ogni dispositivo.
 // Usa ciò che definiscono index.html e le altre pagine (supa, dbq, ST, SCRITTURE, visto, vediTutti…). Solo definizioni e ascolti.
 const CHIAVE_SEGNI = 'mb21_segni', AL_OGNI = 5 * 60000, AL_RITORNO = 5000;
-const AL = { memoria: null, di: null, impronta: null, fino: null, fatto: 0, corsa: null, ancora: false, segnato: false, mosso: 0, nomi: null, disegna: false, nonPrima: 0, tocco: 0, premuto: false };
+const AL = { memoria: null, altrui: null, di: null, impronta: null, fino: null, fatto: 0, corsa: null, ancora: false, segnato: false, mosso: 0, nomi: null, disegna: false, nonPrima: 0, tocco: 0, premuto: false };
 
 // ── I segni: { chiave: { g: giorno, v: valore (null = tolto), q: quando, m: 1 se è ancora da mandare } } ──
 function leggiSegni() {
@@ -19,6 +19,16 @@ function leggiSegni() {
   AL.memoria = x && (!io || x.di === io) && x.voci && typeof x.voci === 'object' ? x : { di: io, voci: {} };
   return AL.memoria.voci;
 }
+// Guardando un'altra persona valgono i suoi segni, letti e mai scritti (segni_di, migrazione 20261229160000)
+const segniVisti = () => (!guardoUno() ? leggiSegni() : AL.altrui && AL.altrui.di === visto().id ? AL.altrui.voci : {});
+async function leggiSegniDiAltri() {
+  const di = visto().id, prima = AL.altrui && AL.altrui.di === di ? JSON.stringify(AL.altrui.voci) : null;
+  let r = null;
+  try { r = await dbq('i segni di chi guardo', supa.rpc('segni_di', { p_utente: di })); } catch (e) { /* senza rete */ }
+  if (!r || r.error || !Array.isArray(r.data) || visto().id !== di) return false;
+  AL.altrui = { di, voci: Object.fromEntries(r.data.map(x => [x.chiave, { g: x.giorno, v: x.valore === undefined ? null : x.valore }])) };
+  return prima !== null && JSON.stringify(AL.altrui.voci) !== prima;
+}
 function salvaSegni() {
   const voci = leggiSegni(), oggi = MB21Coda.oggiRoma(), vecchio = new Date(Date.parse(oggi + 'T12:00:00Z') - 60 * 86400000).toISOString().slice(0, 10);
   for (const k of Object.keys(voci)) if (voci[k].g < (k.startsWith('risposta|') ? vecchio : oggi)) delete voci[k];   // valgono per il giorno; le risposte viste restano
@@ -28,16 +38,17 @@ function salvaSegni() {
 function chiSegna() { leggiSegni(); return AL.memoria.di; }
 // il valore di un segno; con `giorno` vale solo se è di quel giorno
 function segno(chiave, giorno) {
-  const x = leggiSegni()[chiave];
+  const x = segniVisti()[chiave];
   return x && (!giorno || x.g === giorno) ? x.v : null;
 }
 // i segni che cominciano con `inizio`: { resto della chiave: valore }
 function segniDi(inizio, giorno) {
   const r = {};
-  for (const [k, x] of Object.entries(leggiSegni())) if (k.startsWith(inizio) && x.v !== null && (!giorno || x.g === giorno)) r[k.slice(inizio.length)] = x.v;
+  for (const [k, x] of Object.entries(segniVisti())) if (k.startsWith(inizio) && x.v !== null && (!giorno || x.g === giorno)) r[k.slice(inizio.length)] = x.v;
   return r;
 }
 function mettiSegni(chiavi, valore, giorno) {
+  if (guardoUno()) return;   // i segni di un altro non si toccano
   const voci = leggiSegni();
   // sempre dopo il segno di prima, anche se l'orologio dell'altro dispositivo va avanti
   for (const k of chiavi) voci[k] = { g: giorno, v: valore, q: Math.max(Date.now(), ((voci[k] && voci[k].q) || 0) + 1), m: 1 };
@@ -69,9 +80,10 @@ async function chiediAllinea() {
   const mosso = !!prima && data.impronta !== prima;
   Object.assign(AL, { di, impronta: data.impronta, fino: data.fino });
   if (mosso) prendiAzioni(data.cambiati, prima, data.impronta);
-  if (segni) AL.segnato = true;
+  const suoi = guardoUno() && await leggiSegniDiAltri();
+  if (segni || suoi) AL.segnato = true;
   if (segni === 'coda') scade();   // «Carica altri 5»: la coda si rifà
-  return !!segni || mosso;
+  return !!segni || suoi || mosso;
 }
 // I segni arrivati: un tocco di qui non ancora mandato, o rifatto mentre la richiesta era in viaggio, resta com'è
 function prendiSegni(arrivati, mandati) {

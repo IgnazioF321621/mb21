@@ -4321,6 +4321,16 @@ function soloGuardo() {
   diPerche('tutti');   // nota 048: la frase nell'elenco unico dei motivi
   return true;
 }
+// Guardando una persona sola (Ignazio 29/12/2026: «quando seleziono una persona è come se guardassi dal suo device») si vede quello che vede lei. Le modifiche con un
+// «Salva» si fanno a suo nome, come sempre; quello che è un suo gesto (smarcare, rispondere, scegliere la persona di domani) si guarda soltanto: mentreGuardo()
+const guardoUno = () => guardoAltri() && !vediTutti();
+function mentreGuardo() {
+  if (!guardoUno()) return false;
+  mostraToast(`Stai guardando l'app di ${nomeDi(visto()).split(/\s+/)[0]}: qui si guarda soltanto`);
+  return true;
+}
+// gli impegni ricevuti sono di chi si guarda
+const chiediRicevuti = (da, a) => (guardoUno() ? supa.rpc('impegni_ricevuti_per', { p_utente: visto().id, p_da: da, p_a: a }) : supa.rpc('impegni_ricevuti', { p_da: da, p_a: a }));
 function partnerSelect() {
   if (!eAdmin() || !PS.persone.length) return '';
   const nota = vediTutti() ? ic('visione') + ' solo lettura ' : guardoAltri() ? ic('modifica') + ' modifiche a suo nome ' : '';
@@ -4354,7 +4364,9 @@ async function scegliPartner() {
   PS.scelto = nuovo;
   CK.giorni = null; SL.chi = null; SL.segniAl = undefined; RP.azioni = null; RP.vista = 'report'; LS.contatto = null; LS.ritorno = null; LS.ultimaScheda = null; ST.aperta = null;
   ST.catalogo = null; ST.catalogoDi = null; ST.vistaCatalogo = false;   // nota Pagine 019: «Da catalogare» della Lista mostrava i nomi del partner di prima
-  MP.schede = null; MP.targhe = null; MP.aperti = new Set(); MP.cerca = ''; MP.completa = null;
+  MP.efficacia = null; MP.schede = null; MP.targhe = null; MP.aperti = new Set(); MP.cerca = ''; MP.completa = null;
+  if (guardoUno()) await leggiSegniDiAltri();   // quello che ha già smarcato oggi
+  if (PS.scelto !== nuovo) return;
   window.scrollTo(0, 0);
   mostraTab();
 }
@@ -5092,8 +5104,8 @@ function avvisoSovrapposti(giorno, ora, durata, salta, diChi, stesso) {
   const A = MB21Agenda;
   if (!AG.settimana.includes(giorno) || !(durata > 0) || !/^\d\d:\d\d$/.test(ora || '')) return '';
   const suo = diChi || (vediTutti() ? null : visto().id);   // con «Tutti» l'Admin ha in mano più agende: si guarda solo la sua
-  // nota 049: anche le serate ricevute (SdS/OPEN, Team, LdS) occupano l'ora; sono di chi è entrato, quindi contano solo nella sua agenda
-  const ricevuti = !vediTutti() && suo && ST.utente && suo === ST.utente.id ? A.ricevutiComeEventi(AG.ricevuti, giorno, suo) : [];
+  // nota 049: anche le serate ricevute (SdS/OPEN, Team, LdS) occupano l'ora; sono di chi si guarda, quindi contano solo nella sua agenda
+  const ricevuti = !vediTutti() && suo && suo === visto().id ? A.ricevutiComeEventi(AG.ricevuti, giorno, suo) : [];
   const delGiorno = [...A.eventiDelGiorno(AG.azioni, giorno), ...ricevuti];
   const scontri = A.sovrapposti(delGiorno, A.isoDaRoma(giorno, ora), durata, salta, suo, stesso);
   if (!scontri.length) return '';
@@ -6806,7 +6818,7 @@ async function apriReport(vista) {
   if (!RP.periodo) RP.periodo = MB21Report.periodoIniziale(RP.tipo, oggi, RP.wes.map(w => w.data));
   RP.vista === 'griglia' ? disegnaGriglia() : disegnaReport();
   // nota 098: «Quanto rende il lavoro» si legge qui (prima all'apertura della Mappa): per un upline la riga c'è solo se sotto di lui c'è qualcuno con uno storico
-  if (typeof OGGI_V5 !== 'undefined' && OGGI_V5 && typeof leggiEfficacia === 'function' && !ST.offline && !eAdmin() && !(typeof MP !== 'undefined' && MP.efficacia))
+  if (typeof OGGI_V5 !== 'undefined' && OGGI_V5 && typeof leggiEfficacia === 'function' && !ST.offline && !adminMappa() && !(typeof MP !== 'undefined' && MP.efficacia))
     leggiEfficacia().then(() => { if (ST.tab === 'report' && RP.vista === 'report' && RP.linguetta === 'azioni' && haStatistiche()) disegnaReport(); }).catch(() => {});   // compare la linguetta «Efficacia»
 }
 

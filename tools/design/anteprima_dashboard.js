@@ -96,7 +96,7 @@ const pezzi = [
 const nomi = Object.keys(stub);
 // ST, PS e il resto nascono in index.html: qui se ne mettono di finti, poi la pagina vera e quello che serve alla prova
 const prefazio = `const ST = ${JSON.stringify(stato.ST)}; const PS = { scelto: null }; const MP = {}; const AG = {}; const CM = {}; const LS = {}; const VER = {};
-const guardoAltri = () => !!PS.scelto, vediTutti = () => PS.scelto === 'tutti';
+const guardoAltri = () => !!PS.scelto, vediTutti = () => PS.scelto === 'tutti', guardoUno = () => guardoAltri() && !vediTutti(), mentreGuardo = () => guardoUno();
 let ultimoTraguardoSalvato;\n`;
 const uscita = '\nreturn { LV, DS, AVV, CONF, RIO, SCE, CK, ST, PS, apriCheck, disegnaOggi, vaiLV, vaiAlPrimoLivello, statoPercorso, percorsoDash, fraseTraguardo, nuovoInAvvio, nonOra, caricaCatalogo, CY, LS, impostaCoachYes: v => { COACH_YES = v; } };';
 let mondo;

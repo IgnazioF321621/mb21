@@ -51,7 +51,7 @@ async function apriMappa() {
   caricaSchedeMappa().then(() => { if (ST.tab === 'mappa' && !MP.completa) disegnaMappa(); }).catch(() => {});
   // le statistiche del ramo: la card compare per un upline solo se sotto di lui c'è qualcuno con uno storico (offline no)
   // nota 098: con la veste v5 «Quanto rende il lavoro» sta nel Report e si legge lì
-  if (!ST.offline && !mappaV5()) leggiEfficacia().then(() => { if (ST.tab === 'mappa' && !MP.completa && !eAdmin() && haStatistiche()) disegnaMappa(); }).catch(() => {});
+  if (!ST.offline && !mappaV5()) leggiEfficacia().then(() => { if (ST.tab === 'mappa' && !MP.completa && !adminMappa() && haStatistiche()) disegnaMappa(); }).catch(() => {});
 }
 
 // Segni Vitali grezzi (cantiere 18): squadra, schede dei partner (contatti Partner o con codice Amway in tutte le liste che posso
@@ -359,10 +359,14 @@ async function apriCompleta(id) {
 // «Quanto rende il lavoro» (prima «Statistiche»; Ignazio 01/10): una card in cima alla Mappa, sotto «Obiettivi mensili dei partner», che apre l'elenco delle persone con uno storico nel Check
 // (contatti, Piani Marketing, iscritti personali) degli ultimi 6 mesi. L'Admin vede tutti; ogni upline chi gli sta sotto nella stessa linea (la linea la dà la
 // mappa Amway, `squadra`) e se stesso: lo decide il database, con `efficacia_del_ramo`. Il calcolo è `efficaciaDi` (dashboard.js).
+// Guardando una persona sola le statistiche sono le sue: lei e chi le sta sotto, come sul suo telefono (29/12/2026)
+const adminMappa = () => eAdmin() && !guardoUno();
 async function leggiEfficacia() {
   const oggi = MB21Coda.oggiRoma(), mese = oggi.slice(0, 7) + '-01', da = MB21Dashboard.meseSpostato(mese, -5);
   const { data, error } = await dbq('statistiche del ramo', supa.rpc('efficacia_del_ramo', { p_da: da }));
-  MP.efficacia = error ? { errore: true } : { mese, righe: data || [] };
+  const v = visto(), ramo = !error && guardoUno() ? MB21Mappa.ramoDi((await lettaComune('squadra')).data || [], v.partner_id) : null;
+  if (visto().id !== v.id) return;
+  MP.efficacia = error ? { errore: true } : { mese, righe: (data || []).filter(x => !ramo || x.partner_id === v.partner_id || ramo.has(x.partner_id)) };
 }
 // Le righe per persona (codice Amway): chi ha scritto qualcosa nel Check degli ultimi 6 mesi, prima chi ha più PM
 function statistichePerPersona() {
@@ -374,12 +378,12 @@ function statistichePerPersona() {
     .sort((a, b) => b.pm - a.pm || a.nome.localeCompare(b.nome, 'it'));
 }
 // La card c'è per l'Admin sempre; per un partner appena ha uno storico suo (la propria scheda) o di chi gli sta sotto
-const haStatistiche = () => eAdmin() || (MP.efficacia && !MP.efficacia.errore && statistichePerPersona().length > 0);
+const haStatistiche = () => adminMappa() || (MP.efficacia && !MP.efficacia.errore && statistichePerPersona().length > 0);
 // Un partner con solo il proprio storico (nessuno sotto con dati): niente elenco, la card apre subito la sua scheda
-const soloLei = () => !eAdmin() && MP.efficacia && !MP.efficacia.errore && statistichePerPersona().every(r => r.pid === ST.utente.partner_id);
+const soloLei = () => !adminMappa() && MP.efficacia && !MP.efficacia.errore && statistichePerPersona().every(r => r.pid === visto().partner_id);
 const TITOLO_STAT = 'Quanto rende il lavoro';   // Ignazio 01/10: «un titolo più specifico» di «Statistiche»; «Dai contatti agli iscritti» non gli piaceva
 const statisticheHtml = () => (haStatistiche()
-  ? rigaApribile('mp-stat', 'catalogare', 'crescita', TITOLO_STAT, `quanti contatti per un PM e quanti PM per un iscritto ${eAdmin() ? 'di ognuno' : soloLei() ? 'tuoi' : 'tuoi e di chi ti sta sotto'}`, false, 0) : '');
+  ? rigaApribile('mp-stat', 'catalogare', 'crescita', TITOLO_STAT, `quanti contatti per un PM e quanti PM per un iscritto ${adminMappa() ? 'di ognuno' : soloLei() ? 'tuoi' : 'tuoi e di chi ti sta sotto'}`, false, 0) : '');
 // `da` (nota 098): 'report' quando si apre dal Report (v5), se no dalla Mappa come prima; il «‹» torna lì
 const tornaStat = () => (ST.tornaA === 'report' ? 'Report' : 'Mappa');
 // Nota 098 (Ignazio 27/10): con la veste v5 dal Report è la linguetta «Efficacia»: in cima la testata del Report con le linguette, al posto del «‹ Report» e del titolo
@@ -397,7 +401,7 @@ async function apriStatistiche(da) {
   collegaTestaStat(tornaDaTeam);
   await leggiEfficacia();
   if (inLinguetta() && RP.linguetta !== 'efficacia') return;   // nel frattempo si è tornati ad «Azioni»
-  if (soloLei()) MP.statPid = ST.utente.partner_id;   // solo il suo storico: apre direttamente la sua scheda
+  if (soloLei()) MP.statPid = visto().partner_id;   // solo il suo storico: apre direttamente la sua scheda
   disegnaStatistiche();
 }
 const unoStat = x => (x == null ? '—' : Number(x).toLocaleString('it-IT', { maximumFractionDigits: 1 }));
@@ -463,7 +467,7 @@ function disegnaSchedaStat(pid) {
   if (!r) { MP.statPid = null; return disegnaStatistiche(); }
   MP.statPid = pid;
   const o = MB21Coda.oggiRoma(), dataOggi = `${Number(o.slice(8))}/${Number(o.slice(5, 7))}/${o.slice(0, 4)}`;
-  const canvas = immagineStat(r, MB21Dashboard.efficaciaDi(E.righe, E.mese), periodoStat(E.mese), dataOggi, soloLei() ? null : eAdmin() ? 'media di tutti' : 'media del gruppo');
+  const canvas = immagineStat(r, MB21Dashboard.efficaciaDi(E.righe, E.mese), periodoStat(E.mese), dataOggi, soloLei() ? null : adminMappa() ? 'media di tutti' : 'media del gruppo');
   canvas.style.cssText = 'width:100%;height:auto;border-radius:16px;display:block';
   const sola = soloLei();
   // nella linguetta «Efficacia» (v5): la scheda di una persona torna all'elenco con «‹ Efficacia»; la propria (sola) sta sotto la testata del Report
@@ -495,16 +499,16 @@ function disegnaStatistiche() {
     corpo = `<div class="avviso">Non riesco a leggere il Check. Riprova più tardi.</div>`;
   } else {
     const righe = statistichePerPersona(), media = D.efficaciaDi(E.righe, E.mese);
-    corpo = `<div class="mp-riquadro"><div class="tre" style="gap:6px"><div><small>${eAdmin() ? 'Media di tutti' : 'Media del gruppo'}</small><b style="font-size:13px;font-weight:400;opacity:.8">${esc(periodoStat(E.mese))}</b></div>
+    corpo = `<div class="mp-riquadro"><div class="tre" style="gap:6px"><div><small>${adminMappa() ? 'Media di tutti' : 'Media del gruppo'}</small><b style="font-size:13px;font-weight:400;opacity:.8">${esc(periodoStat(E.mese))}</b></div>
         <div><small>Contatti per PM</small><b>${unoStat(media.contattiPerPm)}</b></div><div><small>PM per iscritto</small><b>${unoStat(media.pmPerIscritto)}</b></div></div></div>
-      ${righe.length ? `<h4 class="mc-t">${eAdmin() ? 'Persona per persona' : 'Tu e chi ti sta sotto'}</h4>` : '<div class="vuoto">Nessuno ha ancora scritto contatti, PM o iscritti nel Check.</div>'}
+      ${righe.length ? `<h4 class="mc-t">${adminMappa() ? 'Persona per persona' : 'Tu e chi ti sta sotto'}</h4>` : '<div class="vuoto">Nessuno ha ancora scritto contatti, PM o iscritti nel Check.</div>'}
       ${righe.map(r => `<button class="ag-blocco" data-stat="${esc(r.pid)}" style="text-align:left${r.pm < 10 ? ';opacity:.75' : ''}">
-          <span><b>${esc(r.nome)}${r.pid === ST.utente.partner_id ? ' (tu)' : ''}</b><small style="display:block;margin-top:2px;color:var(--grigio-chiaro)">${r.contatti} contatti · ${r.pm} PM · ${r.iscritti} ${r.iscritti === 1 ? 'iscritto' : 'iscritti'}</small></span>
+          <span><b>${esc(r.nome)}${r.pid === visto().partner_id ? ' (tu)' : ''}</b><small style="display:block;margin-top:2px;color:var(--grigio-chiaro)">${r.contatti} contatti · ${r.pm} PM · ${r.iscritti} ${r.iscritti === 1 ? 'iscritto' : 'iscritti'}</small></span>
           <span style="text-align:right"><b>${unoStat(r.contattiPerPm)}</b> contatti per PM<small style="display:block;color:var(--grigio-chiaro)"><b>${unoStat(r.pmPerIscritto)}</b> PM per iscritto ›</small></span></button>`).join('')}
       <div class="sotto">Ultimi 6 mesi dal Check. Le righe più chiare hanno meno di 10 Piani Marketing: i numeri sono ancora indicativi. Tocca un nome per vedere la scheda da inviargli.</div>`;
   }
   app.innerHTML = `${testaStatHtml()}
-    <div class="sotto" style="margin-bottom:8px">Quanti contatti servono per un Piano Marketing e quanti Piani Marketing per un iscritto personale, ${eAdmin() ? 'persona per persona' : 'tuoi e di chi ti sta sotto nella tua linea'}: aiutano a capire dove una mano serve di più. Qui si legge soltanto.</div>
+    <div class="sotto" style="margin-bottom:8px">Quanti contatti servono per un Piano Marketing e quanti Piani Marketing per un iscritto personale, ${adminMappa() ? 'persona per persona' : 'tuoi e di chi ti sta sotto nella tua linea'}: aiutano a capire dove una mano serve di più. Qui si legge soltanto.</div>
     ${corpo}${versione()}`;
   collegaTestaStat(tornaDaTeam);
   app.querySelectorAll('[data-stat]').forEach(b => b.onclick = () => { window.scrollTo(0, 0); disegnaSchedaStat(b.dataset.stat); });
