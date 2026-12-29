@@ -293,7 +293,11 @@ async function moduloVendita(v, proposta) {
     const sconto = MB21Lista.importo($('v-sconto').value), s0 = sconto > 0 ? sconto : 0, k = conti(), inc = incassatoScritto(), n = x => esc(MB21Lista.numero(x, true));
     const t = MB21Lista.rigaPrezzo(MB21Lista.importo($('v-prezzo').value), sconto);
     const come = !k || sulSito ? '' : inc != null ? `incassato ${n(inc)} − tuo costo ${n(k.costo)}` : s0 > 0 ? `provvigione ${n(k.provvigione)} − sconto ${n(s0)}` : '';
-    const netto = come ? `<div class="vn-netto">Guadagno netto stimato: ${n(k.netto)}<small>${come}</small></div>` : '';
+    // piano vendite (28/12/2026), per ora solo chi ha gli obiettivi della settimana: sconto oltre un quarto della provvigione = il riquadro giallo
+    const alto = come && MB21Lista.scontoAlto(k, s0) && typeof stMio === 'function' && stMio();
+    // nel riquadro il conto è provvigione − sconto, che non dipende da un acconto; il guadagno netto resta sotto solo se è un'altra cifra
+    const resta = alto ? k.provvigione - s0 : 0, nettoHtml = come ? `<div class="vn-netto">Guadagno netto stimato: ${n(k.netto)}<small>${come}</small></div>` : '';
+    const netto = alto ? `<div class="vn-alto"><b>${resta > 0 ? `A te restano ${n(resta)} invece di ${n(k.provvigione)}` : 'Con questo sconto a te non resta niente'}</b>Lo sconto toglie più di un quarto della provvigione. Si può salvare lo stesso.<small>provvigione ${n(k.provvigione)} − sconto ${n(s0)}</small></div>${Math.abs(k.netto - resta) >= 1 ? nettoHtml : ''}` : nettoHtml;
     $('v-riga-prezzo').innerHTML = esc(t) + netto; $('v-riga-prezzo').hidden = !t && !netto;
   };
   const segnaProvv = () => {

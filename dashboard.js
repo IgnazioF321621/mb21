@@ -671,7 +671,7 @@
     };
     const ok = n(conti.risposto);
     return [riga('contatti', 'Contatti provati', n(conti.contatti) ? (ok === 1 ? '1 ha risposto' : `${intero(ok)} hanno risposto`) : ''), riga('piani', 'Piani fatti'),
-      riga('colloqui', 'Colloqui con i partner'), riga('clienti', 'Clienti sentiti')];
+      riga('colloqui', 'Colloqui con i partner'), riga('clienti', 'Clienti da sentire')];
   }
   // Chi c'è dentro a una riga della settimana (28/12/2026): le stesse regole dei conti di rotta_settimana() e di azioni_conti, sulle azioni della settimana.
   // `fatti` = una riga per persona, con quante volte; `fissati` = Piani o colloqui in agenda ancora da fare. `giornoDi` = il giorno di Roma di un istante
@@ -693,6 +693,27 @@
     const fissati = !['piani', 'colloqui'].includes(k) ? [] : (azioni || []).filter(x => !x.esito && !x.completata && giornoDi(x.inizio) >= oggi && giornoDi(x.inizio) <= a && (k === 'piani' ? x.tipo_azione === 'Piano Marketing' : colloquio(x)))
       .sort(prima).map(x => ({ contatto_id: x.contatto_id || null, nome: nome(x), inizio: x.inizio }));
     return { fatti: [...perPersona.values()], fissati };
+  }
+  // «Clienti da sentire» (Ignazio 28/12/2026: «da oggi ai prossimi 90 giorni o quantomeno i primi 5»): `voci` = { contatto, giorno, … } delle telefonate in agenda.
+  // Una riga per persona, la telefonata più vicina, in ordine di data. `vicini` = entro 90 giorni; `poi` = quelli che servono per arrivare a 5
+  function clientiDaSentire(voci, fine) {
+    const visti = new Set(), una = [...voci].sort((x, y) => (x.giorno < y.giorno ? -1 : x.giorno > y.giorno ? 1 : 0)).filter(x => !visti.has(x.contatto) && !!visti.add(x.contatto));
+    const vicini = una.filter(x => x.giorno <= fine);
+    return { vicini, poi: una.slice(vicini.length, Math.max(5, vicini.length)) };
+  }
+  // I clienti della settimana (piano vendite, Ignazio 28/12/2026): chi e in che ordine lo dice il database (clienti_settimana), qui le parole del motivo.
+  // `quanti` = l'obiettivo della settimana, mai più di 5; chi è già sentito questa settimana (`sentiti`) toglie un posto
+  function clientiProposti(voci, { quanti, sentiti, oggi }) {
+    const fa = g => (g === 0 ? 'oggi' : g === 1 ? 'ieri' : `${g} giorni fa`), da = iso => Math.round((Date.parse(oggi) - Date.parse(iso)) / 86400000);
+    const PAROLE = {
+      riordino: x => { const g = -da(x.giorno); return `Il riordino ${g > 1 ? `è tra ${g} giorni` : g === 1 ? 'è domani' : g === 0 ? 'è oggi' : `era previsto ${fa(-g)}`}: ${x.cosa}.`; },
+      comeva: x => `Ha il prodotto da ${da(x.giorno)} giorni: «Come ti trovi?»`,
+      linea: x => `Ha solo ${x.cosa}: possibile un secondo prodotto.`,
+      silenzio: x => { if (!x.giorno) return 'Nessun contatto segnato finora.'; const m = Math.round(da(x.giorno) / 30.44); return `Non vi sentite da ${m < 24 ? `${m} mesi` : `${Math.floor(m / 12)} anni`}.`; },
+      interesse: x => `Non è ancora cliente. Interesse segnato nella scheda: ${x.cosa}.`,
+      nopiano: x => `Ha detto no al Piano ${da(x.giorno) < 730 ? `${Math.round(da(x.giorno) / 30.44)} mesi` : `${Math.floor(da(x.giorno) / 365.25)} anni`} fa: possibile proporre un prodotto.`,
+    };
+    return (voci || []).slice(0, Math.max(0, Math.min(5, quanti) - sentiti)).map(x => ({ contatto: x.contatto_id, nome: x.nome, sotto: PAROLE[x.motivo] ? PAROLE[x.motivo](x) : '' }));
   }
   // Il solo passo che manca a un nuovo iscritto (null = li ha fatti tutti). Il secondo ordine si vede dai punti del mese dopo: `secondo` null = non ancora noto.
   // Le date sono un'indicazione: passate, non si scrivono più (Ignazio 18/09: «nessun allarme sui 30 giorni»)
@@ -745,7 +766,7 @@
     return `${g(lunedi)}${mese(lunedi) === mese(dom) ? '' : ` ${mese(lunedi)}`} - ${g(dom)} ${mese(dom)}`;
   }
 
-  const api = { tecnica, giorniSettimana, traguardo, righeSettimana, vociSettimana, passoDelNuovo, fraseRinnovo, daSeguire, METE, rotta, fraseMeta, rigaDaProporre, chiaveRiga, stessoGiornoPrima, settimanaPrima, INIZIO_VENDITE, INIZIO_TRACCE_PERCORSO, vpDalleVendite, INIZIO_AZIONI, contattiDalleAzioni, SCHEDE, CAMPI_CHECK, CAMPI_OBIETTIVI, CRESCITE, SOGLIA_AMBIZIOSO, LIBRI, haObiettivi, propostaObiettivi, aumenta, risultatiMese, ripartoGruppo, lineeDaSquadra, risultatiAmway, alGiornoTesto, sintesiRiquadro, riassuntoScheda, parolaRisultato, obiettiviDelTeam, senzaObiettivi, confrontoMese, percorsoAzione, rapportiDalloStorico, efficaciaDi, CONTATTI_PER_PM, PM_PER_ISCRITTO, VP_NUOVO_ISCRITTO, CHIAVI_FOGLIO, nomeMese, validaObiettivi, COMPLIMENTI, AUMENTO, giorniRimasti, INIZIO_PERSONE, applicaPersone, totaliMesi, riquadro, calcola, segniVitali, validaCheck, meseSpostato, unisciPartner, mesiDaGiorni, GRUPPI_OGGI, elencoOggi, fraseElencoOggi, numeroApp, prossimoInizio };
+  const api = { tecnica, giorniSettimana, traguardo, righeSettimana, vociSettimana, clientiDaSentire, clientiProposti, passoDelNuovo, fraseRinnovo, daSeguire, METE, rotta, fraseMeta, rigaDaProporre, chiaveRiga, stessoGiornoPrima, settimanaPrima, INIZIO_VENDITE, INIZIO_TRACCE_PERCORSO, vpDalleVendite, INIZIO_AZIONI, contattiDalleAzioni, SCHEDE, CAMPI_CHECK, CAMPI_OBIETTIVI, CRESCITE, SOGLIA_AMBIZIOSO, LIBRI, haObiettivi, propostaObiettivi, aumenta, risultatiMese, ripartoGruppo, lineeDaSquadra, risultatiAmway, alGiornoTesto, sintesiRiquadro, riassuntoScheda, parolaRisultato, obiettiviDelTeam, senzaObiettivi, confrontoMese, percorsoAzione, rapportiDalloStorico, efficaciaDi, CONTATTI_PER_PM, PM_PER_ISCRITTO, VP_NUOVO_ISCRITTO, CHIAVI_FOGLIO, nomeMese, validaObiettivi, COMPLIMENTI, AUMENTO, giorniRimasti, INIZIO_PERSONE, applicaPersone, totaliMesi, riquadro, calcola, segniVitali, validaCheck, meseSpostato, unisciPartner, mesiDaGiorni, GRUPPI_OGGI, elencoOggi, fraseElencoOggi, numeroApp, prossimoInizio };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Dashboard = api;
 })(this);

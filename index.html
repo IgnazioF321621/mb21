@@ -630,6 +630,8 @@
   .vn-momento { font-size: 13px; color: var(--testo-soft); margin-top: 3px; line-height: 1.35; }
   .vn-prodotto .vn-brand { vertical-align: 2px; }
   .vn-netto { margin-top: 6px; font-weight: 600; }
+  .vn-alto { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: #FFC94A; color: #1B1F3B; font-size: 14px; font-weight: 400; line-height: 1.35; }
+  .vn-alto b { display: block; margin-bottom: 3px; font-size: 15px; font-weight: 700; } .vn-alto small { display: block; margin-top: 3px; color: inherit; }
   .vn-netto small { display: block; font-weight: 400; color: var(--testo-tenue); }
   .vn-sito { padding: 10px 2px 4px; }
   .vn-stesso { display: block; margin: -4px auto 12px; font-weight: 600; }   /* 078: «Stesso ordine: aggiungi un altro brand» */
@@ -3717,6 +3719,10 @@
   .rt-voce em { grid-column: 1 / 3; display: flex; gap: 4px; margin-top: 7px; } .rt-voce em u { flex: 1; height: 7px; border-radius: 4px; background: #33407D; text-decoration: none; } .rt.chiaro .rt-voce em u { background: #E1E6F5; }
   .rt .rt-voce em u.si { background: #FFC94A; }
   .rt .rt-spiega { margin: 0 0 10px; font-size: 14px; line-height: 1.4; color: var(--rt-tenue); } .rt-seg .rt-spiega { margin-top: -4px; }
+  .rt .rt-sett .rt-pan + .rt-capo { margin-top: 24px; }
+  .st-prop { padding: 3px 0 0; border-top: 1px solid var(--rt-linea); } h4 + .st-prop { border-top: 0; padding-top: 0; }
+  .rf .st-prop .rt-riga { border-top: 0; padding-bottom: 0; } .rf .st-prop div { display: flex; gap: 6px; margin-left: -8px; } .rf .st-prop div button { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--rt-testo); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rt-tenue); }
+  .rf .st-piega { margin-top: 10px; border-radius: 14px; background: var(--rt-linea); padding: 0 14px; } .st-piega summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; font-size: 15px; font-weight: 600; color: var(--rt-testo); cursor: pointer; list-style: none; } .st-piega summary span + span { white-space: nowrap; } .st-piega summary::-webkit-details-marker { display: none; } .rf .st-piega .rt-spiega { margin: 0 0 12px; } #st-proposti + .st-piega { margin-top: 20px; }
   .rf .foglio.st-dentro h4 { margin: 18px 0 4px; font-size: 15px; font-weight: 700; color: var(--rt-testo); } .rf .st-dentro .rt-spiega { margin: 8px 0 0; } .st-dentro .primario { margin-top: 18px; } .rf .st-dentro h4 + .rt-riga { border-top: 0; }
   @media (min-width: 1000px) {
     .rt .rt-verso { font-size: 18px; padding-top: 14px; } .rt-verso small { font-size: 15px; }
@@ -3791,65 +3797,65 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script><!-- versione FISSA (nota 075, 04/10/2026): per cambiarla si cambia il numero qui E il nome della cache in sw.js -->
 
-<script src="icone.js?v=202612282240"></script>   <!-- le icone a tratto (cantiere 34): mette nella pagina l'elenco dei disegni -->
-<script src="coda.js?v=202612282240"></script>
-<script src="lista.js?v=202612282240"></script>
-<script src="esporta.js?v=202612282240"></script>   <!-- Lista Nomi → file Excel per l'altro programma (MB Project → Lista Nomi): funzioni pure -->
-<script src="scarica-lista.js?v=202612282240"></script>   <!-- «Scarica la mia lista» (nota Admin 008): solo definizioni -->
-<script src="rubrica.js?v=202612282240"></script>   <!-- lettore della rubrica del telefono (cantiere 30): funzioni pure -->
-<script src="dashboard.js?v=202612282240"></script>
-<script src="perche.js?v=202612282240"></script>   <!-- «Perché?» (nota Pagine 048): l'elenco unico dei motivi brevi, funzioni pure; prima di agenda.js che lo usa -->
-<script src="agenda.js?v=202612282240"></script>
-<script src="segnala.js?v=202612282240"></script>   <!-- «Segnala» (nota Pagine 009): le regole pure del foglio delle segnalazioni -->
-<script src="spazi.js?v=202612282240"></script>   <!-- MB Plan, «Modello appuntamenti settimanale» (27/09): funzioni pure -->
-<script src="coach.js?v=202612282240"></script>   <!-- il coach che parla (cantiere 42): monta e recita la chat dopo un esito; i messaggi sono nell'archivio privato -->
-<script src="training.js?v=202612282240"></script>   <!-- la pagina Training (cantiere 42): le carte, la ricerca, «Per te», gli allenamenti; i testi sono nell'archivio privato -->
-<script src="report.js?v=202612282240"></script>
-<script src="check.js?v=202612282240"></script>
-<script src="mappa.js?v=202612282240"></script>
-<script src="pagina-coach.js?v=202612282240"></script>   <!-- il coach dopo l'esito (cantiere 42): la chat e il promemoria «Ti eri detto…»: solo definizioni -->
-<script src="pagina-training.js?v=202612282240"></script>   <!-- la pagina Training (cantiere 42): per ora solo nell'anteprima; solo definizioni -->
-<script src="pagina-materiale.js?v=202612282240"></script>   <!-- la pagina «Materiale BSM» (Ignazio 23/12/2026): solo definizioni -->
-<script src="ebs.js?v=202612282240"></script>   <!-- l'EBS, il riepilogo mensile dei bonus: lettura e conti (Ignazio 26/12/2026) -->
-<script src="pagina-bonus.js?v=202612282240"></script>   <!-- la pagina «Bonus», da Esplora: solo definizioni -->
-<script src="pagina-dashboard.js?v=202612282240"></script>   <!-- pagina Dashboard: solo definizioni -->
-<script src="pagina-oggi.js?v=202612282240"></script>   <!-- v5: le pagine «Oggi» ed «Esplora» (nota 095): solo definizioni -->
-<script src="pagina-rotta.js?v=202612282240"></script>   <!-- «La rotta» (25/12/2026): la pagina «Oggi» come cruscotto; solo definizioni -->
-<script src="pagina-settimana-rotta.js?v=202612282240"></script>   <!-- «La rotta 2027» (28/12/2026): traguardo, settimana e «Da seguire» in Oggi; solo definizioni -->
-<script src="pagina-tecnica.js?v=202612282240"></script>   <!-- la tecnica della settimana in Oggi (28/12/2026); solo definizioni -->
-<script src="pagina-lista.js?v=202612282240"></script>   <!-- pagina Lista Nomi: solo definizioni -->
-<script src="pagina-claude.js?v=202612282240"></script>   <!-- «Esporta per Claude» e «Importa da Claude» in Oggi (26/12/2026): definizioni e un ascolto -->
-<script src="pagina-rubrica.js?v=202612282240"></script>   <!-- «Importa dalla rubrica» dal «+» della Lista (cantiere 30): solo definizioni -->
-<script src="pagina-vendite.js?v=202612282240"></script>   <!-- Vendite nella scheda contatto (cantiere 26): solo definizioni -->
-<script src="sharing.js?v=202612282240"></script>   <!-- Sharing (cantiere 40): il consiglio della prossima traccia, funzioni pure -->
-<script src="pagina-sharing.js?v=202612282240"></script>   <!-- Sharing nella scheda contatto (cantiere 40): solo definizioni -->
-<script src="libri.js?v=202612282240"></script>   <!-- I miei libri (cantiere 40): il diario di lettura dai Check, funzioni pure -->
-<script src="core.js?v=202612282240"></script>   <!-- Modulo Core N21 (cantiere 41): il foglio del mese, funzioni pure -->
-<script src="core-pdf.js?v=202612282240"></script>   <!-- Modulo Core in PDF (cantiere 41): il foglio A4 da stampare o condividere -->
-<script src="pagina-core.js?v=202612282240"></script>   <!-- pagina «Modulo Core» (cantiere 41): solo definizioni -->
-<script src="pagina-agenda.js?v=202612282240"></script>   <!-- MB Plan, l'Agenda (cantiere 41): solo definizioni e ascolti -->
-<script src="pagina-lista-rotta.js?v=202612282240"></script>   <!-- la Lista Nomi con la veste de «La rotta» (25/12/2026): solo definizioni -->
-<script src="pagina-agenda-rotta.js?v=202612282240"></script>   <!-- l'Agenda con la veste de «La rotta» (25/12/2026): solo definizioni -->
-<script src="pagina-giorno-rotta.js?v=202612282240"></script>   <!-- «Il mio giorno» con la veste de «La rotta» (25/12/2026): solo definizioni -->
-<script src="pagina-check-rotta.js?v=202612282240"></script>   <!-- le altre pagine del Check con la veste de «La rotta» (25/12/2026): solo definizioni -->
-<script src="pagina-scheda-rotta.js?v=202612282240"></script>   <!-- la scheda della persona con la veste de «La rotta» (25/12/2026): solo definizioni -->
-<script src="pagina-veste-rotta.js?v=202612282240"></script>   <!-- la veste de «La rotta» per tutte le altre pagine (25/12/2026): definizioni e un ascolto -->
-<script src="pagina-libri.js?v=202612282240"></script>   <!-- pagina «I miei libri» (cantiere 40): solo definizioni -->
-<script src="pagina-mappa.js?v=202612282240"></script>   <!-- pagina Mappa: solo definizioni -->
-<script src="admin.js?v=202612282240"></script>   <!-- pagina Admin: solo definizioni, partono quando l'Admin apre la tab -->
-<script src="avvisi.js?v=202612282240"></script>   <!-- avvisi push (cantiere 24): solo definizioni -->
-<script src="pagina-profilo.js?v=202612282240"></script>   <!-- pagina Profilo (cantiere 25): solo definizioni -->
-<script src="novita.js?v=202612282240"></script>   <!-- la versione dell'app (cantiere 28, nota 252): calcoli, solo definizioni -->
-<script src="pagina-novita.js?v=202612282240"></script>
-<script src="pagina-allinea.js?v=202612282240"></script>   <!-- i dispositivi allineati (Ignazio 25/12/2026): segni e azioni fatti altrove -->
-<script src="pagina-messaggi.js?v=202612282240"></script>   <!-- Messaggi dalla squadra (nota Admin 014): solo definizioni -->
-<script src="pagina-segnalazioni.js?v=202612282240"></script>   <!-- Admin › Segnalazioni (nota Admin 005): solo definizioni -->
-<script src="privacy.js?v=202612282240"></script>   <!-- informativa privacy (Partner 005): il testo e le funzioni pure -->
-<script src="pagina-privacy.js?v=202612282240"></script>   <!-- privacy: il foglio e la casella «accetto» -->
-<script src="benvenuto.js?v=202612282240"></script>   <!-- benvenuto per chi entra la prima volta (cantiere 32): testi, elenchi e funzioni pure -->
-<script src="pagina-benvenuto.js?v=202612282240"></script>   <!-- benvenuto (cantiere 32): le schermate, la cerchia ristretta e la riga «📲» in Dashboard -->   <!-- riga «Versione …» in fondo alle pagine e avviso di versione più recente (cantiere 28, nota 252) -->
+<script src="icone.js?v=202612290548"></script>   <!-- le icone a tratto (cantiere 34): mette nella pagina l'elenco dei disegni -->
+<script src="coda.js?v=202612290548"></script>
+<script src="lista.js?v=202612290548"></script>
+<script src="esporta.js?v=202612290548"></script>   <!-- Lista Nomi → file Excel per l'altro programma (MB Project → Lista Nomi): funzioni pure -->
+<script src="scarica-lista.js?v=202612290548"></script>   <!-- «Scarica la mia lista» (nota Admin 008): solo definizioni -->
+<script src="rubrica.js?v=202612290548"></script>   <!-- lettore della rubrica del telefono (cantiere 30): funzioni pure -->
+<script src="dashboard.js?v=202612290548"></script>
+<script src="perche.js?v=202612290548"></script>   <!-- «Perché?» (nota Pagine 048): l'elenco unico dei motivi brevi, funzioni pure; prima di agenda.js che lo usa -->
+<script src="agenda.js?v=202612290548"></script>
+<script src="segnala.js?v=202612290548"></script>   <!-- «Segnala» (nota Pagine 009): le regole pure del foglio delle segnalazioni -->
+<script src="spazi.js?v=202612290548"></script>   <!-- MB Plan, «Modello appuntamenti settimanale» (27/09): funzioni pure -->
+<script src="coach.js?v=202612290548"></script>   <!-- il coach che parla (cantiere 42): monta e recita la chat dopo un esito; i messaggi sono nell'archivio privato -->
+<script src="training.js?v=202612290548"></script>   <!-- la pagina Training (cantiere 42): le carte, la ricerca, «Per te», gli allenamenti; i testi sono nell'archivio privato -->
+<script src="report.js?v=202612290548"></script>
+<script src="check.js?v=202612290548"></script>
+<script src="mappa.js?v=202612290548"></script>
+<script src="pagina-coach.js?v=202612290548"></script>   <!-- il coach dopo l'esito (cantiere 42): la chat e il promemoria «Ti eri detto…»: solo definizioni -->
+<script src="pagina-training.js?v=202612290548"></script>   <!-- la pagina Training (cantiere 42): per ora solo nell'anteprima; solo definizioni -->
+<script src="pagina-materiale.js?v=202612290548"></script>   <!-- la pagina «Materiale BSM» (Ignazio 23/12/2026): solo definizioni -->
+<script src="ebs.js?v=202612290548"></script>   <!-- l'EBS, il riepilogo mensile dei bonus: lettura e conti (Ignazio 26/12/2026) -->
+<script src="pagina-bonus.js?v=202612290548"></script>   <!-- la pagina «Bonus», da Esplora: solo definizioni -->
+<script src="pagina-dashboard.js?v=202612290548"></script>   <!-- pagina Dashboard: solo definizioni -->
+<script src="pagina-oggi.js?v=202612290548"></script>   <!-- v5: le pagine «Oggi» ed «Esplora» (nota 095): solo definizioni -->
+<script src="pagina-rotta.js?v=202612290548"></script>   <!-- «La rotta» (25/12/2026): la pagina «Oggi» come cruscotto; solo definizioni -->
+<script src="pagina-settimana-rotta.js?v=202612290548"></script>   <!-- «La rotta 2027» (28/12/2026): traguardo, settimana e «Da seguire» in Oggi; solo definizioni -->
+<script src="pagina-tecnica.js?v=202612290548"></script>   <!-- la tecnica della settimana in Oggi (28/12/2026); solo definizioni -->
+<script src="pagina-lista.js?v=202612290548"></script>   <!-- pagina Lista Nomi: solo definizioni -->
+<script src="pagina-claude.js?v=202612290548"></script>   <!-- «Esporta per Claude» e «Importa da Claude» in Oggi (26/12/2026): definizioni e un ascolto -->
+<script src="pagina-rubrica.js?v=202612290548"></script>   <!-- «Importa dalla rubrica» dal «+» della Lista (cantiere 30): solo definizioni -->
+<script src="pagina-vendite.js?v=202612290548"></script>   <!-- Vendite nella scheda contatto (cantiere 26): solo definizioni -->
+<script src="sharing.js?v=202612290548"></script>   <!-- Sharing (cantiere 40): il consiglio della prossima traccia, funzioni pure -->
+<script src="pagina-sharing.js?v=202612290548"></script>   <!-- Sharing nella scheda contatto (cantiere 40): solo definizioni -->
+<script src="libri.js?v=202612290548"></script>   <!-- I miei libri (cantiere 40): il diario di lettura dai Check, funzioni pure -->
+<script src="core.js?v=202612290548"></script>   <!-- Modulo Core N21 (cantiere 41): il foglio del mese, funzioni pure -->
+<script src="core-pdf.js?v=202612290548"></script>   <!-- Modulo Core in PDF (cantiere 41): il foglio A4 da stampare o condividere -->
+<script src="pagina-core.js?v=202612290548"></script>   <!-- pagina «Modulo Core» (cantiere 41): solo definizioni -->
+<script src="pagina-agenda.js?v=202612290548"></script>   <!-- MB Plan, l'Agenda (cantiere 41): solo definizioni e ascolti -->
+<script src="pagina-lista-rotta.js?v=202612290548"></script>   <!-- la Lista Nomi con la veste de «La rotta» (25/12/2026): solo definizioni -->
+<script src="pagina-agenda-rotta.js?v=202612290548"></script>   <!-- l'Agenda con la veste de «La rotta» (25/12/2026): solo definizioni -->
+<script src="pagina-giorno-rotta.js?v=202612290548"></script>   <!-- «Il mio giorno» con la veste de «La rotta» (25/12/2026): solo definizioni -->
+<script src="pagina-check-rotta.js?v=202612290548"></script>   <!-- le altre pagine del Check con la veste de «La rotta» (25/12/2026): solo definizioni -->
+<script src="pagina-scheda-rotta.js?v=202612290548"></script>   <!-- la scheda della persona con la veste de «La rotta» (25/12/2026): solo definizioni -->
+<script src="pagina-veste-rotta.js?v=202612290548"></script>   <!-- la veste de «La rotta» per tutte le altre pagine (25/12/2026): definizioni e un ascolto -->
+<script src="pagina-libri.js?v=202612290548"></script>   <!-- pagina «I miei libri» (cantiere 40): solo definizioni -->
+<script src="pagina-mappa.js?v=202612290548"></script>   <!-- pagina Mappa: solo definizioni -->
+<script src="admin.js?v=202612290548"></script>   <!-- pagina Admin: solo definizioni, partono quando l'Admin apre la tab -->
+<script src="avvisi.js?v=202612290548"></script>   <!-- avvisi push (cantiere 24): solo definizioni -->
+<script src="pagina-profilo.js?v=202612290548"></script>   <!-- pagina Profilo (cantiere 25): solo definizioni -->
+<script src="novita.js?v=202612290548"></script>   <!-- la versione dell'app (cantiere 28, nota 252): calcoli, solo definizioni -->
+<script src="pagina-novita.js?v=202612290548"></script>
+<script src="pagina-allinea.js?v=202612290548"></script>   <!-- i dispositivi allineati (Ignazio 25/12/2026): segni e azioni fatti altrove -->
+<script src="pagina-messaggi.js?v=202612290548"></script>   <!-- Messaggi dalla squadra (nota Admin 014): solo definizioni -->
+<script src="pagina-segnalazioni.js?v=202612290548"></script>   <!-- Admin › Segnalazioni (nota Admin 005): solo definizioni -->
+<script src="privacy.js?v=202612290548"></script>   <!-- informativa privacy (Partner 005): il testo e le funzioni pure -->
+<script src="pagina-privacy.js?v=202612290548"></script>   <!-- privacy: il foglio e la casella «accetto» -->
+<script src="benvenuto.js?v=202612290548"></script>   <!-- benvenuto per chi entra la prima volta (cantiere 32): testi, elenchi e funzioni pure -->
+<script src="pagina-benvenuto.js?v=202612290548"></script>   <!-- benvenuto (cantiere 32): le schermate, la cerchia ristretta e la riga «📲» in Dashboard -->   <!-- riga «Versione …» in fondo alle pagine e avviso di versione più recente (cantiere 28, nota 252) -->
 <script>
-const APP_VERSION = '2026.12.28 · 22:40';
+const APP_VERSION = '2026.12.29 · 05:48';
 
 // Mai togliere dalla pagina un campo con la tastiera aperta (21/09, iPad di Fiammetta e di Ignazio: scelto il nome nel «Nuovo appuntamento»
 // il foglio si ridisegnava buttando via il campo, la tastiera si chiudeva male e la barra in basso restava a metà schermo fino allo standby).
@@ -6762,6 +6768,7 @@ function collegaTornaInDashboard() {
   if (b) b.onclick = () => {
     const da = RP.da;
     RP.da = null;
+    if (da && da.oggi) { ST.tab = 'oggi'; LS.ritorno = null; mostraTab(); window.scrollTo(0, 0); return; }   // aperta da «Quanto resta a te» in Oggi
     if (da) { LS.apriSezione = 'vendite'; return apriContattoDa(da.contattoId, da.ritorno); }
     ST.tab = typeof veste5 === 'function' && veste5() ? 'esplora' : 'oggi'; mostraTab(); window.scrollTo(0, 0);   // v5: il Report si apre da Esplora
   };

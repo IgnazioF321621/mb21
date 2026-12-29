@@ -26,7 +26,7 @@ prova('il traguardo: quanto manca, la data del file, mai uno zero al posto di un
 });
 prova('le quattro righe: fatti, obiettivo e quanti ne restano', () => {
   assert.deepEqual(D.righeSettimana(SETT()).map(r => [r.nome, r.v, r.t, r.sotto, r.resta]), [['Contatti provati', 9, 15, '6 hanno risposto', 'ne restano 6'], ['Piani fatti', 1, 2, '', 'ne resta 1'],
-    ['Colloqui con i partner', 3, 3, '', 'obiettivo raggiunto'], ['Clienti sentiti', 7, 5, '', '2 in più']]);
+    ['Colloqui con i partner', 3, 3, '', 'obiettivo raggiunto'], ['Clienti da sentire', 7, 5, '', '2 in più']]);
   assert.equal(D.righeSettimana(SETT({ conti: { contatti: 1, risposto: 1 } }))[0].sotto, '1 ha risposto');
 });
 prova('nuovi iscritti: un passo solo, in ordine; le date sono un\'indicazione e passate spariscono; il secondo ordine «non ancora noto»', () => {
@@ -70,7 +70,7 @@ async function mondo({ sett = SETT(), offline = false, altro = false, memoria = 
     nuovoInAvvio: () => false, percorsoDash: () => null, elencoDiOggi: () => righe, elencoVoci: x => x.join(', '), dashboardTesta: () => '', rigaTelefonoHtml: () => '', percheHtml: () => '', cerchiettoProfilo: () => '',
     versione: () => '', TRAINING_VISIBILE: true, numeroDaChiamare: t => (t && t.startsWith('+') ? t : null), copiatoDi: () => null, mostraToast: t => vai.push(['avviso', t]), vaiLV: (v, x) => vai.push(['lv', v, x || null]),
     apriObiettivi: () => vai.push(['obiettivi']), foglioSegnala() {}, mostraTab: async () => vai.push(['tab', ctx.ST.tab]), apriContattoDa: (id, r) => vai.push(['scheda', id, r]),
-    sceltaDa: async (t, voci) => { vai.push(['scelta', t, voci.length]); return voci[1]; }, caricaOggi: async q => { vai.push(['ricarica', q]); return ctx.esitoRicarica; }, SCRITTURE: { ultima: 0 }, RIO: { futuri: [] }, sottoOggi: x => x.targhetta || '', allineaAspetta: () => !!ctx.dito,
+    sceltaDa: async (t, voci) => { vai.push(['scelta', t, voci.length]); return voci[1]; }, caricaOggi: async q => { vai.push(['ricarica', q]); return ctx.esitoRicarica; }, SCRITTURE: { ultima: 0 }, sottoOggi: x => x.targhetta || '', allineaAspetta: () => !!ctx.dito,
     supa: { rpc: (n, p) => ({ n, p }) }, dbq: async (cosa, r) => { scritte.push(r); return sett instanceof Error ? { data: null, error: sett } : { data: sett, error: null }; },
     window: { scrollTo() {} }, document: { visibilityState: 'visible', getElementById: id => app.getElementById(id), querySelector: () => null } };
   vm.createContext(ctx);
@@ -144,12 +144,18 @@ prova('chi c\'è dentro alle quattro righe: le stesse regole dei conti del datab
   assert.deepEqual(['contatti', 'piani', 'colloqui', 'clienti'].map(k => chi(v(k).fissati)), [[], ['q3'], ['t8'], []]);
   // il foglio: quattro elenchi diversi; il riordino sta solo tra i clienti
   const W = await mondo({ rio: [riga('R', 'Cliente', { contatto_id: 'cR' })], coda: [riga('A', 'Prospect'), riga('B', 'Partner')] });
-  W.ctx.RIO.futuri = [{ contatto_id: 'cR', inizio: '2027-01-10T09:00:00Z', contatti: { nome: 'Persona R' } }, { contatto_id: 'cS', inizio: '2027-01-12T09:00:00Z', prodotto: 'Prodotto finto', contatti: { nome: 'Persona S' } }];
-  const g = k => piano(W.ctx.stElenchi(k, dati, W.ctx.ST7.dati)).map(([t, voci]) => [t, voci.map(x => x.nome)]);
+  const tel = (c, inizio, x) => ({ contatto_id: c, inizio, esito: null, note: 'Riordino · Prodotto finto', contatti: { nome: 'Persona ' + c }, ...x });   // oggi = 18/12: i 90 giorni finiscono il 18/3
+  const P = [tel('cR', '2027-01-10T09:00:00Z'), tel('cT', '2027-03-18T09:00:00Z', { esito: 'Riordino', note: null }), tel('cS', '2027-01-12T09:00:00Z', { note: null }), tel('cU', '2027-03-19T09:00:00Z'), tel('cS', '2027-05-01T09:00:00Z'), tel('cV', '2027-06-01T09:00:00Z'), tel('cZ', '2027-07-01T09:00:00Z')];
+  const g = k => piano(W.ctx.stElenchi(k, dati, W.ctx.ST7.dati, P)).map(([t, voci]) => [t, voci.map(x => x.nome)]);
   assert.deepEqual(g('contatti'), [['Già contati questa settimana', ['Finto p1', 'Finto p2']], ['Da sentire oggi', ['Persona A']]]);
   assert.deepEqual(g('piani'), [['Già contati questa settimana', ['Finto q1']], ['In agenda questa settimana', ['Finto q3']]]);
   assert.deepEqual(g('colloqui'), [['Già contati questa settimana', ['Finto t1']], ['In agenda questa settimana', ['Finto t8']], ['Partner da seguire', ['Uno Finto1', 'Uno Finto2', 'Uno Finto3', 'Uno Finto4']]]);
-  assert.deepEqual(g('clienti'), [['Già contati questa settimana', ['Finto c1']], ['Riordini da sentire oggi', ['Persona R']], ['Prossimi riordini', ['Persona S']]]);
+  // clienti: da oggi ai 90 giorni in ordine di data, una volta sola; se sono meno di 5 si arriva a 5; in fondo i già sentiti
+  assert.deepEqual(g('clienti'), [['In agenda nei prossimi 90 giorni', ['Persona R', 'Persona cS', 'Persona cT']], ['In agenda più avanti', ['Persona cU', 'Persona cV']], ['Già sentiti questa settimana', ['Finto c1']]]);
+  assert.deepEqual(piano(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, P)[0][1].map(x => x.sotto)), ['oggi · Riordino', '12/01/2027 · telefonata', '18/03/2027 · Riordino']);
+  assert.match(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, null)[0][2], /ora non si leggono/); assert.equal(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, null)[0][1].length, 1);
+  assert.match(W.ctx.stElenchi('clienti', dati, W.ctx.ST7.dati, null)[1][2], /prossimi ora non si leggono/);   // un nome solo non deve sembrare l'elenco completo
+  const sei = D.clientiDaSentire([1, 2, 3, 4, 5, 6].map(n => ({ contatto: 'x' + n, giorno: '2027-01-0' + n })), '2027-03-18'); assert.deepEqual([sei.vicini.length, sei.poi.length], [6, 0]);
   assert.match(W.ctx.stElenchi('piani', null, W.ctx.ST7.dati)[0][2], /ora non si leggono/);   // senza rete non dice «nessuno»
   assert.equal((W.app.innerHTML.match(/data-st-riga=/g) || []).length, 4); assert.doesNotMatch(W.app.innerHTML.split('rt-sett')[1].split('rt-seg')[0], /data-o5/);
 });
@@ -200,5 +206,47 @@ prova('la migrazione: solo aggiunte, permessi chiusi, regole del brief', () => {
   assert.equal((s.match(/<> 'Archiviato' and c\.eliminato_il is null as viva/g) || []).length, 2); assert.equal((s.match(/k\.id is not null or k\.schede = 0/g) || []).length, 2);   // mai una scheda archiviata
   assert.match(DASH, /typeof caricaSettimana === 'function' \? caricaSettimana\(oggi\) : null/);
   assert.match(IDX, /<script src="pagina-rotta\.js[^\n]*\n<script src="pagina-settimana-rotta\.js\?v=\d{12}"><\/script>/);
+});
+// ── Piano vendite (Ignazio 28/12/2026): il mese e i 5 clienti ──
+const SQLC = leggi('supabase/migrations/' + fs.readdirSync(path.join(__dirname, '..', '..', 'supabase', 'migrations')).find(f => f.endsWith('_clienti_settimana.sql')));
+prova('i 5 clienti: ognuno con il motivo in parole; mai più di 5; chi è già sentito toglie un posto; senza dati lo dice', () => {
+  const x = (motivo, giorno, cosa) => ({ contatto_id: motivo, nome: motivo, motivo, giorno, cosa }), frasi = (l, o) => D.clientiProposti(l, { quanti: 5, sentiti: 0, oggi: OGGI, ...o }).map(v => v.sotto);
+  assert.deepEqual(frasi([x('riordino', '2026-12-30', 'Filtro finto'), x('riordino', '2026-12-08', 'Filtro finto'), x('comeva', '2026-11-24', 'Filtro finto'), x('linea', null, 'eSpring'), x('silenzio', '2026-08-10')]),
+    ['Il riordino è tra 12 giorni: Filtro finto.', 'Il riordino era previsto 10 giorni fa: Filtro finto.', 'Ha il prodotto da 24 giorni: «Come ti trovi?»', 'Ha solo eSpring: possibile un secondo prodotto.', 'Non vi sentite da 4 mesi.']);
+  assert.deepEqual(frasi([x('silenzio', null), x('silenzio', '2023-12-01'), x('interesse', null, 'eSpring'), x('nopiano', '2026-06-15'), x('riordino', '2026-12-19', 'Filtro finto')]),
+    ['Nessun contatto segnato finora.', 'Non vi sentite da 3 anni.', 'Non è ancora cliente. Interesse segnato nella scheda: eSpring.', 'Ha detto no al Piano 6 mesi fa: possibile proporre un prodotto.', 'Il riordino è domani: Filtro finto.']);
+  const sei = Array(6).fill(x('linea', null, 'Home')); assert.deepEqual([[5, 0], [8, 0], [3, 0], [5, 2], [5, 7]].map(([quanti, sentiti]) => frasi(sei, { quanti, sentiti }).length), [5, 5, 3, 3, 0]);
+});
+prova('i 5 clienti nel foglio: tre tasti per persona, i messi da parte si rimettono; per un altro account niente tasti', async () => {
+  const p = { voci: [{ contatto_id: 'k1', nome: 'Finta Uno', motivo: 'linea', cosa: 'Home', giorno: null }], da_parte: [{ contatto_id: 'k2', nome: 'Finta Due', fino: '2027-01-17' }, { contatto_id: 'k3', nome: 'Finta Tre', fino: null }] };
+  const W = await mondo(); W.ctx.ST7.dati.conti.clienti = 0; const h = W.ctx.stPropostiHtml(p);
+  assert.match(h, /Ancora da sentire questa settimana/); assert.equal((h.match(/data-st-via="(altro|avanti|togli)" data-chi="k1"/g) || []).length, 3); assert.equal((h.match(/data-st-via="rimetti"/g) || []).length, 2);
+  assert.match(h, /Torna dal 17\/01\/2027/); assert.match(h, /Tolto dalle proposte/); assert.match(W.ctx.stPropostiHtml(null), /ora non si leggono/); assert.match(W.ctx.stPropostiHtml({ voci: [] }), /Nessun altro da proporre/);
+  assert.deepEqual(['altro', 'avanti', 'togli'].map(k => vm.runInContext(`ST_DA_PARTE.${k}[1]()`, W.ctx)), ['2026-12-21', '2027-01-17', null]);
+  assert.doesNotMatch((await mondo({ altro: true })).ctx.stPropostiHtml(p), /data-st-via/);
+});
+prova('le vendite del mese: lo stesso numero della pagina Vendite, solo sul proprio account; senza obiettivo si propone di sceglierlo', async () => {
+  const W = await mondo(); assert.match(W.testo(), /Le vendite di dicembre Quanto resta a te ora non si legge/);   // mai uno zero al posto di un dato che manca
+  const con = v => { W.ctx.ST7.vendite = v; W.ctx.disegnaOggiV5(); return W.testo(); };
+  assert.match(con({ resta: 180.4, su: 240 }), /Cambia obiettivo › Quanto resta a te 180,4 € su 240 € sconti già tolti mancano 59,6 €/);
+  assert.match(con({ resta: 320, su: 240 }), /obiettivo raggiunto/); assert.match(con({ resta: 0, su: null }), /Scegli obiettivo › Quanto resta a te 0 € sconti già tolti Da seguire/); assert.match(con({ resta: -20, su: 240 }), /-20 € su 240 € sconti già tolti mancano 260 €/);
+  const righe = [{ data: '2026-12-02', conta_il: '2026-12-02', provvigione: 50, guadagno_netto: 40.5 }, { data: '2026-12-10', conta_il: null, consegna: '2027-03-01', provvigione: 50, guadagno_netto: 10 }], chieste = [];
+  const q = (t, data) => { const c = { select: () => c, eq: (k, v) => (chieste.push([t, k, v]), c), gte: () => c, lt: () => c, maybeSingle: () => c, data, error: null }; return c; };
+  W.ctx.supa.from = t => q(t, t === 'vendite_conti' ? righe : { rimasti_mese: 240 }); W.ctx.dbq = async (_, r) => r;
+  await W.ctx.stCaricaVendite('io', OGGI); assert.deepEqual(piano(W.ctx.ST7.vendite), { resta: 50.5, su: 240 }); assert.equal(L.provvigioniMese(righe, '2026-12-01').totali.netto, 50.5);
+  assert.ok(chieste.every(x => x[1] === 'user_id' && x[2] === 'io'));
+  assert.doesNotMatch((await mondo({ altro: true })).testo(), /Le vendite di/);
+  assert.equal(W.ctx.stMio(), true); assert.equal((await mondo({ sett: { obiettivi: null } })).ctx.stMio(), false);
+});
+prova('lo sconto che toglie più di un quarto della provvigione si vede; un quarto giusto no; pagata sul sito mai', () => {
+  const k = (netto, costo = 200) => ({ costo, provvigione: 40, netto });
+  assert.deepEqual([L.scontoAlto(k(29), 11), L.scontoAlto(k(30), 10), L.scontoAlto(k(-5), 45), L.scontoAlto(k(10), 0), L.scontoAlto(k(10, null), 30), L.scontoAlto(null, 30), L.scontoAlto(k(-40), 3)], [true, false, true, false, false, false, false]);
+  assert.match(leggi('pagina-vendite.js'), /scontoAlto\(k, s0\) && typeof stMio === 'function' && stMio\(\)/);
+});
+prova('la migrazione dei clienti: solo aggiunte, permessi chiusi, niente vendita a chi è delicato', () => {
+  const s = SQLC.replace(/--[^\n]*/g, '');
+  assert.doesNotMatch(s, /\b(alter table public\.(?!clienti_da_parte|obiettivi_settimana)|drop |update public|delete from|create or replace|security definer|create trigger)/i);
+  assert.match(s, /enable row level security/); assert.match(s, /revoke execute on function public\.clienti_settimana\(uuid\) from public, anon/); assert.match(s, /revoke all on public\.clienti_da_parte from public, anon/);
+  for (const m of ['riordino', 'linea', 'interesse', 'nopiano']) assert.match(s, new RegExp(`'${m}'[\\s\\S]*?not l\\.delicato`));
 });
 (async () => { for (const [nome, fn] of coda) { await fn(); ok++; console.log('OK  ' + nome); } console.log(`\n${ok} prove superate`); })().catch(e => { console.error(e); process.exit(1); });
