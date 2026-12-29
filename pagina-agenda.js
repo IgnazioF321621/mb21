@@ -88,10 +88,11 @@ async function caricaAgendaLetture() {
   const coseDa = griglia0 < AG.settimana[0] ? griglia0 : AG.settimana[0], coseA = griglia1 > AG.settimana[6] ? griglia1 : AG.settimana[6];
   AG.lettiDa = null;   // nota 184: i giorni letti (appuntamenti, spazi, ricevuti), [lettiDa, lettiA): si scrivono a lettura finita
   PRE.dati = null;
+  const di = chiGuardo();
   if (!vediTutti()) try {
     const { data, error } = await dbq('Agenda in una lettura', supa.rpc('apri_agenda', { p_utente: visto().id, p_giorno: AG.giorno, p_da: da, p_a: a,
       p_cose_da: coseDa, p_cose_a: coseA, p_limite: limite, p_spazi: vediSpazi(), p_oggi: oggi }));
-    if (!error && data && typeof data === 'object' && Array.isArray(data.appuntamenti)) PRE.dati = data;
+    if (!error && data && typeof data === 'object' && Array.isArray(data.appuntamenti) && di === chiGuardo()) PRE.dati = data;
   } catch (e) { PRE.dati = null; }
   const richieste = [
     letta('appuntamenti', 'agenda appuntamenti', () => supa.from('azioni').select(CAMPI_AZIONE).in('user_id', ids).neq('tipo_azione', 'Contatto').gte('inizio', da).lt('inizio', a)),
@@ -117,7 +118,7 @@ async function caricaAgendaLetture() {
   // gli spazi della settimana preparati prima («Modello appuntamenti settimanale», 27/09): solo l'Admin, per ora
   const spazi = vediSpazi() ? letta('spazi', 'spazi', () => supa.from('spazi').select('*').eq('user_id', visto().id).gte('inizio', da).lt('inizio', a).order('inizio')) : null;
   // gli impegni ricevuti da altri (nota 027): mai con «Tutti»; se la funzione non c'è ancora o non risponde, l'Agenda si apre senza di loro
-  const ricevuti = vediTutti() ? null : letta('ricevuti', 'impegni ricevuti', () => supa.rpc('impegni_ricevuti', { p_da: da, p_a: a }));
+  const ricevuti = vediTutti() ? null : guardoAltri() ? dbq('impegni ricevuti', chiediRicevuti(da, a)) : letta('ricevuti', 'impegni ricevuti', () => chiediRicevuti(da, a));   // apri_agenda dà quelli di chi è entrato
   const [cd, sp, vc, rc] = await Promise.all([cose, spazi, vecchie, ricevuti, caricaFrontali(), caricaCoachYes(), AG.giorno === oggi ? caricaCompleanni(oggi) : null]);   // nota 001: chi ha una nota Coach Yes, letto una volta ogni 15 minuti; L10: i compleanni di oggi, una volta al giorno
   AG.cosePiuVecchie = !!(vc && !vc.error && vc.count > 0);
   AG.spazi = sp && !sp.error ? sp.data : [];   // se la lettura non riesce, MB Plan si apre lo stesso, senza spazi
@@ -242,7 +243,7 @@ function collegaCompleanni() {
     card.querySelectorAll('.contatta a:not(.spento)').forEach(a => { a.onclick = () => {
       segnaCompleannoScritto(id, giorno);
       const r = ((AG.compleanni && AG.compleanni.righe) || []).find(x => x.id === id);
-      if (r) setTimeout(() => { if (card.isConnected) { card.outerHTML = compleannoHtml(r, true); collegaCompleanni(); } }, 400);   // dopo che il telefono ha aperto il messaggio
+      if (r && !guardoUno()) setTimeout(() => { if (card.isConnected) { card.outerHTML = compleannoHtml(r, true); collegaCompleanni(); } }, 400);   // dopo che il telefono ha aperto il messaggio
     }; });
   });
 }
@@ -908,7 +909,7 @@ async function caricaIntervallo(da, a) {
   AG.lunghe = [...visti.values()].filter(x => !A.eRichiamo(x));   // nota 098: i «Richiamare» non sono impegni dell'Agenda (stanno nei Contatti del giorno)
   // nota 195: gli impegni ricevuti dell'anno, per i pallini (una lettura, solo quando si apre l'Anno; mai con «Tutti»)
   AG.ricevutiAnno = [];
-  if (!vediTutti()) { const rc = await dbq('impegni ricevuti dell\'anno', supa.rpc('impegni_ricevuti', { p_da: isoDa, p_a: isoA })); if (!rc.error && Array.isArray(rc.data)) AG.ricevutiAnno = rc.data; }
+  if (!vediTutti()) { const rc = await dbq('impegni ricevuti dell\'anno', chiediRicevuti(isoDa, isoA)); if (!rc.error && Array.isArray(rc.data)) AG.ricevutiAnno = rc.data; }
   // le cose da fare aperte dell'intervallo, per il cerchietto verde dei mesi piccoli (23/09)
   AG.coseLunghe = [];
   if (!vediTutti()) {
@@ -3029,6 +3030,7 @@ function ricevutiComeBlocchi(g) {
 const ricevutoDaChiave = k => (AG.ricevuti || []).find(r => MB21Agenda.chiaveRicevuto(r) === k);
 // la risposta di chi riceve (visto, ci sono / non ci sono): una riga sola per persona e impegno, si riscrive intera
 async function rispondiImpegno(r, risposta) {
+  if (guardoUno()) return risposta ? !mentreGuardo() : true;   // né la risposta né il «visto» al suo posto
   const adesso = new Date().toISOString();
   const riga = { origine: r.origine, impegno_id: r.id, utente_id: visto().id, visto_il: r.visto_il || adesso, risposta: risposta || r.risposta || null, risposto_il: risposta ? adesso : null };
   const { error } = await dbq('risposta impegno', supa.from('impegni_risposte').upsert(riga, { onConflict: 'origine,impegno_id,utente_id' }));
@@ -3105,6 +3107,7 @@ function ospitiHtml(r) {
 }
 function collegaOspiti(el, r, ridisegna) {
   const salva = async lista => {
+    if (mentreGuardo()) return;
     const prima = r.ospiti;
     r.ospiti = lista;
     const { error } = await dbq('salva ospiti', supa.from('impegni_risposte').update({ ospiti: lista }).eq('origine', r.origine).eq('impegno_id', r.id).eq('utente_id', visto().id));
@@ -3721,7 +3724,7 @@ async function impegniDelGiorno(g) {
     dbq('contatti del giorno', supa.from('azioni').select(CAMPI_AZIONE).in('user_id', ids).eq('tipo_azione', 'Contatto')
       .or(`and(data_scelta.gte."${da}",data_scelta.lt."${a}"),and(data_scelta.is.null,completata.eq.false,inizio.gte."${da}",inizio.lt."${a}")`)),
     vediSpazi() ? dbq('spazi del giorno', supa.from('spazi').select('*').eq('user_id', visto().id).gte('inizio', da).lt('inizio', a).order('inizio')) : null,
-    vediTutti() ? null : dbq('impegni ricevuti del giorno', supa.rpc('impegni_ricevuti', { p_da: da, p_a: a })),
+    vediTutti() ? null : dbq('impegni ricevuti del giorno', chiediRicevuti(da, a)),
   ]);
   if ([app1, ric].some(r => !r || r.error)) return null;
   const azioni = A.azioniAgenda([...app1.data, ...ric.data]);
@@ -3848,7 +3851,7 @@ async function preparaSettimana(giorniScelti) {
   await leggiVoci();
   const lun = settimana[S.SDS.giorno];
   const sds = () => (sdsMia && !st.sdsVia && S.sdsDaMettere(settimana, esistenti, oggi) ? [{ tipo: 'SdS/OPEN', giorno: lun, ora: S.SDS.ora, durata: S.SDS.durata }] : []);
-  const ricevutiDi = g => (visto().id === ST.utente.id ? A.ricevutiComeEventi(AG.ricevuti, g, visto().id) : []);   // nota 049: le serate ricevute occupano l'ora
+  const ricevutiDi = g => A.ricevutiComeEventi(AG.ricevuti, g, visto().id);   // nota 049: le serate ricevute occupano l'ora
   const velo = document.createElement('div');
   velo.className = 'velo';
   document.body.appendChild(velo);

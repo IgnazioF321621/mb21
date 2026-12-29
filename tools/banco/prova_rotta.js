@@ -54,7 +54,7 @@ function mondo({ obiettivi = [OB], righe = elenco(), offline = false, ora = 10, 
     localStorage: { getItem: k => memoria[k] || null, setItem: (k, v) => { memoria[k] = v; } },
     ST: { tab: 'oggi', oggi: OGGI, stato: { contatti_al_giorno: 5 }, risultato: { coda: [] }, offline, utente: { id: 'io' } }, LV: { vista: 'home' }, LS: {}, AVV: {}, PS: { persone: [] },
     DS: { dati: dati ? { giorni: 7, obiettiviMancanti: mancanti, ultimoCheck: null } : null, checkMesi: [{ mese: '2026-12-01', pm: 2, contatti: 31 }], obiettivi }, CK: { giorni: null },
-    visto: () => ({ id: 'io', partner_id: 'P1' }), guardoAltri: () => altro, vediTutti: () => false, eAdmin: () => false, oraRoma: () => ora, ORA_CHECK: 20, dataEstesa: () => 'venerdì 25 dicembre',
+    visto: () => ({ id: 'io', partner_id: 'P1' }), guardoAltri: () => altro, guardoUno: () => altro, mentreGuardo: () => altro, chiediRicevuti: () => ({ data: [], error: null }), vediTutti: () => false, eAdmin: () => false, oraRoma: () => ora, ORA_CHECK: 20, dataEstesa: () => 'venerdì 25 dicembre',
     nuovoInAvvio: () => false, percorsoDash: () => null, elencoDiOggi: () => righe, elencoVoci: x => x.join(', '), dashboardTesta: (a, b) => `<i id="testa-${a}-${b}"></i>`, rigaTelefonoHtml: () => '', percheHtml: () => '', cerchiettoProfilo: () => '',
     versione: () => '', TRAINING_VISIBILE: true, numeroDaChiamare: t => (t && t.startsWith('+') ? t : null), copiatoDi: () => null, mostraToast: (t, annulla) => vai.push(['avviso', t, annulla]), vaiLV: (v, x) => vai.push(['lv', v, x || null]),
     apriObiettivi: () => vai.push(['obiettivi']), foglioSegnala() {}, mostraTab: async () => vai.push(['tab', ctx.ST.tab]), scegliAggiungi: () => vai.push(['aggiungi']), nuovoAppuntamento: async o => { vai.push(['appuntamento', o]); return null; },
@@ -93,7 +93,7 @@ prova('i tocchi: scheda, contatti di oggi, nome nuovo, appuntamento, obiettivo t
   assert.deepEqual(piano(W.vai), [['lv', 'persona', { persona: 'coda|H' }], ['lv', 'oggi', null], ['appuntamento', { resta: true }]]);
   W.app.clic('[data-rt="nome"]'); assert.deepEqual(piano(W.vai[3]), ['tab', 'lista']);
 });
-prova('senza obiettivi: il primo passo è sceglierli; senza rete, da un altro partner e a elenco vuoto frasi chiare, niente azioni che non si possono fare', () => {
+prova('senza obiettivi: il primo passo è sceglierli; senza rete, e a elenco vuoto frasi chiare, niente azioni che non si possono fare', () => {
   const N = mondo({ obiettivi: [], mancanti: true });
   assert.match(N.testo(), /Scegliere gli obiettivi del mese/); assert.match(N.testo(), /Piani nel mese/);
   N.app.clic('[data-rt="obiettivi"]'); assert.deepEqual(piano(N.vai), [['obiettivi']]);
@@ -101,7 +101,7 @@ prova('senza obiettivi: il primo passo è sceglierli; senza rete, da un altro pa
   assert.match(O.testo(), /I numeri del mese ora non si leggono/); assert.doesNotMatch(O.testo(), /Nuovo nome/); assert.doesNotMatch(O.testo(), /undefined|NaN|null/);
   const V = mondo({ righe: D.elencoOggi([], [], [], [], [], []) });
   assert.match(V.testo(), /Oggi nessuno da sentire/); assert.match(V.testo(), /Aggiungi un nome/);
-  assert.doesNotMatch(mondo({ righe: D.elencoOggi([], [], [], [], [], []), altro: true }).testo(), /Aggiungi un nome/);
+  assert.match(mondo({ righe: D.elencoOggi([], [], [], [], [], []), altro: true }).testo(), /Aggiungi un nome/);   // guardando un altro, come sul suo telefono (29/12/2026)
 });
 prova('«Incontri» (controllo del 25/12): il prossimo anche se ricevuto; mai «finiti per oggi» se il conto non è pieno; «all\'8», «all\'11»', () => {
   const W = mondo(), O = W.ctx.O5, fra = h => new Date(Date.now() + h * 3600000).toISOString();

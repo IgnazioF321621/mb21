@@ -20,9 +20,9 @@ function dentroCerchio(u) {
   return u && u.foto ? `<img src="${esc(u.foto)}" alt="">` : esc(inizialiDi(u));
 }
 
-// Cerchietto in alto a destra in Dashboard
+// Cerchietto in alto a destra in Dashboard: di chi si guarda, come la pagina che apre
 function cerchiettoProfilo() {
-  return `<button class="cerchio" id="ds-profilo" aria-label="Profilo">${dentroCerchio(ST.utente)}</button>`;
+  return `<button class="cerchio" id="ds-profilo" aria-label="Profilo">${dentroCerchio(visto())}</button>`;
 }
 
 // Il Profilo di un altro partner, scelto nel Partner Select (nota 070): solo da guardare. Nome, foto, telefono, contatti al giorno e le sue targhette

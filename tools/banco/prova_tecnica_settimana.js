@@ -24,20 +24,21 @@ prova('quale settimana: cambia il lunedì, la domenica chiede, il lunedì ricord
 function mondo({ oggi = '2026-12-28', righe = RIGHE(), altro = false, memoria = {}, errore = false, io = 'io' } = {}) {
   const letture = [], ctx = { console, JSON, Object, Set, Date, Array, String, memoria, ST: { oggi }, MB21Dashboard: D, MB21Coda: { oggiRoma: () => oggi }, segni: {},
     localStorage: { getItem: k => memoria[k] || null, setItem: (k, v) => { memoria[k] = v; }, removeItem: k => { delete memoria[k]; } },
-    guardoAltri: () => altro, vediTutti: () => false, visto: () => ({ id: io }), segniDi: () => ctx.segni, esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), ic: n => `[${n}]`, dbq: async (c, p) => p,
+    guardoAltri: () => altro, guardoUno: () => altro, mentreGuardo: () => altro, vediTutti: () => false, visto: () => ({ id: io }), segniDi: () => ctx.segni, esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), ic: n => `[${n}]`, dbq: async (c, p) => p,
     supa: { from: t => { letture.push(t); const c = { select: () => c, eq: () => c, order: () => c, limit: () => c, in: (k, v) => { c.ids = v; return c; },
       then: (si, no) => Promise.resolve(errore ? { error: true } : { data: t === 'n21_plat' ? c.ids.map(id => ({ id, titolo: 'T ' + id })) : righe, error: null }).then(si, no) }; return c; } } };
   vm.createContext(ctx); vm.runInContext(leggi('pagina-tecnica.js'), ctx);
   return { ctx, letture, memoria, riga: () => ctx.tcRigaHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() };
 }
-prova('la riga: la tecnica, la domanda della domenica, il ricordo del lunedì; senza righe, o guardando un altro, niente', async () => {
+prova('la riga: la tecnica, la domanda della domenica, il ricordo del lunedì; senza righe niente; guardando un altro la sua, e sul telefono non resta', async () => {
   const r = async o => { const W = mondo(o); await W.ctx.caricaTecnica('io', true, true); return [W.riga(), W.ctx.tcVoceHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()]; };
   assert.deepEqual(await r(), ['Questa settimana Tecnica 1 ›', '']);
   assert.deepEqual(await r({ oggi: '2027-01-03' }), ["Com'è andata la tecnica? ›", '']); assert.deepEqual(await r({ oggi: '2027-01-03', righe: RIGHE({ 1: RISPOSTA }) }), ['Questa settimana Tecnica 1 ›', '']);
   assert.deepEqual(await r({ oggi: '2027-01-04' }), ["Questa settimana Tecnica 2 › Com'è andata la scorsa settimana? ›", '']);
   assert.equal((await r({ oggi: '2027-01-25' }))[0], "Com'è andata la tecnica? ›");
   assert.deepEqual(await r({ oggi: '2027-01-26' }), ['', '[libro] Le tecniche del programma 4 settimane, fino al 24 gen ›']);
-  assert.deepEqual(await r({ righe: [] }), ['', '']); assert.deepEqual(await r({ altro: true }), ['', '']);
+  assert.deepEqual(await r({ righe: [] }), ['', '']); assert.deepEqual(await r({ altro: true }), ['Questa settimana Tecnica 1 ›', '']);
+  const V = mondo({ altro: true }); await V.ctx.caricaTecnica('io', true, true); assert.equal(V.memoria.mb21_tecnica, undefined);
 });
 prova('letture: niente per chi non ha gli obiettivi della settimana; capitoli e tracce solo la prima volta', async () => {
   const N = mondo(); await N.ctx.caricaTecnica('io', true, false); assert.deepEqual([N.letture, N.riga()], [[], '']);

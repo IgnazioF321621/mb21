@@ -66,7 +66,7 @@ async function mondo({ sett = SETT(), offline = false, altro = false, memoria = 
     localStorage: { getItem: k => memoria[k] || null, setItem: (k, v) => { memoria[k] = v; }, removeItem: k => { delete memoria[k]; } },
     ST: { tab: 'oggi', oggi: OGGI, stato, risultato: { coda: [] }, offline, utente: { id: 'io' } }, LV: { vista: 'home' }, LS: {}, AVV: {}, PS: { persone: [] },
     DS: { dati: offline ? null : { giorni: 7, ultimoCheck: null }, checkMesi: offline ? null : [{ mese: '2026-12-01', pm: 2, contatti: 31 }], obiettivi: [{ mese: '2026-12-01', pm: 6, contatti: 45, vpg: 2400, vpg_amway: 1120.4 }] }, CK: { giorni: null },
-    visto: () => ({ id: altro ? 'due' : 'io', partner_id: 'P0' }), guardoAltri: () => altro, vediTutti: () => false, eAdmin: () => false, oraRoma: () => 10, ORA_CHECK: 20, dataEstesa: () => 'venerdì 18 dicembre',
+    visto: () => ({ id: altro ? 'due' : 'io', partner_id: 'P0' }), aNome: () => (altro ? ' · Finta Due' : ''), guardoAltri: () => altro, guardoUno: () => altro, mentreGuardo: () => altro, chiediRicevuti: () => ({ data: [], error: null }), vediTutti: () => false, eAdmin: () => false, oraRoma: () => 10, ORA_CHECK: 20, dataEstesa: () => 'venerdì 18 dicembre',
     nuovoInAvvio: () => false, percorsoDash: () => null, elencoDiOggi: () => righe, elencoVoci: x => x.join(', '), dashboardTesta: () => '', rigaTelefonoHtml: () => '', percheHtml: () => '', cerchiettoProfilo: () => '',
     versione: () => '', TRAINING_VISIBILE: true, numeroDaChiamare: t => (t && t.startsWith('+') ? t : null), copiatoDi: () => null, mostraToast: t => vai.push(['avviso', t]), vaiLV: (v, x) => vai.push(['lv', v, x || null]),
     apriObiettivi: () => vai.push(['obiettivi']), foglioSegnala() {}, mostraTab: async () => vai.push(['tab', ctx.ST.tab]), apriContattoDa: (id, r) => vai.push(['scheda', id, r]),
@@ -181,9 +181,9 @@ prova('gli altri account: Oggi identica a prima, anche se la lettura non c\'è a
   assert.equal((await mondo({ sett: new Error('rotta_settimana non c\'è') })).app.innerHTML, prima);
   assert.match(prima, /Ultimi 7 giorni/);
 });
-prova('Partner Select: solo i numeri della persona scelta, senza cambiare i suoi obiettivi; mai la mia settimana al posto della sua', async () => {
+prova('Partner Select: la settimana della persona scelta, come la vede lei; mai la mia settimana al posto della sua', async () => {
   const W = await mondo({ altro: true, memoria: { mb21_settimana: 'io' } });
-  assert.equal(W.scritte[0].p.p_utente, 'due'); assert.match(W.testo(), /9 su 15/); assert.doesNotMatch(W.testo(), /Cambia obiettivi/);
+  assert.equal(W.scritte[0].p.p_utente, 'due'); assert.match(W.testo(), /9 su 15/); assert.match(W.testo(), /Cambia obiettivi/);
   assert.match((await mondo({ altro: true, sett: { obiettivi: null }, memoria: { mb21_settimana: 'io' } })).testo(), /Ultimi 7 giorni/);
 });
 prova('senza rete e senza file Amway la pagina lo dice, e non mostra zeri', async () => {
@@ -217,15 +217,15 @@ prova('i 5 clienti: ognuno con il motivo in parole; mai più di 5; chi è già s
     ['Nessun contatto segnato finora.', 'Non vi sentite da 3 anni.', 'Non è ancora cliente. Interesse segnato nella scheda: eSpring.', 'Ha detto no al Piano 6 mesi fa: possibile proporre un prodotto.', 'Il riordino è domani: Filtro finto.']);
   const sei = Array(6).fill(x('linea', null, 'Home')); assert.deepEqual([[5, 0], [8, 0], [3, 0], [5, 2], [5, 7]].map(([quanti, sentiti]) => frasi(sei, { quanti, sentiti }).length), [5, 5, 3, 3, 0]);
 });
-prova('i 5 clienti nel foglio: tre tasti per persona, i messi da parte si rimettono; per un altro account niente tasti', async () => {
+prova('i 5 clienti nel foglio: tre tasti per persona, i messi da parte si rimettono; guardando un altro i tasti ci sono, e non scrivono', async () => {
   const p = { voci: [{ contatto_id: 'k1', nome: 'Finta Uno', motivo: 'linea', cosa: 'Home', giorno: null }], da_parte: [{ contatto_id: 'k2', nome: 'Finta Due', fino: '2027-01-17' }, { contatto_id: 'k3', nome: 'Finta Tre', fino: null }] };
   const W = await mondo(); W.ctx.ST7.dati.conti.clienti = 0; const h = W.ctx.stPropostiHtml(p);
   assert.match(h, /Ancora da sentire questa settimana/); assert.equal((h.match(/data-st-via="(altro|avanti|togli)" data-chi="k1"/g) || []).length, 3); assert.equal((h.match(/data-st-via="rimetti"/g) || []).length, 2);
   assert.match(h, /Torna dal 17\/01\/2027/); assert.match(h, /Tolto dalle proposte/); assert.match(W.ctx.stPropostiHtml(null), /ora non si leggono/); assert.match(W.ctx.stPropostiHtml({ voci: [] }), /Nessun altro da proporre/);
   assert.deepEqual(['altro', 'avanti', 'togli'].map(k => vm.runInContext(`ST_DA_PARTE.${k}[1]()`, W.ctx)), ['2026-12-21', '2027-01-17', null]);
-  assert.doesNotMatch((await mondo({ altro: true })).ctx.stPropostiHtml(p), /data-st-via/);
+  const X = await mondo({ altro: true }); assert.match(X.ctx.stPropostiHtml(p), /data-st-via/); assert.match(PS, /\[data-st-via\]'\)\.forEach\(b => \{ b\.onclick = async \(\) => \{\n    if \(mentreGuardo\(\)\) return;/);
 });
-prova('le vendite del mese: lo stesso numero della pagina Vendite, solo sul proprio account; senza obiettivo si propone di sceglierlo', async () => {
+prova('le vendite del mese: lo stesso numero della pagina Vendite, di chi si guarda; senza obiettivo si propone di sceglierlo', async () => {
   const W = await mondo(); assert.match(W.testo(), /Le vendite di dicembre Quanto resta a te ora non si legge/);   // mai uno zero al posto di un dato che manca
   const con = v => { W.ctx.ST7.vendite = v; W.ctx.disegnaOggiV5(); return W.testo(); };
   assert.match(con({ resta: 180.4, su: 240 }), /Cambia obiettivo › Quanto resta a te 180,40 € su 240 € sconti già tolti mancano 59,60 €/);
@@ -236,7 +236,7 @@ prova('le vendite del mese: lo stesso numero della pagina Vendite, solo sul prop
   W.ctx.supa.from = t => q(t, t === 'vendite_conti' ? righe : { rimasti_mese: 240 }); W.ctx.dbq = async (_, r) => r;
   await W.ctx.stCaricaVendite('io', OGGI); assert.deepEqual(piano(W.ctx.ST7.vendite), { resta: 50.5, su: 240 }); assert.equal(L.provvigioniMese(righe, '2026-12-01').totali.netto, 50.5);
   assert.ok(chieste.every(x => x[1] === 'user_id' && x[2] === 'io'));
-  assert.doesNotMatch((await mondo({ altro: true })).testo(), /Le vendite di/);
+  assert.match((await mondo({ altro: true })).testo(), /Le vendite di/);
   assert.equal(W.ctx.stMio(), true); assert.equal((await mondo({ sett: { obiettivi: null } })).ctx.stMio(), false);
 });
 prova('lo sconto che toglie più di un quarto della provvigione si vede; un quarto giusto no; pagata sul sito mai', () => {
@@ -265,12 +265,12 @@ prova('la promozione: scadenza a parole, avviso prima di copiare se è passata o
   assert.deepEqual([p('2026-12-17').stato, p(null).stato], ['scaduta il 17 dicembre', 'senza scadenza']); assert.match(p('2026-12-17').ferma, /è scaduta il 17 dicembre/); assert.match(p(null).ferma, /non è scritta/);
   assert.equal(D.messaggioPer('Ciao [nome], [Nome]!', ' Finta  Persona'), 'Ciao Finta, Finta!');
 });
-prova('in Oggi le due righe solo sul proprio account; non lette o senza consegne, la riga non c\'è; nessun testo resta sul telefono', async () => {
+prova('in Oggi le due righe di chi si guarda; non lette o senza consegne, la riga non c\'è; nessun testo resta sul telefono', async () => {
   const W = await mondo(); assert.doesNotMatch(W.testo(), /Promozione del mese|da consegnare/);
   W.ctx.ST7.promo = { riga: null }; W.ctx.ST7.consegne = []; W.ctx.disegnaOggiV5(); assert.match(W.testo(), /Promozione del mese Da scrivere/); assert.doesNotMatch(W.testo(), /da consegnare/);
   W.ctx.ST7.promo = { riga: { titolo: 'Titolo <finto>', scade: '2026-12-31', messaggio: 'Ciao [nome]' } }; W.ctx.ST7.consegne = D.consegne([{ contatto_id: 'c', prodotto: 'P', consegna: '2026-12-30', contatti: { nome: 'Finta' } }], OGGI); W.ctx.disegnaOggiV5();
   assert.match(W.testo(), /Promozione del mese Titolo &lt;finto&gt; · fino al 31 dicembre › Pagati, da consegnare: 1 La consegna è tra 12 giorni/); assert.doesNotMatch(JSON.stringify(W.memoria), /finto/);
-  const A2 = await mondo({ altro: true }), chieste = []; A2.ctx.supa.from = t => { chieste.push(t); throw new Error('no'); }; await A2.ctx.stCaricaPromo('due'); assert.deepEqual(chieste, []); assert.doesNotMatch(A2.testo(), /Promozione/);
+  const A2 = await mondo({ altro: true }), chieste = []; A2.ctx.supa.from = t => { chieste.push(t); throw new Error('no'); }; await A2.ctx.stCaricaPromo('due'); assert.equal(chieste[0], 'promozione_mese'); assert.doesNotMatch(A2.testo(), /Promozione/);
   // chi ha un momento delicato non si propone; se non si legge, nessuno
   W.ctx.supa.from = () => ({ select: () => ({ in: () => ({ data: [{ id: 'a', quello_che_so: { delicato: true } }, { id: 'b', quello_che_so: null }], error: null }) }) }); W.ctx.dbq = async (_, r) => r;
   assert.deepEqual([...await W.ctx.stDelicati(['a', 'b'])], ['a']); W.ctx.dbq = async () => ({ data: null, error: {} }); assert.equal(await W.ctx.stDelicati(['a']), null);
@@ -281,7 +281,7 @@ prova('la migrazione della promozione: una tabella, ognuno la sua riga; nel codi
   const f = PS.slice(PS.indexOf('async function stFoglioPromo'), PS.indexOf('function stFoglioConsegne')); assert.doesNotMatch(f, /wa\.me|sms:|linkWhatsApp|apriFuori|functions\.invoke/);
 });
 // ── Il riepilogo della domenica e la prima vendita del lunedì (Ignazio 29/12/2026) ──
-prova('il riepilogo: le vendite pagate da lunedì a domenica, anche a cavallo di due mesi; solo sul proprio account', async () => {
+prova('il riepilogo: le vendite pagate da lunedì a domenica, anche a cavallo di due mesi', async () => {
   const v = (data, p, s) => ({ data, conta_il: null, provvigione: p, sconto: s, guadagno_netto: p - s });
   assert.deepEqual(D.riepilogoVendite([v('2026-12-13', 9, 0), v('2026-12-14', 60, 20), v('2026-12-20', 100, 0), v('2026-12-21', 9, 0)], '2026-12-14', '2026-12-20'), { ordini: 2, resta: 140, sconti: 20, provvigione: 160 });
   assert.deepEqual(D.riepilogoVendite(null, 'a', 'b'), { ordini: 0, resta: 0, sconti: 0, provvigione: 0 });
@@ -295,7 +295,7 @@ prova('il riepilogo: le vendite pagate da lunedì a domenica, anche a cavallo di
   // negli altri giorni resta la settimana chiusa, finché non si sceglie: scelta per domani si vede ancora, da quel giorno in poi no
   assert.deepEqual([await visto('2026-12-29', null), await visto('2026-12-29', '2026-12-21'), await visto('2026-12-29', '2026-12-30')], Array(3).fill(['2026-12-21', 30]));
   assert.deepEqual([await visto('2026-12-30', '2026-12-30'), await visto('2026-12-31', '2026-12-30'), await visto('2026-12-28', '2026-12-28')], [null, null, null]); assert.deepEqual(chieste.slice(0, 3), ['2026-12-28', '2026-12-28', '2026-12-01']);
-  assert.doesNotMatch((await mondo({ altro: true })).testo(), /riepilogo della settimana/);
+  assert.match(PS, /if \(salvo \|\| mentreGuardo\(\)\) return;/);   // guardando un altro la persona di domani non si sceglie al suo posto
 });
 prova('la persona scelta la domenica esce in alto il lunedì, con il motivo; non se è delicata, archiviata, già sentita oggi o scelta per un altro giorno', async () => {
   const W = await mondo(), leggi2 = async (persona, azioni = [], il = OGGI) => {

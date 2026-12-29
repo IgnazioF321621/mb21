@@ -11,11 +11,12 @@ function tcCopia() {
   try { const c = JSON.parse(localStorage.getItem(CHIAVE_TECNICA)); return c && Array.isArray(c.righe) ? c : null; } catch (e) { return null; }
 }
 function tcSalvaCopia() {
+  if (guardoAltri() || (visto().id && TC.di !== visto().id)) return;   // sul dispositivo resta solo la propria
   try { if (TC.righe.length) localStorage.setItem(CHIAVE_TECNICA, JSON.stringify({ di: TC.di, righe: TC.righe })); else localStorage.removeItem(CHIAVE_TECNICA); } catch (e) { /* vale finché l'app è aperta */ }
 }
 // `letta` = la settimana è arrivata; `mia` = c'è (solo allora si legge la tecnica). Se la rete non va resta l'ultima letta
 async function caricaTecnica(di, letta, mia) {
-  if (guardoAltri() || !letta) return;
+  if (vediTutti() || !letta) return;
   const metti = righe => { Object.assign(TC, { di, righe }); tcSalvaCopia(); };
   if (!mia) return metti([]);
   const prima = tcRighe();
@@ -35,7 +36,7 @@ async function caricaTecnica(di, letta, mia) {
 }
 // Le settimane, con la risposta data oggi su un altro dispositivo (segni, pagina-allinea.js)
 function tcRighe() {
-  if (guardoAltri() || vediTutti()) return [];
+  if (vediTutti()) return [];
   const io = visto().id, copia = TC.righe && TC.di === io ? TC : tcCopia();   // aperta senza rete non si sa chi è (`io` vuoto): vale la copia
   if (!copia || (io && copia.di !== io)) return [];
   const segni = segniDi('tecnica|', MB21Coda.oggiRoma());
@@ -89,7 +90,7 @@ function tcFoglio(quale) {
     su('[data-tc-apre]').forEach(b => { b.onclick = () => mtApri(r[b.dataset.tcApre], ''); });
     su('[data-tc-sett]').forEach(b => { b.onclick = () => { vista = b.dataset.tcSett; disegna(); velo.querySelector('.foglio').scrollTop = 0; }; });
     for (const [dato, campo] of [['chiamate', 'tcChiamate'], ['esito', 'tcEsito']]) su(`[data-tc-${dato}]`).forEach(b => { b.onclick = () => {
-      if (salvo) return;
+      if (salvo || mentreGuardo()) return;
       scelta[dato] = b.dataset[campo];
       disegna();
       if (scelta.chiamate && scelta.esito) salva();

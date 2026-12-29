@@ -19,7 +19,6 @@ async function caricaOggiV5(oggi) {
   const A = MB21Agenda, io = visto().id, da = A.isoDaRoma(oggi, '00:00'), a = A.isoDaRoma(A.spostaGiorno(oggi, 1), '00:00');
   // Gli appuntamenti e i Contatti di oggi (per «La tua giornata», i «Richiamare» di oggi e il numero sull'icona). Nota Pagine 148, pezzo 4: tolto il
   // riquadro Agenda, niente più spazi, impegni ricevuti e domani (servivano solo a lui: 2 letture in meno a ogni apertura)
-  const mio = typeof ST !== 'undefined' && ST.utente && io === ST.utente.id;   // nota 195: gli impegni ricevuti sono di chi è entrato
   const [app1, cont, trn, sett, ric] = await Promise.all([
     // gli appuntamenti di oggi (anche quelli già chiusi, come in Agenda)
     dbq('Oggi: appuntamenti', supa.from('azioni').select(CAMPI_AZIONE).eq('user_id', io).neq('tipo_azione', 'Contatto')
@@ -31,8 +30,8 @@ async function caricaOggiV5(oggi) {
     // nota Pagine 148 (Ignazio 29/10, «A»): i contatti fatti negli ultimi 7 giorni, con la regola del Check (vista azioni_conti: con esito, senza Partner);
     // solo il giorno di ogni riga, per «La tua settimana»
     dbq('Oggi: contatti della settimana', supa.from('azioni_conti').select('giorno').eq('user_id', io).eq('contatti', 1).gte('giorno', A.spostaGiorno(oggi, -6)).lte('giorno', oggi)),
-    // nota 195 (Ignazio 19/11, «A»): gli impegni ricevuti di oggi, per «La tua giornata» e il numero sull'icona (una lettura piccola; solo i propri)
-    mio ? dbq('Oggi: impegni ricevuti', supa.rpc('impegni_ricevuti', { p_da: da, p_a: a })) : null,
+    // nota 195 (Ignazio 19/11, «A»): gli impegni ricevuti di oggi, per «La tua giornata» e il numero sull'icona (una lettura piccola; di chi si guarda)
+    dbq('Oggi: impegni ricevuti', chiediRicevuti(da, a)),
   ]);
   // contano con «Partecipo» o ancora senza risposta; con «Non posso» no (la stessa regola di ricevutiComeEventi, nota 049)
   const ricevutiOggi = ric && !ric.error && Array.isArray(ric.data) ? A.ricevutiDelGiorno(ric.data, oggi).filter(r => r.risposta !== 'non_ci_sono') : [];
@@ -362,7 +361,7 @@ function o5Pianifica() {
 function o5Vai(go) {
   const tab = t => { ST.tab = t; LS.ritorno = null; mostraTab(); window.scrollTo(0, 0); };
   if (go === 'contatti') {
-    if ((ST.stato || {}).contatti_al_giorno === 0 && !guardoAltri() && !ST.offline) return SCELTA_NUMERO ? scegliNumero(caricaOggi) : ripartoDaPausa();   // in pausa: si riparte (nota 182: con 5, senza scegliere)
+    if ((ST.stato || {}).contatti_al_giorno === 0 && !mentreGuardo() && !ST.offline) return SCELTA_NUMERO ? scegliNumero(caricaOggi) : ripartoDaPausa();   // in pausa: si riparte (nota 182: con 5, senza scegliere)
     return vaiLV('oggi');
   }
   if (go === 'sera') return vaiLV('ckgiorno', { ckData: null });   // nota 098: «Il mio giorno» è la scheda Giorno del Check

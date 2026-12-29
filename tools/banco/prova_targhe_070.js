@@ -297,7 +297,7 @@ function mondoMappa({ admin = true, scelto = null } = {}) {
   const app = new Nodo(), chiamate = [];
   const ctx = { console, Promise, Date, Set, Map, JSON, Math, Number, String, Array, Object, app, esc, escIcone: s => s, ic: n => `[${n}]`, iniziali: n => String(n).slice(0, 2), centesimi: s => s,
     MB21Mappa: M, MB21Lista: L, MB21Coda: { oggiRoma: () => OGGI }, ST: { utente: { id: 'admin', partner_id: 'P000' }, tab: 'mappa' },
-    eAdmin: () => admin, vediTutti: () => false, soloLettura: () => false, visto: () => (scelto || { id: 'admin', partner_id: 'P000' }), nomeVisto: () => 'Finto Admin',
+    guardoUno: () => false, mentreGuardo: () => false, eAdmin: () => admin, vediTutti: () => false, soloLettura: () => false, visto: () => (scelto || { id: 'admin', partner_id: 'P000' }), nomeVisto: () => 'Finto Admin',
     partnerSelect: () => '', righeTeamHtml: () => '', rigaApribile: () => '', versione: () => '', collegaPartnerSelect() {}, collegaRigheTeam() {}, targaAppHtml: () => '',
     supa: new Proxy({}, { get: () => { throw new Error('nessuna lettura nel disegno della Mappa'); } }),
     document: { getElementById: id => app.getElementById(id) }, mostraToast: t => chiamate.push(['toast', t]),

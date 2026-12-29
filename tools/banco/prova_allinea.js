@@ -25,7 +25,7 @@ function dispositivo(S, { memoria = {}, tab = 'oggi' } = {}) {
   const c = { console: { error() {} }, Promise, Date, JSON, Object, Math, Array, Number, setTimeout, setInterval() {}, document: posto, window: { scrollY: 120, addEventListener: (e, f) => { ascolti[e] = f; }, scrollTo: () => fatti.push('scorre') },
     localStorage: { getItem: k => memoria[k] || null, setItem: (k, v) => { memoria[k] = v; } }, supa: { rpc: S.rpc }, dbq: (_, p) => p, SCRITTURE: { ultima: 0 }, MB21Coda: { oggiRoma: () => c.oggi }, oggi: OGGI,
     ST: { tab, utente: { id: 'io' }, risultato: {}, oggi: OGGI, dashLetta: 9 }, LV: { vista: 'home' }, AG: { giorno: OGGI, lettaAlle: 1 }, LS: { righe: [{ id: 'c1' }], letta: 5, contatto: null }, chi: 'io', scrive: false, elenco: true, rete: true, davanti: true, app: { querySelector: x => (x.includes('.sc-titolo') && c.davanti ? {} : null) }, CAMPI_TESTO: 'campo',
-    visto: () => ({ id: c.chi }), vediTutti: () => false, occupato: () => c.scrive, aggiornaRiga: async id => { fatti.push('riga ' + id); await attimo(); if (!c.rete) c.LS.righe = []; }, leggiTuttaLaLista: async () => { fatti.push('lista intera'); await attimo(); if (!c.rete) throw new Error('rete'); c.LS.righe = [{ id: 'c1' }]; }, disegnaOggi: () => fatti.push('disegna oggi'), caricaOggi: async q => { fatti.push('rilegge oggi ' + q); c.ST.dashLetta = Date.now() + 1; },
+    guardoUno: () => false, mentreGuardo: () => false, visto: () => ({ id: c.chi }), vediTutti: () => false, occupato: () => c.scrive, aggiornaRiga: async id => { fatti.push('riga ' + id); await attimo(); if (!c.rete) c.LS.righe = []; }, leggiTuttaLaLista: async () => { fatti.push('lista intera'); await attimo(); if (!c.rete) throw new Error('rete'); c.LS.righe = [{ id: 'c1' }]; }, disegnaOggi: () => fatti.push('disegna oggi'), caricaOggi: async q => { fatti.push('rilegge oggi ' + q); c.ST.dashLetta = Date.now() + 1; },
     disegnaAgenda: () => fatti.push('disegna agenda'), caricaAgenda: async () => { fatti.push('rilegge agenda'); c.AG.lettaAlle = 0; await attimo(); if (!c.rete) throw new Error('rete'); c.AG.lettaAlle = Date.now() + 1; }, disegnaLista: () => fatti.push('disegna lista'), caricaCatalogo: async x => { fatti.push('catalogo ' + x); }, caricaCompleta: async () => {} };
   vm.createContext(c);
   vm.runInContext(PAGINA + ';this.AL = AL;', c);
@@ -136,7 +136,7 @@ function dispositivo(S, { memoria = {}, tab = 'oggi' } = {}) {
   });
   await prova('i pezzi collegati: apertura, scritture, pagine; la tabella è chiusa e la funzione non è per chi non è entrato', () => {
     const I = leggi('index.html'), D = leggi('pagina-dashboard.js'), M = leggi('supabase/migrations/20261225203229_allinea_dispositivi.sql');
-    assert.match(I, /leggiPercorso\(\), allineaApertura\(\)\]/); assert.match(I, /!u\.includes\('\/rpc\/allinea'\)/); assert.match(I, /src="pagina-allinea\.js\?v=/);
+    assert.match(I, /leggiPercorso\(\), allineaApertura\(\)\]/); assert.match(I, /!\/\\\/rpc\\\/\(allinea\|segni_di\)\/\.test\(u\)/); assert.match(I, /src="pagina-allinea\.js\?v=/);
     assert.match(D, /segniDi\('risposta\|'\)/); assert.match(D, /mettiSegni\(chiavi\.map\(k => 'risposta\|' \+ k\)/); assert.match(D, /segno\('riquadro\|' \+ chiave\)/);
     assert.match(M, /enable row level security/); assert.match(M, /revoke all on public\.segni from public, anon, authenticated/); assert.match(M, /from public, anon;/);
     for (const f of ['pagina-rotta.js', 'pagina-agenda.js', 'pagina-dashboard.js']) assert.doesNotMatch(leggi(f), /mb21_rotta_saltate|mb21_compleanni_scritti|mb21_altri_coda/);

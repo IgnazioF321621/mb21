@@ -9,12 +9,15 @@
 // permessi di chi chiama: gli stessi dati di prima, con gli stessi campi. `PRE.dati` vale solo mentre la Dashboard si carica: ogni lettura chiede prima
 // qui (`letta`) e, se la chiave manca o la funzione non c'è ancora (prima del rilascio), fa la sua richiesta come prima. Con Partner Select «Tutti»
 // non si usa (ogni coda è di un partner). Fuori dal caricamento (dopo un esito, una conferma…) `PRE.dati` è vuoto e si rilegge dalla rete.
-const PRE = { dati: null };
+// I dati valgono solo per la persona per cui sono stati letti: cambiata nel Partner Select, `dati` è vuoto (29/12/2026)
+const chiGuardo = () => (vediTutti() ? 'tutti' : visto() && visto().id);
+const PRE = { letti: null, di: null, get dati() { return this.letti && this.di === chiGuardo() ? this.letti : null; }, set dati(x) { this.letti = x; this.di = chiGuardo(); } };
 async function preleggiOggi(oggi, altro) {
+  const di = chiGuardo();
   PRE.dati = null;
   try {
     const { data, error } = await dbq('la Dashboard in una lettura', supa.rpc('apri_oggi', { p_utente: visto().id, p_oggi: oggi, p_altro: !!altro }));
-    if (!error && data && typeof data === 'object' && Array.isArray(data.coda)) PRE.dati = data;
+    if (!error && data && typeof data === 'object' && Array.isArray(data.coda) && di === chiGuardo()) PRE.dati = data;
   } catch (e) { PRE.dati = null; }
   if (PRE.dati && !altro && typeof segnaleRisposte === 'function') segnaleRisposte(PRE.dati.risposte);   // nota 041: «hai una risposta» sul tasto Invia Feedback
 }
@@ -76,6 +79,7 @@ function richiamiDiOggi(candidati, inPausa) {
 const ALTRI_CODA = 5;
 const altriCoda = oggi => Number(segno('altri-coda', oggi)) || 0;
 function caricaAltriCoda() {
+  if (mentreGuardo()) return;
   const oggi = MB21Coda.oggiRoma();
   mettiSegni(['altri-coda'], altriCoda(oggi) + ALTRI_CODA, oggi);
   ST.dashLetta = 0;   // la coda si rifà con i posti in più
@@ -84,7 +88,7 @@ function caricaAltriCoda() {
 // il pulsante sotto i Contatti del giorno: solo per sé, in rete, fuori pausa, e se ci sono ancora persone da sentire oltre a quelle in elenco
 function altriCodaHtml() {
   const r = ST.risultato, st = ST.stato || {};
-  if (!r || guardoAltri() || ST.offline || st.contatti_al_giorno === 0 || !r.ancora) return '';
+  if (!r || vediTutti() || ST.offline || st.contatti_al_giorno === 0 || !r.ancora) return '';
   return `<button class="primario" id="altri-coda">Carica altri ${ALTRI_CODA}</button>`;
 }
 // `quieta` === true (pagina-allinea.js, Ignazio 25/12/2026): la rilettura partita da sola perché su un altro dispositivo è cambiato qualcosa. La pagina resta
@@ -101,12 +105,13 @@ async function caricaOggi(quieta) {
   if (vediTutti()) {   // Partner Select «Tutti»: solo i numeri, ogni coda è di un partner
     ST.oggi = oggi; ST.offline = false;
     await caricaDashboard(oggi);
+    if (!vediTutti()) return false;
     dashLetta(oggi);
     return lascia() ? false : disegnaOggi();
   }
   // Partner Select su un altro partner: la sua coda si guarda (gli esiti li preme lui, decisione A) e non si tocca:
   // niente `in_coda_dal` scritto da qui, niente copia offline
-  const altro = guardoAltri();
+  const altro = guardoAltri(), di = visto().id, cambiata = () => visto().id !== di || vediTutti();   // scelta un'altra persona mentre si legge: questa lettura si butta
   let risultato, stato, offline = false;
   await preleggiOggi(oggi, altro);   // una richiesta sola per tutto quello che segue (se riesce)
   // v5: gli impegni di oggi e domani e il ripasso (pagina-oggi.js); parte qui perché servono i «Richiamare» di oggi alla coda (nota 098)
@@ -117,11 +122,12 @@ async function caricaOggi(quieta) {
     stato = data;   // { contatti_al_giorno, fatti_oggi }
     const posti = stato.contatti_al_giorno - stato.fatti_oggi;   // `fatti_oggi` conta anche le telefonate scelte a mano fatte oggi (stato_oggi): chi ne ha fatte 5 ha fatto i suoi 5
     // le telefonate scelte a mano (nota 012) si leggono insieme ai candidati: chi ne ha una aperta non entra anche nella coda automatica (una scheda sola)
-    const [candidati] = await Promise.all([leggiCandidati(oggi), caricaScelte(oggi), v5]);
+    const [candidati] = await Promise.all([leggiCandidati(oggi), caricaScelte(oggi), v5, altro ? AL.arrivo : null]);
+    if (cambiata()) return false;
     // nota Pagine 098 (Ignazio 26/10, «A»): chi ha un «Richiamare» per oggi (la lettura dei Contatti di oggi di caricaOggiV5, la stessa dell'Agenda) ed è
     // ancora da sentire entra in cima, IN PIÙ ai posti della coda; quello già sentito oggi (non è più tra i candidati) non toglie un posto alla coda
     const rich = richiamiDiOggi(candidati, stato.contatti_al_giorno === 0);
-    risultato = MB21Coda.calcolaCoda(MB21Coda.senzaScelte(rich.resto, [...SCE.righe, ...(SCE.piuAvanti || [])]), oggi, posti + rich.fatti + (altro ? 0 : altriCoda(oggi)), stato.contatti_al_giorno === 0);   // 0 = in pausa; nota 182: + «Carica altri 5»
+    risultato = MB21Coda.calcolaCoda(MB21Coda.senzaScelte(rich.resto, [...SCE.righe, ...(SCE.piuAvanti || [])]), oggi, posti + rich.fatti + altriCoda(oggi), stato.contatti_al_giorno === 0);   // 0 = in pausa; nota 182: + «Carica altri 5»
     risultato.ancora = risultato.candidati > risultato.coda.length;   // nota 182: ci sono altre persone da sentire oltre a quelle della coda di oggi
     risultato.coda = [...rich.daSentire, ...risultato.coda];
     if (!altro && risultato.nuoviInCoda.length) {
@@ -129,6 +135,7 @@ async function caricaOggi(quieta) {
         .in('id', risultato.nuoviInCoda).is('in_coda_dal', null), 'Non riesco ad aggiornare la coda: riapri Oggi.');
     }
   } catch (e) {
+    if (cambiata()) return false;
     PRE.dati = null;
     if (quieta) return false;   // la rete non va: resta quello che si vede
     if (altro) {
@@ -155,6 +162,7 @@ async function caricaOggi(quieta) {
   await Promise.all([caricaDashboard(oggi), caricaConferme(), caricaRiordini(oggi), caricaAvvio(), caricaObiettiviTeam(oggi), caricaTracceDaControllare(oggi), caricaMioPercorso(), caricaRicordi(perRicordi), caricaCoachYes(),
     typeof caricaSettimana === 'function' ? caricaSettimana(oggi) : null,   // «La rotta 2027» (pagina-settimana-rotta.js)
     v5]);   // v5: gli appuntamenti di oggi e il ripasso per i riquadri di «Oggi» (partito sopra)
+  if (cambiata()) return false;
   PRE.dati = null;   // da qui in poi ogni lettura torna alla rete (dopo un esito, una conferma, un ritorno sulla Dashboard scaduta)
   ST.teamLetto = chiaveTeam();   // Avvio e Obiettivi del Team già letti: la Mappa non li rilegge
   if (!offline) dashLetta(oggi);
@@ -1337,7 +1345,7 @@ function collegaConferme() {
     b.onclick = async () => {
       const c = CONF.righe.find(x => x.id === b.dataset.id);
       if (!c) return;
-      if (b.dataset.conferma === 'nr') { segnaNonRisponde(c.id, 'nr'); return LV.vista === 'persona' ? vaiLV('oggi') : disegnaOggi(); }   // dalla scheda si torna all'elenco
+      if (b.dataset.conferma === 'nr') { if (mentreGuardo()) return; segnaNonRisponde(c.id, 'nr'); return LV.vista === 'persona' ? vaiLV('oggi') : disegnaOggi(); }   // dalla scheda si torna all'elenco
       if (b.dataset.conferma === 'sposta') return spostaAppuntamento(c, async () => { await caricaConferme(); disegnaOggi(); });
       if (b.dataset.conferma === 'annulla') return annullaAppuntamentoDash(c);
       confermaAppuntamento(c);
@@ -1836,9 +1844,9 @@ function collegaRiordini() {
       b.onclick = () => chiudiAppuntamento({ ...a, categoria: a.categoria || categoria }, b.dataset.riordinoEsito, { dopo });
     });
     const nr = el.querySelector('[data-riordino-nr]');   // c'è solo nella riga aperta
-    if (nr) nr.onclick = () => { segnaNonRisponde(a.id, 'nr'); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
+    if (nr) nr.onclick = () => { if (mentreGuardo()) return; segnaNonRisponde(a.id, 'nr'); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
     const sp = el.querySelector('[data-riordino-spento]');
-    if (sp) sp.onclick = () => { segnaNonRisponde(a.id, 'spento'); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
+    if (sp) sp.onclick = () => { if (mentreGuardo()) return; segnaNonRisponde(a.id, 'spento'); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
   });
 }
 
@@ -1864,6 +1872,7 @@ async function caricaDashboard(oggi) {
       letta('wes', 'eventi WES', () => supa.from('wes').select('data, giorno, creato_il')),
       leggiSquadraMese(oggi),   // la Squadra del mese (prime linee, linee riceventi Bonus, 15 Planner, totale gruppo) dal file Amway
     ]);
+    if (idVisti().join() !== ids.join()) return;   // intanto si guarda un'altra persona
     // `breve` = nel riquadro piccolo, `lungo` = nel foglio obiettivi. Solo BBS e WES hanno un evento: il CEP è un numero da raggiungere (Ignazio 01/10: «oggi 5, vogliamo arrivare a 10»)
     const sigla = e => (e ? { breve: e.etichetta, lungo: `${e.etichetta} · ${e.inCorso ? 'in corso' : 'il prossimo'}` } : null);
     DS.eventi = { BBS: evBbs.error ? null : sigla(MB21Lista.eventoDaMostrare(evBbs.data, oggi)), WES: evWes.error ? null : sigla(MB21Lista.eventoDaMostrare(evWes.data, oggi)) };
@@ -2460,7 +2469,7 @@ const segnaOb = chiave => { try { localStorage.setItem(chiave, '1'); } catch (e)
 async function mostraRiquadroObiettivi() {
   const d = DS.dati;
   if (ST.codaApertura) return;   // nota 064: all'apertura aspetta il suo turno, in fondo alla fila (codaApertura in index.html)
-  if (!d || ST.offline || soloGuardo() || vediTutti()) return;   // verifica Dashboard, tappa 1 (22/10): anche l'Admin
+  if (!d || ST.offline || soloGuardo() || guardoAltri()) return;   // verifica Dashboard, tappa 1 (22/10): anche l'Admin
   if (Number(ST.oggi.slice(8, 10)) > GIORNI_RIQUADRO_OBIETTIVI) return;
   const rifai = !d.obiettiviMancanti;   // li ha già: solo l'invito a rifarli nel foglio nuovo, una volta
   if (rifai && (ST.oggi < RIFAI_OBIETTIVI.dal || ST.oggi > RIFAI_OBIETTIVI.al || ricordoOb(chiaveRifaiOb(d.mese)))) return;
@@ -2671,10 +2680,10 @@ function apriCheck(opz = {}) {
     const aiuto = velo.querySelector('#ck-campo-tracce .vn-aiuto');
     const frase = n => `Scrivi quante tracce hai ascoltato oggi (CEP o BSM). Quelle del percorso che ti sono state condivise e segnate come “ascoltata” si aggiungono da sole${n == null ? '' : `: oggi ${n} ${n === 1 ? 'condivisa' : 'condivise'}`}. → sezione 4 del foglio Core.`;
     aiuto.textContent = frase(null);
-    if (!data || data < MB21Dashboard.INIZIO_TRACCE_PERCORSO || visto().id !== ST.utente.id) return;
+    if (!data || data < MB21Dashboard.INIZIO_TRACCE_PERCORSO) return;
     const { data: righe, error } = await dbq('tracce del percorso', supa.rpc('tracce_ascoltate_conti'));
     if (!ancoraValido() || error) return;
-    aiuto.textContent = frase((righe || []).filter(r => r.giorno === data && r.user_id === ST.utente.id).length);
+    aiuto.textContent = frase((righe || []).filter(r => r.giorno === data && r.user_id === visto().id).length);
   };
   // Lo stato del giorno sulle righe Core (Ignazio 22/09): consumo = VP Amway del mese − VP clienti; BBS/WES dai Segni Vitali
   // della propria scheda; sponsor gruppo dal file Amway (data di ingresso nella propria linea); le righe si segnano «fatte».
@@ -2712,13 +2721,13 @@ function apriCheck(opz = {}) {
       dbq('clienti del mese', supa.from('vendite').select('contatto_id, vp').eq('user_id', io.id)
         .or(`and(consegna.is.null,data.gte.${mese0},data.lt.${mese1}),and(consegna.gte.${mese0},consegna.lt.${mese1})`)),
       dbq('vp amway', supa.from('obiettivi_mese').select('vpp_amway').eq('user_id', io.id).eq('mese', mese0).maybeSingle()),
-      io.id === ST.utente.id && data >= MB21Dashboard.INIZIO_TRACCE_PERCORSO ? dbq('tracce del percorso', supa.rpc('tracce_ascoltate_conti')) : Promise.resolve({ data: [] }),
+      data >= MB21Dashboard.INIZIO_TRACCE_PERCORSO ? dbq('tracce del percorso', supa.rpc('tracce_ascoltate_conti')) : Promise.resolve({ data: [] }),
       io.partner_id ? dbq('squadra', supa.from('squadra').select('partner_id, sponsor_id, data_ingresso')) : Promise.resolve({ data: null }),
     ]);
     if (!ancoraValido()) return;
     const vpClienti = (ve.data || []).reduce((t, r) => t + (Number(r.vp) || 0), 0);
     CK_CORE.vp = ob.data && ob.data.vpp_amway != null ? Math.max(0, Math.round((Number(ob.data.vpp_amway) - vpClienti) * 100) / 100) : null;
-    CK_CORE.percorso = (tr.data || []).filter(r => r.giorno === data && r.user_id === ST.utente.id).length;
+    CK_CORE.percorso = (tr.data || []).filter(r => r.giorno === data && r.user_id === visto().id).length;
     // la propria linea: chi ha come sponsor me, o chi ha come sponsor uno della mia linea (albero Amway `squadra`)
     if (sq.data && sq.data.length) {
       const figli = new Map();

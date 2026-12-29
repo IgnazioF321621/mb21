@@ -50,6 +50,7 @@ const PIU_TARDI_MS = 2 * 3600000;
 const inizioSaltate = () => `salta|${visto().id || chiSegna()}|`;
 const saltateAdesso = () => Object.entries(segniDi(inizioSaltate(), MB21Coda.oggiRoma())).filter(([, fino]) => !fino || fino > Date.now()).map(([k]) => k);
 function saltaProposta(chiave, perOggi, ridisegna = disegnaOggi) {   // l'Agenda passa il suo disegno
+  if (mentreGuardo()) return;
   const metti = si => {
     mettiSegni([inizioSaltate() + chiave], !si ? null : perOggi ? 0 : Date.now() + PIU_TARDI_MS, MB21Coda.oggiRoma());
     ridisegna();
@@ -135,7 +136,7 @@ function rtScena(m, f, frase, W, H) {
 
 // ── I pezzi della pagina ──
 function rtTestata() {
-  const sera = !guardoAltri() && !ST.offline && oraRoma() >= ORA_CHECK, ora = sera ? ` · ${new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).format(new Date())}` : '';
+  const sera = !ST.offline && oraRoma() >= ORA_CHECK, ora = sera ? ` · ${new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' }).format(new Date())}` : '';
   return `<div class="o5-righe">${testataV5({ chiaro: true, sinistra: `<span class="o5-data">${esc(dataEstesa(ST.oggi).toUpperCase() + ora)}</span>`, titolo: 'Oggi', comandi: chipPartnerSelect() + cerchiettoProfilo() })}</div>`;
 }
 // il numero dentro l'anello e la riga del mese scorso
@@ -173,8 +174,8 @@ function rtPerche(r, m, elenco) {
   return `${prima} ${m.k === 'contatti' ? `Con ${k} arrivi a ${rtNumero(m.t)}.` : m.k === 'piani' ? 'Da qui può nascere il prossimo Piano.' : m.k === 'iscritti' ? 'È il primo passo verso un nuovo iscritto.' : 'Un buon dialogo può portare un ordine.'}`;
 }
 function rtProposta(m) {
-  const st = ST.stato || {}, via = saltateAdesso(), altro = guardoAltri();
-  if (!altro && !ST.offline && DS.dati && DS.dati.obiettiviMancanti && !via.includes('obiettivi'))
+  const st = ST.stato || {}, via = saltateAdesso();
+  if (!ST.offline && DS.dati && DS.dati.obiettiviMancanti && !via.includes('obiettivi'))
     return { chiave: 'obiettivi', titolo: 'Scegliere gli obiettivi del mese', perche: 'Con un obiettivo la cometa sa dove andare e ogni giorno vedi se sei in linea.', si: { testo: 'Scegli', go: 'obiettivi' } };
   if (!ST.risultato) return { titolo: 'Leggo i contatti di oggi…', perche: '' };
   const e = rtSett() === 'si' ? stElenco(elencoDiOggi(), via) : elencoDiOggi(), seg = rtSett() === 'si' ? stProposta(e, via) : null;
@@ -183,13 +184,13 @@ function rtProposta(m) {
   if (r) {
     const d = r.dato || {}, tel = numeroDaChiamare(d.telefono || (d.contatti && d.contatti.telefono)), modo = r.motivo === 'scelta' && d.modalita && d.modalita !== 'Telefonata';
     const verbo = d.richiamo ? 'Richiamare' : r.motivo === 'conf' ? (d.nonPuo ? 'Spostare l\'incontro con' : 'Confermare con') : r.motivo === 'ds' ? 'Dare seguito a' : 'Sentire';
-    return { chiave: MB21Dashboard.chiaveRiga(r), prepara: !altro && !ST.offline && r.contatto_id ? r.contatto_id : null, titolo: `${verbo} ${r.nome}`, perche: rtPerche(r, m, e), si: tel && !modo && !altro ? { testo: 'Chiama', tel } : { testo: 'Apri la scheda', go: 'persona' } };
+    return { chiave: MB21Dashboard.chiaveRiga(r), prepara: !ST.offline && r.contatto_id ? r.contatto_id : null, titolo: `${verbo} ${r.nome}`, perche: rtPerche(r, m, e), si: tel && !modo ? { testo: 'Chiama', tel } : { testo: 'Apri la scheda', go: 'persona' } };
   }
   const rimaste = e.totale - e.fatti;
   if (rimaste > 0) return { titolo: 'Per ora niente in primo piano', perche: `${rimaste === 1 ? 'Resta 1 contatto' : `Restano ${rimaste} contatti`} nell'elenco di oggi, quando vuoi.`, si: { testo: 'Vedi i contatti di oggi', go: 'oggi' } };
-  if (st.contatti_al_giorno === 0) return { titolo: altro ? 'È in pausa' : 'Sei in pausa', perche: 'I contatti del giorno sono fermi. Si riparte quando vuoi.', si: altro ? null : { testo: 'Riparti', go: 'contatti' } };
-  if (e.fatti) return { titolo: 'Contatti di oggi: fatti tutti', perche: `Fatti ${e.fatti} su ${e.totale}. Il passo dopo è un appuntamento in agenda.`, si: ST.offline || altro ? null : { testo: 'Fissa un appuntamento', go: 'appuntamento' } };
-  return { titolo: 'Oggi nessuno da sentire', perche: 'Il primo passo è un nome nuovo nella Lista: da domani lo trovi qui.', si: ST.offline || altro ? null : { testo: 'Aggiungi un nome', go: 'nome' } };
+  if (st.contatti_al_giorno === 0) return { titolo: 'Sei in pausa', perche: 'I contatti del giorno sono fermi. Si riparte quando vuoi.', si: { testo: 'Riparti', go: 'contatti' } };
+  if (e.fatti) return { titolo: 'Contatti di oggi: fatti tutti', perche: `Fatti ${e.fatti} su ${e.totale}. Il passo dopo è un appuntamento in agenda.`, si: ST.offline ? null : { testo: 'Fissa un appuntamento', go: 'appuntamento' } };
+  return { titolo: 'Oggi nessuno da sentire', perche: 'Il primo passo è un nome nuovo nella Lista: da domani lo trovi qui.', si: ST.offline ? null : { testo: 'Aggiungi un nome', go: 'nome' } };
 }
 // Ignazio 26/12/2026 («accorciare alcuni passaggi, tipo aprire la scheda»): il prompt giusto per la persona in primo piano si apre da qui.
 // Se il prompt è già stato copiato, lo stesso tasto riporta alla risposta da incollare (anche se il telefono ha richiuso l'app)
@@ -199,7 +200,8 @@ const rtPreparaTesto = id => (rtRisposta(id) ? 'Leggi la risposta' : copiatoDi({
 const rtPreparaHtml = id => (typeof clRichiestaDi === 'function' && clRichiestaDi(id) ? '' : `<button class="rt-prepara" data-rt-prepara="${esc(id)}">${ic('lampo')}<span>${rtPreparaTesto(id)}</span></button>`);   // già mandata a Claude: sotto c'è «Importa da Claude»
 function rtAzione(m) {
   const p = rtProposta(m);
-  const si = !p.si ? '' : p.si.tel ? `<a class="rt-si" href="tel:${esc(p.si.tel)}" data-rt-chiama="${esc(p.chiave)}">${ic('telefonate')}${esc(p.si.testo)}</a>`
+  const si = !p.si ? '' : p.si.tel && guardoUno() ? `<button class="rt-si" data-rt="persona" data-chi="${esc(p.chiave)}">${ic('telefonate')}${esc(p.si.testo)}</button>`   // guardando un altro il telefono non parte: si apre la persona
+    : p.si.tel ? `<a class="rt-si" href="tel:${esc(p.si.tel)}" data-rt-chiama="${esc(p.chiave)}">${ic('telefonate')}${esc(p.si.testo)}</a>`
     : `<button class="rt-si" data-rt="${p.si.go}"${p.si.go === 'persona' ? ` data-chi="${esc(p.chiave)}"` : ''}>${esc(p.si.testo)}</button>`;
   const persona = p.chiave && p.chiave.includes('|');
   return `<small>${persona ? 'Chi sentire adesso' : 'Il prossimo passo'}</small><h2>${persona ? `<button data-rt="persona" data-chi="${esc(p.chiave)}">${esc(p.titolo)} <em>›</em></button>` : esc(p.titolo)}</h2>${p.perche ? `<p>${esc(p.perche)}</p>` : ''}${p.prepara && typeof clUltimaHtml === 'function' ? clUltimaHtml(p.prepara) : ''}
@@ -263,8 +265,8 @@ function rottaAttesa(oggi) {
     <div class="rt-cielo rt-attesa" role="status">Leggo la tua giornata…</div></div>`;
 }
 function disegnaRotta() {
-  const mete = rtMete(), m = mete && (mete.find(x => x.k === RT.meta) || mete[0]), altro = guardoAltri(), d = DS.dati;
-  const daScrivere = !altro && !ST.offline && oraRoma() >= ORA_CHECK && !(d && d.ultimoCheck === ST.oggi);   // nota 240: a giorno scritto sparisce
+  const mete = rtMete(), m = mete && (mete.find(x => x.k === RT.meta) || mete[0]), d = DS.dati;
+  const daScrivere = !ST.offline && oraRoma() >= ORA_CHECK && !(d && d.ultimoCheck === ST.oggi);   // nota 240: a giorno scritto sparisce
   RT.mete = mete || [];
   app.innerHTML = `<div class="rt ${aspettoAdesso()}">${rtTestata()}${rtSett() === 'no' ? '' : stTraguardoHtml()}
     ${d ? dashboardTesta(true, true) : ''}${ST.offline ? `<div class="avviso">Sei offline: è la coda salvata. Solo lettura.${percheHtml('offline')}</div>` : ''}${rigaTelefonoHtml()}${daScrivere ? o5Sera() : ''}

@@ -49,7 +49,7 @@ prova('La risposta da leggere: «In breve» in cima, titoli e grassetti, niente 
 });
 prova('Da Oggi: «Prepara» apre il prompt del momento senza elenco; dopo la copia diventa «Risposta di Claude»', () => {
   const r = leggi('pagina-rotta.js'), p = leggi('pagina-lista.js');
-  assert.match(r, /prepara: !altro && !ST\.offline && r\.contatto_id/); assert.match(r, /'Risposta di Claude' : 'Prepara'/);
+  assert.match(r, /prepara: !ST\.offline && r\.contatto_id/); assert.match(r, /'Risposta di Claude' : 'Prepara'/);
   assert.match(p, /if \(cp\) return foglioIncolla\(c, cp\);/); assert.match(p, /foglioPrompt\(c, c\.categoria !== 'Partner'\)/);
 });
 console.log(`${ok} prove superate`);
