@@ -19,7 +19,7 @@ function leggiSegni() {
   AL.memoria = x && (!io || x.di === io) && x.voci && typeof x.voci === 'object' ? x : { di: io, voci: {} };
   return AL.memoria.voci;
 }
-// Guardando un'altra persona valgono i suoi segni, letti e mai scritti (segni_di, migrazione 20261229160000)
+// Guardando un'altra persona valgono i suoi segni, letti e mai scritti (segni_di, migrazione 20261229153958)
 const segniVisti = () => (!guardoUno() ? leggiSegni() : AL.altrui && AL.altrui.di === visto().id ? AL.altrui.voci : {});
 async function leggiSegniDiAltri() {
   const di = visto().id, prima = AL.altrui && AL.altrui.di === di ? AL.altrui.voci : {}, posti = v => JSON.stringify(v['altri-coda'] || null);
