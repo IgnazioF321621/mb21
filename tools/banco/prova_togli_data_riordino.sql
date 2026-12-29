@@ -1,7 +1,7 @@
--- Prova: togliere la data di riordino o di consegna con l'azione ancora aperta (migrazione 20261229053829_togli_data_riordino.sql).
+-- Prova: togliere la data di riordino o di consegna con l'azione ancora aperta (migrazione 20261229054410_togli_data_riordino.sql).
 -- Tutto in una transazione ANNULLATA: il blocco finisce sempre con l'eccezione voluta «PROVA FINITA, tutto ok», e nessun dato resta.
 -- Dentro c'è la copia della migrazione (se cambia, rifare la copia). Dopo la pubblicazione il primo passo («prima: 27000») dice «già corretta».
--- Provata il 29/12/2026 su un database locale con le stesse tabelle, funzioni e regole di accesso che usa qui; su quello vero al rilascio.
+-- Provata il 29/12/2026 su un database locale e poi, annullata, su quello vero: tutto ok; migrazione applicata lo stesso giorno.
 begin;
 set local lock_timeout = '3s';
 create temp table esiti (n serial, cosa text) on commit drop;
