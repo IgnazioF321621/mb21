@@ -2,7 +2,7 @@
 // giorni» e «Da seguire» (nuovi iscritti e rinnovi). La vede chi ha i suoi obiettivi della settimana (tabella obiettivi_settimana: all'inizio solo l'Admin);
 // per gli altri Oggi resta com'era. Una lettura sola, rotta_settimana() (migrazione 20261228203626): niente si scrive a mano, tranne i quattro obiettivi.
 // Parole e ordine sono in dashboard.js (traguardo, righeSettimana, daSeguire), lo stile in index.html. Si carica dopo pagina-rotta.js: solo definizioni.
-const ST7 = { di: null, giorno: null, dati: null, letta: false, primo: null, vendite: null };
+const ST7 = { di: null, giorno: null, dati: null, letta: false, primo: null, vendite: null, promo: null, consegne: null };
 // Chi ha gli obiettivi si ricorda qui (solo il codice), così senza rete la pagina dice che la settimana ora non si legge e non torna a quella di prima
 const CHIAVE_SETTIMANA = 'mb21_settimana';
 async function caricaSettimana(oggi) {
@@ -12,8 +12,8 @@ async function caricaSettimana(oggi) {
   try { r = await dbq('Oggi: la settimana', supa.rpc('rotta_settimana', { p_utente: di, p_giorno: oggi })); } catch (e) { /* senza rete */ }
   if (visto().id !== di) return;   // intanto si è scelto un altro partner
   const letta = !r.error && !!r.data, dati = letta && r.data.obiettivi ? r.data : null;
-  Object.assign(ST7, { di, giorno: oggi, letta, dati, vendite: null });
-  await Promise.all([stCaricaVendite(di, oggi), typeof caricaTecnica === 'function' ? caricaTecnica(di, letta, !!dati) : null]);   // la tecnica della settimana (pagina-tecnica.js): si legge solo per chi ha gli obiettivi
+  Object.assign(ST7, { di, giorno: oggi, letta, dati, vendite: null, promo: null, consegne: null });
+  await Promise.all([stCaricaVendite(di, oggi), stCaricaPromo(di), typeof caricaTecnica === 'function' ? caricaTecnica(di, letta, !!dati) : null]);   // la tecnica della settimana (pagina-tecnica.js): si legge solo per chi ha gli obiettivi
   if (!letta || guardoAltri()) return;
   try { if (dati) localStorage.setItem(CHIAVE_SETTIMANA, di); else if (localStorage.getItem(CHIAVE_SETTIMANA) === di) localStorage.removeItem(CHIAVE_SETTIMANA); } catch (e) { /* vale finché l'app è aperta */ }
 }
@@ -43,11 +43,111 @@ async function stCaricaVendite(di, oggi) {
     ST7.vendite = { resta: MB21Lista.provvigioniMese(v.data, mese).totali.netto, su: (o.data && o.data.rimasti_mese) || null };
   } catch (e) { /* senza rete */ }
 }
+// La promozione del mese (tabella promozione_mese) e le vendite pagate e da consegnare: `null` = non lette, la riga non c'è
+async function stCaricaPromo(di) {
+  if (!ST7.dati || guardoAltri()) return;
+  try {
+    const [p, c] = await Promise.all([dbq('Oggi: la promozione del mese', supa.from('promozione_mese').select('titolo, per_chi, messaggio, scade').eq('user_id', di).maybeSingle()),
+      dbq('Oggi: pagati e da consegnare', supa.from('vendite').select('contatto_id, prodotto, consegna, ordinata_il, contatti!inner(nome)').eq('user_id', di).not('consegna', 'is', null).is('ordinata_il', null).is('contatti.eliminato_il', null))]);
+    if (ST7.di !== di) return;
+    if (!p.error) ST7.promo = { riga: p.data || null };
+    if (!c.error && Array.isArray(c.data)) ST7.consegne = MB21Dashboard.consegne(c.data, ST7.giorno);
+  } catch (e) { /* senza rete */ }
+}
+const stRigaVendite = (dove, titolo, sotto) => `<button class="rt-riga" data-st="${dove}"><span><b>${titolo}</b><small>${esc(sotto)}</small></span><em>›</em></button>`;
+function stPromoHtml() {
+  const { promo, consegne: c } = ST7, p = promo && promo.riga;
+  return (promo ? stRigaVendite('promo', 'Promozione del mese', p ? `${p.titolo} · ${MB21Dashboard.promozione(p, ST.oggi).stato}` : 'Da scrivere') : '')
+    + (c && c.length ? stRigaVendite('consegne', `Pagati, da consegnare: ${c.length}`, MB21Dashboard.fraseConsegne(c)) : '');
+}
+// Il foglio della promozione: il messaggio si copia col nome di una persona per volta, e basta. MB21 non invia niente.
+// Le persone: i clienti della settimana, senza chi ha un momento delicato, e chi si aggiunge dalla lista
+async function stFoglioPromo() {
+  if (stStato() !== 'si' || guardoAltri() || !ST7.promo) return;
+  const p = ST7.promo.riga, di = ST7.di;
+  if (!p) return stScriviPromo();
+  const velo = document.createElement('div'), D = MB21Dashboard, come = D.promozione(p, ST.oggi);
+  velo.className = 'velo';
+  velo.innerHTML = `<div class="foglio trn-foglio st-dentro">${trnTesta('vendite', `Promozione del mese · ${come.stato}`, p.titolo)}<div class="trn-foglio-corpo">${p.per_chi ? `<p class="rt-spiega">Per chi: ${esc(p.per_chi)}</p>` : ''}<div class="st-testo">${esc(p.messaggio)}</div>
+    <h4>Copia il messaggio per</h4><div id="st-chi"><p class="rt-spiega">Leggo i nomi…</p></div><button class="link" id="st-altra">Un'altra persona ›</button>
+    <p class="rt-spiega">Il messaggio si copia e basta: lo incolli e lo mandi tu. Prezzi e sconti solo in privato, a una persona per volta.</p><button class="link" id="st-cambia">Cambia la promozione</button></div></div>`;
+  document.body.appendChild(velo);
+  velo.onclick = e => { if (e.target === velo) velo.remove(); };
+  velo.querySelector('.trn-x').onclick = () => velo.remove();
+  velo.querySelector('#st-cambia').onclick = () => { velo.remove(); stScriviPromo(); };
+  let chi = [], letti = false;
+  const disegna = () => {
+    const box = velo.querySelector('#st-chi');
+    box.innerHTML = chi.map((x, i) => `<div class="st-copia"><span><b>${esc(x.nome)}</b>${x.sotto ? `<small>${esc(x.sotto)}</small>` : ''}</span><button data-st-copia="${i}">${x.fatto ? 'Copiato' : 'Copia'}</button></div>`).join('')
+      || `<p class="rt-spiega">${letti ? 'Nessuno tra i clienti di questa settimana.' : 'I nomi ora non si leggono: tornano con la rete.'}</p>`;
+    box.querySelectorAll('[data-st-copia]').forEach(b => { b.onclick = async () => {
+      const x = chi[Number(b.dataset.stCopia)];
+      if (come.ferma && !await chiediConferma('Copio lo stesso?', come.ferma, 'Copia lo stesso')) return;
+      if (await copiaTesto(D.messaggioPer(p.messaggio, x.nome), `Copiato per ${x.nome}: ora lo incolli tu`)) { x.fatto = true; disegna(); }
+    }; });
+  };
+  velo.querySelector('#st-altra').onclick = async () => {
+    const x = await scegliScheda({ titolo: 'Per chi è il messaggio?', userId: di });
+    if (!x || !x.id || !velo.isConnected || chi.some(y => y.id === x.id)) return;
+    const via = await stDelicati([x.id]);
+    if (!via) return mostraToast('Ora non si legge la scheda: riprova con la rete');
+    if (via.has(x.id)) return chiediConferma('Meglio aspettare', `Per ${x.nome} è segnato un momento delicato: nessuna proposta di vendita.`, 'Ho capito', false, '', 'Chiudi');
+    chi.unshift({ id: x.id, nome: x.nome, sotto: '' }); disegna();
+  };
+  try {
+    const r = await stProposti(di);
+    if (!r.error && r.data) {
+      const voci = D.clientiProposti(r.data.voci, { quanti: 5, sentiti: 0, oggi: ST.oggi }), via = voci.length ? await stDelicati(voci.map(x => x.contatto)) : new Set();
+      if (via) { letti = true; chi = [...chi, ...voci.filter(x => !via.has(x.contatto) && !chi.some(y => y.id === x.contatto)).map(x => ({ id: x.contatto, nome: x.nome, sotto: x.sotto }))]; }
+    }
+  } catch (e) { /* senza rete */ }
+  if (velo.isConnected) disegna();
+}
+// Chi, tra questi, ha un momento delicato. `null` = non si è letto: allora non si propone nessuno
+async function stDelicati(id) {
+  try {
+    const { data, error } = await dbq('La promozione: momento delicato', supa.from('contatti').select('id, quello_che_so').in('id', id));
+    return error || !Array.isArray(data) ? null : new Set(data.filter(x => x.quello_che_so && x.quello_che_so.delicato === true).map(x => x.id));
+  } catch (e) { return null; }
+}
+function stScriviPromo() {
+  const velo = document.createElement('div'), di = ST7.di, p = (ST7.promo && ST7.promo.riga) || {}, $ = id => velo.querySelector('#' + id);
+  velo.className = 'velo';
+  velo.innerHTML = `<div class="foglio"><h3>Promozione del mese</h3><label>Titolo<input id="pr-titolo" maxlength="60" autocomplete="off" value="${esc(p.titolo || '')}"></label><label>Per chi<input id="pr-chi" maxlength="120" autocomplete="off" value="${esc(p.per_chi || '')}"></label>
+    <label>Fino al<input id="pr-scade" type="date" value="${esc(p.scade || '')}"></label><label>Messaggio<textarea id="pr-testo" rows="5" maxlength="1000">${esc(p.messaggio || 'Ciao [nome], ')}</textarea></label><p class="rt-spiega">Al posto di [nome] va il nome della persona.</p>
+    <div class="errore" id="st-err"></div><button class="primario" id="st-si">Salva</button><button class="link" id="st-no">Annulla</button></div>`;
+  document.body.appendChild(velo);   // un tocco fuori non chiude: si perderebbe il testo scritto
+  $('st-no').onclick = () => velo.remove();
+  $('st-si').onclick = async e => {
+    const tasto = e.currentTarget, v = id => $(id).value.trim(), riga = { titolo: v('pr-titolo'), per_chi: v('pr-chi') || null, messaggio: v('pr-testo'), scade: v('pr-scade') || null };
+    if (!riga.titolo || !riga.messaggio || riga.messaggio === 'Ciao [nome],') { $('st-err').textContent = !riga.titolo ? 'Manca il titolo.' : 'Manca il messaggio.'; return; }
+    tasto.disabled = true;
+    const { error } = await dbqAvvisa('promozione del mese', supa.from('promozione_mese').upsert({ user_id: di, ...riga, aggiornato_il: new Date().toISOString() }, { onConflict: 'user_id' }));
+    if (error) { tasto.disabled = false; return; }
+    velo.remove();
+    if (ST7.di !== di) return;
+    ST7.promo = { riga };
+    if (ST.tab === 'oggi' && LV.vista === 'home') disegnaOggi();
+    stFoglioPromo();
+  };
+}
+function stFoglioConsegne() {
+  const l = ST7.consegne || [];
+  if (stStato() !== 'si' || guardoAltri() || !l.length) return;
+  const velo = document.createElement('div');
+  velo.className = 'velo';
+  velo.innerHTML = `<div class="foglio trn-foglio st-dentro">${trnTesta('consegna', 'Le tue vendite', 'Pagati, da consegnare')}<div class="trn-foglio-corpo"><h4>In ordine di data</h4>${l.map((x, i) =>
+    `<button class="rt-riga" data-st-consegna="${i}"><span><b>${esc(x.nome)}</b><small>${esc(x.sotto)}</small>${x.acceso ? `<i class="st-acceso">${x.quando}</i>` : ''}</span><em>›</em></button>`).join('')}<p class="rt-spiega">Toccando un nome si apre la vendita, dove c'è «Ordine fatto».</p></div></div>`;
+  document.body.appendChild(velo);
+  velo.onclick = e => { if (e.target === velo) velo.remove(); };
+  velo.querySelector('.trn-x').onclick = () => velo.remove();
+  velo.querySelectorAll('[data-st-consegna]').forEach(b => { b.onclick = () => { velo.remove(); LS.apriSezione = 'vendite'; apriContattoDa(l[Number(b.dataset.stConsegna)].contatto, 'oggi'); }; });
+}
 function stVenditeHtml() {
   if (guardoAltri()) return '';
   const v = ST7.vendite, n = x => `${rtNumero(Math.round(x * 100) / 100)} €`, manca = v && v.su ? v.su - v.resta : 0, parte = v && v.su ? Math.max(0, Math.min(1, v.resta / v.su)) : 0;
   return `<div class="rt-capo"><h3>Le vendite di ${MB21Dashboard.nomeMese(ST.oggi).toLowerCase()}</h3>${v ? `<button data-st="vendite">${v.su ? 'Cambia' : 'Scegli'} obiettivo ›</button>` : ''}</div><div class="rt-pan"><button class="rt-voce" data-st="pagina-vendite"><b>Quanto resta a te</b>${v ? `<strong>${n(v.resta)}${v.su ? ` <i>su ${n(v.su)}</i>` : ''}</strong><small>sconti già tolti</small><small class="rt-resta">${!v.su ? '' : manca > 0 ? `mancano ${n(manca)}` : 'obiettivo raggiunto'}</small>${v.su ? `<em aria-hidden="true">${parte ? `<u class="si" style="flex:${parte}"></u>` : ''}${parte < 1 ? `<u style="flex:${1 - parte}"></u>` : ''}</em>` : ''}`
-    : '<strong></strong><small>ora non si legge</small>'}</button></div>`;
+    : '<strong></strong><small>ora non si legge</small>'}</button>${stPromoHtml()}</div>`;
 }
 function stFoglioVendite() {
   if (stStato() !== 'si' || guardoAltri() || !ST7.vendite) return;
@@ -272,7 +372,7 @@ async function stTutti() {
 }
 const stVaiVendite = () => { RP.da = { oggi: true, nome: 'Oggi' }; PV.vista = 'mese'; PV.mese = ST.oggi.slice(0, 8) + '01'; ST.tab = 'vendite'; LS.ritorno = null; mostraTab(); window.scrollTo(0, 0); };
 function stCollega(su) {
-  su('[data-st]', b => ({ tutti: stTutti, vendite: stFoglioVendite, 'pagina-vendite': stVaiVendite }[b.dataset.st] || stFoglioObiettivi)());
+  su('[data-st]', b => ({ tutti: stTutti, vendite: stFoglioVendite, 'pagina-vendite': stVaiVendite, promo: stFoglioPromo, consegne: stFoglioConsegne }[b.dataset.st] || stFoglioObiettivi)());
   su('[data-st-riga]', b => stFoglioRiga(b.dataset.stRiga));
   su('[data-st-chi]', b => stApri(b.dataset.stChi));
 }

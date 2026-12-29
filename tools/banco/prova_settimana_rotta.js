@@ -249,4 +249,34 @@ prova('la migrazione dei clienti: solo aggiunte, permessi chiusi, niente vendita
   assert.match(s, /enable row level security/); assert.match(s, /revoke execute on function public\.clienti_settimana\(uuid\) from public, anon/); assert.match(s, /revoke all on public\.clienti_da_parte from public, anon/);
   for (const m of ['riordino', 'linea', 'interesse', 'nopiano']) assert.match(s, new RegExp(`'${m}'[\\s\\S]*?not l\\.delicato`));
 });
+// ── Piano vendite, secondo giro (Ignazio 29/12/2026): promozione del mese e consegne ──
+prova('pagati e da consegnare: di ogni mese, in ordine di data; da 15 giorni in giù si accende; senza «Ordine fatto» e passata = da confermare', () => {
+  const v = (id, consegna, x) => ({ contatto_id: id, prodotto: 'Prodotto finto', consegna, ordinata_il: null, contatti: { nome: 'Finta ' + id }, ...x });
+  const l = D.consegne([v('d', '2027-03-15'), v('b', '2027-01-02'), v('c', '2027-01-03'), v('a', '2026-12-19'), v('no', '2026-12-20', { ordinata_il: '2026-12-10' }), v('sub', null)], OGGI);
+  assert.deepEqual(l.map(x => [x.contatto, x.quando, x.acceso]), [['a', 'Domani', true], ['b', 'Tra 15 giorni', true], ['c', 'Tra 16 giorni', false], ['d', 'Tra 87 giorni', false]]);
+  assert.equal(l[0].sotto, 'Prodotto finto · consegna il 19 dicembre'); assert.equal(l[3].sotto, 'Prodotto finto · consegna il 15 marzo 2027');
+  assert.equal(D.fraseConsegne(l), 'La prima consegna è domani'); assert.equal(D.fraseConsegne(D.consegne([v('z', '2026-12-30')], OGGI)), 'La consegna è tra 12 giorni');
+  const t = D.consegne([v('p', '2026-12-10'), v('b', '2027-01-02')], OGGI); assert.deepEqual([t[0].quando, t[0].acceso, D.fraseConsegne(t)], ['Da confermare', true, '1 da confermare']);
+});
+prova('la promozione: scadenza a parole, avviso prima di copiare se è passata o manca, il nome della persona nel messaggio', () => {
+  const p = scade => D.promozione({ scade }, OGGI);
+  assert.deepEqual([p('2026-12-31'), p(OGGI), p('2027-01-08')].map(x => [x.stato, x.ferma]), [['fino al 31 dicembre', null], ['fino al 18 dicembre', null], ["fino all'8 gennaio 2027", null]]);
+  assert.deepEqual([p('2026-12-17').stato, p(null).stato], ['scaduta il 17 dicembre', 'senza scadenza']); assert.match(p('2026-12-17').ferma, /è scaduta il 17 dicembre/); assert.match(p(null).ferma, /non è scritta/);
+  assert.equal(D.messaggioPer('Ciao [nome], [Nome]!', ' Finta  Persona'), 'Ciao Finta, Finta!');
+});
+prova('in Oggi le due righe solo sul proprio account; non lette o senza consegne, la riga non c\'è; nessun testo resta sul telefono', async () => {
+  const W = await mondo(); assert.doesNotMatch(W.testo(), /Promozione del mese|da consegnare/);
+  W.ctx.ST7.promo = { riga: null }; W.ctx.ST7.consegne = []; W.ctx.disegnaOggiV5(); assert.match(W.testo(), /Promozione del mese Da scrivere/); assert.doesNotMatch(W.testo(), /da consegnare/);
+  W.ctx.ST7.promo = { riga: { titolo: 'Titolo <finto>', scade: '2026-12-31', messaggio: 'Ciao [nome]' } }; W.ctx.ST7.consegne = D.consegne([{ contatto_id: 'c', prodotto: 'P', consegna: '2026-12-30', contatti: { nome: 'Finta' } }], OGGI); W.ctx.disegnaOggiV5();
+  assert.match(W.testo(), /Promozione del mese Titolo &lt;finto&gt; · fino al 31 dicembre › Pagati, da consegnare: 1 La consegna è tra 12 giorni/); assert.doesNotMatch(JSON.stringify(W.memoria), /finto/);
+  const A2 = await mondo({ altro: true }), chieste = []; A2.ctx.supa.from = t => { chieste.push(t); throw new Error('no'); }; await A2.ctx.stCaricaPromo('due'); assert.deepEqual(chieste, []); assert.doesNotMatch(A2.testo(), /Promozione/);
+  // chi ha un momento delicato non si propone; se non si legge, nessuno
+  W.ctx.supa.from = () => ({ select: () => ({ in: () => ({ data: [{ id: 'a', quello_che_so: { delicato: true } }, { id: 'b', quello_che_so: null }], error: null }) }) }); W.ctx.dbq = async (_, r) => r;
+  assert.deepEqual([...await W.ctx.stDelicati(['a', 'b'])], ['a']); W.ctx.dbq = async () => ({ data: null, error: {} }); assert.equal(await W.ctx.stDelicati(['a']), null);
+});
+prova('la migrazione della promozione: una tabella, ognuno la sua riga; nel codice niente che invii', () => {
+  const s = leggi('supabase/migrations/20261229045740_promozione_mese.sql').replace(/--[^\n]*/g, '');
+  assert.doesNotMatch(s, /\b(drop |update public|delete from|security definer|is_admin|create or replace)/i); assert.match(s, /enable row level security/); assert.match(s, /revoke all on public\.promozione_mese from public, anon/);
+  const f = PS.slice(PS.indexOf('async function stFoglioPromo'), PS.indexOf('function stFoglioConsegne')); assert.doesNotMatch(f, /wa\.me|sms:|linkWhatsApp|apriFuori|functions\.invoke/);
+});
 (async () => { for (const [nome, fn] of coda) { await fn(); ok++; console.log('OK  ' + nome); } console.log(`\n${ok} prove superate`); })().catch(e => { console.error(e); process.exit(1); });
