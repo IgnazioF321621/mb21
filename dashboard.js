@@ -731,7 +731,7 @@
     const anno = p.scade.slice(0, 4) === oggi.slice(0, 4) ? '' : ` ${p.scade.slice(0, 4)}`;
     return p.scade < oggi ? { stato: `scaduta ${giornoEsteso(p.scade)}${anno}`, ferma: `La promozione è scaduta ${giornoEsteso(p.scade)}${anno}.` } : { stato: `fino ${giornoEsteso(p.scade).replace(/^il /, 'al ').replace(/^l'/, "all'")}${anno}`, ferma: null };
   }
-  const messaggioPer = (testo, nome) => String(testo || '').replace(/\[\s*nome\s*\]/gi, String(nome || '').trim().split(/\s+/)[0]);
+  const messaggioPer = (testo, nome) => String(testo || '').replace(/\[\s*nome\s*\]/gi, () => String(nome || '').trim().split(/\s+/)[0]);
   // Il solo passo che manca a un nuovo iscritto (null = li ha fatti tutti). Il secondo ordine si vede dai punti del mese dopo: `secondo` null = non ancora noto.
   // Le date sono un'indicazione: passate, non si scrivono più (Ignazio 18/09: «nessun allarme sui 30 giorni»)
   function passoDelNuovo(x, oggi) {

@@ -107,7 +107,9 @@ async function stFoglioPromo() {
 async function stDelicati(id) {
   try {
     const { data, error } = await dbq('La promozione: momento delicato', supa.from('contatti').select('id, quello_che_so').in('id', id));
-    return error || !Array.isArray(data) ? null : new Set(data.filter(x => x.quello_che_so && x.quello_che_so.delicato === true).map(x => x.id));
+    if (error || !Array.isArray(data) || !data.length) return null;
+    const liberi = new Set(data.filter(x => !(x.quello_che_so && x.quello_che_so.delicato === true)).map(x => x.id));
+    return new Set(id.filter(x => !liberi.has(x)));   // chi non torna dalla lettura resta fuori anche lui
   } catch (e) { return null; }
 }
 function stScriviPromo() {
