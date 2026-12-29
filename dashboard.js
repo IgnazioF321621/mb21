@@ -715,6 +715,11 @@
     };
     return (voci || []).slice(0, Math.max(0, Math.min(5, quanti) - sentiti)).map(x => ({ contatto: x.contatto_id, nome: x.nome, sotto: PAROLE[x.motivo] ? PAROLE[x.motivo](x) : '' }));
   }
+  // Il riepilogo della domenica (piano vendite, Ignazio 29/12/2026): le vendite pagate dal lunedì `da` alla domenica `a`, con i conti di vendite_conti
+  function riepilogoVendite(righe, da, a) {
+    const l = (righe || []).filter(v => v.data >= da && v.data <= a), tot = k => l.reduce((n, v) => n + Number(v[k] || 0), 0);
+    return { ordini: l.length, resta: tot('guadagno_netto'), sconti: tot('sconto'), provvigione: tot('provvigione') };
+  }
   // Pagati, da consegnare (piano vendite, Ignazio 29/12/2026): le vendite con la consegna scritta e senza «Ordine fatto», di qualunque mese, in ordine di data.
   // `acceso` = mancano 15 giorni o meno, o la data è passata e l'ordine è ancora da confermare
   function consegne(righe, oggi) {
@@ -783,7 +788,7 @@
     return `${g(lunedi)}${mese(lunedi) === mese(dom) ? '' : ` ${mese(lunedi)}`} - ${g(dom)} ${mese(dom)}`;
   }
 
-  const api = { tecnica, giorniSettimana, traguardo, righeSettimana, vociSettimana, clientiDaSentire, clientiProposti, consegne, fraseConsegne, promozione, messaggioPer, passoDelNuovo, fraseRinnovo, daSeguire, METE, rotta, fraseMeta, rigaDaProporre, chiaveRiga, stessoGiornoPrima, settimanaPrima, INIZIO_VENDITE, INIZIO_TRACCE_PERCORSO, vpDalleVendite, INIZIO_AZIONI, contattiDalleAzioni, SCHEDE, CAMPI_CHECK, CAMPI_OBIETTIVI, CRESCITE, SOGLIA_AMBIZIOSO, LIBRI, haObiettivi, propostaObiettivi, aumenta, risultatiMese, ripartoGruppo, lineeDaSquadra, risultatiAmway, alGiornoTesto, sintesiRiquadro, riassuntoScheda, parolaRisultato, obiettiviDelTeam, senzaObiettivi, confrontoMese, percorsoAzione, rapportiDalloStorico, efficaciaDi, CONTATTI_PER_PM, PM_PER_ISCRITTO, VP_NUOVO_ISCRITTO, CHIAVI_FOGLIO, nomeMese, validaObiettivi, COMPLIMENTI, AUMENTO, giorniRimasti, INIZIO_PERSONE, applicaPersone, totaliMesi, riquadro, calcola, segniVitali, validaCheck, meseSpostato, unisciPartner, mesiDaGiorni, GRUPPI_OGGI, elencoOggi, fraseElencoOggi, numeroApp, prossimoInizio };
+  const api = { giornoEsteso, riepilogoVendite, tecnica, giorniSettimana, traguardo, righeSettimana, vociSettimana, clientiDaSentire, clientiProposti, consegne, fraseConsegne, promozione, messaggioPer, passoDelNuovo, fraseRinnovo, daSeguire, METE, rotta, fraseMeta, rigaDaProporre, chiaveRiga, stessoGiornoPrima, settimanaPrima, INIZIO_VENDITE, INIZIO_TRACCE_PERCORSO, vpDalleVendite, INIZIO_AZIONI, contattiDalleAzioni, SCHEDE, CAMPI_CHECK, CAMPI_OBIETTIVI, CRESCITE, SOGLIA_AMBIZIOSO, LIBRI, haObiettivi, propostaObiettivi, aumenta, risultatiMese, ripartoGruppo, lineeDaSquadra, risultatiAmway, alGiornoTesto, sintesiRiquadro, riassuntoScheda, parolaRisultato, obiettiviDelTeam, senzaObiettivi, confrontoMese, percorsoAzione, rapportiDalloStorico, efficaciaDi, CONTATTI_PER_PM, PM_PER_ISCRITTO, VP_NUOVO_ISCRITTO, CHIAVI_FOGLIO, nomeMese, validaObiettivi, COMPLIMENTI, AUMENTO, giorniRimasti, INIZIO_PERSONE, applicaPersone, totaliMesi, riquadro, calcola, segniVitali, validaCheck, meseSpostato, unisciPartner, mesiDaGiorni, GRUPPI_OGGI, elencoOggi, fraseElencoOggi, numeroApp, prossimoInizio };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else radice.MB21Dashboard = api;
 })(this);
