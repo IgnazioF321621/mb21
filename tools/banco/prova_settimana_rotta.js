@@ -229,6 +229,7 @@ prova('le vendite del mese: lo stesso numero della pagina Vendite, solo sul prop
   const W = await mondo(); assert.match(W.testo(), /Le vendite di dicembre Quanto resta a te ora non si legge/);   // mai uno zero al posto di un dato che manca
   const con = v => { W.ctx.ST7.vendite = v; W.ctx.disegnaOggiV5(); return W.testo(); };
   assert.match(con({ resta: 180.4, su: 240 }), /Cambia obiettivo › Quanto resta a te 180,40 € su 240 € sconti già tolti mancano 59,60 €/);
+  assert.match(con({ resta: 1489.75, su: 2500 }), /1\.489,75 € su 2\.500 € sconti già tolti mancano 1\.010,25 €/);
   assert.match(con({ resta: 320, su: 240 }), /obiettivo raggiunto/); assert.match(con({ resta: 0, su: null }), /Scegli obiettivo › Quanto resta a te 0 € sconti già tolti Da seguire/); assert.match(con({ resta: -20, su: 240 }), /-20 € su 240 € sconti già tolti mancano 260 €/);
   const righe = [{ data: '2026-12-02', conta_il: '2026-12-02', provvigione: 50, guadagno_netto: 40.5 }, { data: '2026-12-10', conta_il: null, consegna: '2027-03-01', provvigione: 50, guadagno_netto: 10 }], chieste = [];
   const q = (t, data) => { const c = { select: () => c, eq: (k, v) => (chieste.push([t, k, v]), c), gte: () => c, lt: () => c, maybeSingle: () => c, data, error: null }; return c; };

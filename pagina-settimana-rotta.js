@@ -33,7 +33,7 @@ function stMio() {
 
 // ── Le vendite del mese (piano vendite, Ignazio 28/12/2026): quanto resta a lui, tolti gli sconti ── Mai i conti di un altro.
 // Nessuna formula qui: `guadagno_netto` della vista vendite_conti sommato da MB21Lista.provvigioniMese, lo stesso numero della pagina Vendite
-const stEuro = x => { const v = Math.round(x * 100) / 100; return `${v % 1 ? MB21Lista.numero(v) : rtNumero(v)} €`; };   // «30 €», «30,50 €»
+const stEuro = x => { const v = Math.round(x * 100) / 100; return `${v % 1 ? v.toLocaleString('it-IT', { useGrouping: 'always', minimumFractionDigits: 2 }) : rtNumero(v)} €`; };   // «30 €», «30,50 €»
 async function stCaricaVendite(di, oggi) {
   if (!ST7.dati || guardoAltri()) return;
   const mese = oggi.slice(0, 8) + '01', { da, a } = ST7.dati, domenica = oggi === a, dopo = MB21Agenda.spostaGiorno(mese, 32).slice(0, 8) + '01';
