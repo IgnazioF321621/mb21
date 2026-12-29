@@ -30,15 +30,16 @@ prova('i segni: guardando una persona valgono i suoi; nessuno si scrive, e torna
   W.PS.scelto = null; assert.equal(W.segno('salta|io|x', OGGI), 0); assert.deepEqual(piano(W.segniDi('salta|due', OGGI)), {});
 });
 prova('i segni che cambiano mentre si guarda si vedono; se non si leggono niente errori; se intanto si è scelto altro si buttano', async () => {
-  const W = mondo({ scelto: 'due' }); assert.equal(await W.leggiSegniDiAltri(), false); assert.equal(await W.leggiSegniDiAltri(), false);
-  W.supa.rpc = () => ({ data: [], error: null }); assert.equal(await W.leggiSegniDiAltri(), true);
+  const W = mondo({ scelto: 'due' }); assert.equal(await W.leggiSegniDiAltri(), true); assert.equal(await W.leggiSegniDiAltri(), false);
+  W.supa.rpc = () => ({ data: [{ chiave: 'altri-coda', giorno: OGGI, valore: 5 }], error: null }); assert.equal(await W.leggiSegniDiAltri(), 'coda');   // «Carica altri 5»: la coda si rifà
+  W.supa.rpc = () => ({ data: [], error: null }); assert.ok(await W.leggiSegniDiAltri());
   const E = mondo({ scelto: 'due', errore: true }); assert.equal(await E.leggiSegniDiAltri(), false); assert.deepEqual(piano(E.segniDi('salta|', OGGI)), {});
   const S = mondo({ scelto: 'due' }), p = S.leggiSegniDiAltri(); S.PS.scelto = null; assert.equal(await p, false); assert.equal(S.AL.altrui, null);
 });
 prova('i gesti che sono suoi si guardano soltanto, e lo si dice; sul proprio account e con «Tutti» niente avviso', () => {
   const W = mondo({ scelto: 'due' }); assert.equal(W.mentreGuardo(), true); assert.deepEqual(piano(W.toast), ['Stai guardando l\'app di Finta: qui si guarda soltanto']);
   for (const scelto of [null, 'tutti']) { const X = mondo({ scelto }); assert.equal(X.mentreGuardo(), false); assert.equal(X.guardoUno(), false); assert.deepEqual(piano(X.toast), []); }
-  const con = { 'pagina-rotta.js': 1, 'pagina-settimana-rotta.js': 2, 'pagina-tecnica.js': 1, 'pagina-dashboard.js': 1, 'pagina-agenda.js': 2, 'pagina-oggi.js': 1 };
+  const con = { 'pagina-rotta.js': 1, 'pagina-settimana-rotta.js': 3, 'pagina-tecnica.js': 1, 'pagina-dashboard.js': 4, 'pagina-agenda.js': 2, 'pagina-oggi.js': 1 };
   for (const [f, n] of Object.entries(con)) assert.ok((leggi(f).match(/mentreGuardo\(\)/g) || []).length >= n, f);
 });
 prova('gli impegni ricevuti: di chi si guarda, e nessuna pagina li chiede da sola', async () => {
@@ -60,5 +61,11 @@ prova('la migrazione: solo aggiunte; legge i segni e gli impegni di un altro sol
   assert.doesNotMatch(s, /\b(drop |alter |update public|insert into|delete from|create trigger|to anon)/i);
   for (const n of ['segni_di', 'impegni_ricevuti_per']) { assert.match(s, new RegExp(`revoke [^;]*public\\.${n}\\([^;]*from public, anon`)); assert.match(s, new RegExp(`grant execute on function public\\.${n}\\([^;]*to authenticated`)); }
   assert.ok((s.match(/_guardo_ok|is_admin\(\)/g) || []).length >= 4);
+});
+prova('cambiando persona mentre si legge: la pagina di prima non resta toccabile, la lettura vecchia si butta, sul dispositivo niente di altri', () => {
+  const s = IDX.slice(IDX.indexOf('async function scegliPartner()'), IDX.indexOf('// ── Tab ──')); assert.match(s, /if \(guardoUno\(\)\) \{[^\n]*\n    app\.innerHTML = [^\n]*\n    await Promise\.race\(\[leggiSegniDiAltri\(\)/);
+  const d = leggi('pagina-dashboard.js'), c = d.slice(d.indexOf('async function caricaOggi('), d.indexOf('// «Da catalogare» per la Lista Nomi')); assert.equal((c.match(/if \(cambiata\(\)\) return false;/g) || []).length, 3);
+  assert.ok(c.indexOf('cambiata()) return false') < c.indexOf('in_coda_dal: oggi'));
+  assert.match(leggi('pagina-settimana-rotta.js'), /if \(!letta \|\| guardoAltri\(\) \|\| visto\(\)\.id !== di\) return;/);
 });
 (async () => { for (const [nome, fn] of coda) { await fn(); console.log('ok  ' + nome); } console.log(`\n${coda.length} prove superate`); })().catch(e => { console.error(e); process.exit(1); });

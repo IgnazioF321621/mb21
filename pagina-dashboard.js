@@ -107,7 +107,7 @@ async function caricaOggi(quieta) {
   }
   // Partner Select su un altro partner: la sua coda si guarda (gli esiti li preme lui, decisione A) e non si tocca:
   // niente `in_coda_dal` scritto da qui, niente copia offline
-  const altro = guardoAltri();
+  const altro = guardoAltri(), di = visto().id, cambiata = () => visto().id !== di || vediTutti();   // scelta un'altra persona mentre si legge: questa lettura si butta
   let risultato, stato, offline = false;
   await preleggiOggi(oggi, altro);   // una richiesta sola per tutto quello che segue (se riesce)
   // v5: gli impegni di oggi e domani e il ripasso (pagina-oggi.js); parte qui perché servono i «Richiamare» di oggi alla coda (nota 098)
@@ -119,6 +119,7 @@ async function caricaOggi(quieta) {
     const posti = stato.contatti_al_giorno - stato.fatti_oggi;   // `fatti_oggi` conta anche le telefonate scelte a mano fatte oggi (stato_oggi): chi ne ha fatte 5 ha fatto i suoi 5
     // le telefonate scelte a mano (nota 012) si leggono insieme ai candidati: chi ne ha una aperta non entra anche nella coda automatica (una scheda sola)
     const [candidati] = await Promise.all([leggiCandidati(oggi), caricaScelte(oggi), v5]);
+    if (cambiata()) return false;
     // nota Pagine 098 (Ignazio 26/10, «A»): chi ha un «Richiamare» per oggi (la lettura dei Contatti di oggi di caricaOggiV5, la stessa dell'Agenda) ed è
     // ancora da sentire entra in cima, IN PIÙ ai posti della coda; quello già sentito oggi (non è più tra i candidati) non toglie un posto alla coda
     const rich = richiamiDiOggi(candidati, stato.contatti_al_giorno === 0);
@@ -130,6 +131,7 @@ async function caricaOggi(quieta) {
         .in('id', risultato.nuoviInCoda).is('in_coda_dal', null), 'Non riesco ad aggiornare la coda: riapri Oggi.');
     }
   } catch (e) {
+    if (cambiata()) return false;
     PRE.dati = null;
     if (quieta) return false;   // la rete non va: resta quello che si vede
     if (altro) {
@@ -156,6 +158,7 @@ async function caricaOggi(quieta) {
   await Promise.all([caricaDashboard(oggi), caricaConferme(), caricaRiordini(oggi), caricaAvvio(), caricaObiettiviTeam(oggi), caricaTracceDaControllare(oggi), caricaMioPercorso(), caricaRicordi(perRicordi), caricaCoachYes(),
     typeof caricaSettimana === 'function' ? caricaSettimana(oggi) : null,   // «La rotta 2027» (pagina-settimana-rotta.js)
     v5]);   // v5: gli appuntamenti di oggi e il ripasso per i riquadri di «Oggi» (partito sopra)
+  if (cambiata()) return false;
   PRE.dati = null;   // da qui in poi ogni lettura torna alla rete (dopo un esito, una conferma, un ritorno sulla Dashboard scaduta)
   ST.teamLetto = chiaveTeam();   // Avvio e Obiettivi del Team già letti: la Mappa non li rilegge
   if (!offline) dashLetta(oggi);
@@ -1338,7 +1341,7 @@ function collegaConferme() {
     b.onclick = async () => {
       const c = CONF.righe.find(x => x.id === b.dataset.id);
       if (!c) return;
-      if (b.dataset.conferma === 'nr') { segnaNonRisponde(c.id, 'nr'); return LV.vista === 'persona' ? vaiLV('oggi') : disegnaOggi(); }   // dalla scheda si torna all'elenco
+      if (b.dataset.conferma === 'nr') { if (mentreGuardo()) return; segnaNonRisponde(c.id, 'nr'); return LV.vista === 'persona' ? vaiLV('oggi') : disegnaOggi(); }   // dalla scheda si torna all'elenco
       if (b.dataset.conferma === 'sposta') return spostaAppuntamento(c, async () => { await caricaConferme(); disegnaOggi(); });
       if (b.dataset.conferma === 'annulla') return annullaAppuntamentoDash(c);
       confermaAppuntamento(c);
@@ -1837,9 +1840,9 @@ function collegaRiordini() {
       b.onclick = () => chiudiAppuntamento({ ...a, categoria: a.categoria || categoria }, b.dataset.riordinoEsito, { dopo });
     });
     const nr = el.querySelector('[data-riordino-nr]');   // c'è solo nella riga aperta
-    if (nr) nr.onclick = () => { segnaNonRisponde(a.id, 'nr'); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
+    if (nr) nr.onclick = () => { if (mentreGuardo()) return; segnaNonRisponde(a.id, 'nr'); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
     const sp = el.querySelector('[data-riordino-spento]');
-    if (sp) sp.onclick = () => { segnaNonRisponde(a.id, 'spento'); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
+    if (sp) sp.onclick = () => { if (mentreGuardo()) return; segnaNonRisponde(a.id, 'spento'); ST.aperta = null; LV.vista === 'persona' ? vaiLV(LV.daClienti ? 'clienti' : 'oggi') : disegnaOggi(); };
   });
 }
 

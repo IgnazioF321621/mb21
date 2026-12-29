@@ -242,7 +242,7 @@ function collegaCompleanni() {
     card.querySelectorAll('.contatta a:not(.spento)').forEach(a => { a.onclick = () => {
       segnaCompleannoScritto(id, giorno);
       const r = ((AG.compleanni && AG.compleanni.righe) || []).find(x => x.id === id);
-      if (r) setTimeout(() => { if (card.isConnected) { card.outerHTML = compleannoHtml(r, true); collegaCompleanni(); } }, 400);   // dopo che il telefono ha aperto il messaggio
+      if (r && !guardoUno()) setTimeout(() => { if (card.isConnected) { card.outerHTML = compleannoHtml(r, true); collegaCompleanni(); } }, 400);   // dopo che il telefono ha aperto il messaggio
     }; });
   });
 }

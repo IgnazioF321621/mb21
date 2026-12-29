@@ -22,12 +22,12 @@ function leggiSegni() {
 // Guardando un'altra persona valgono i suoi segni, letti e mai scritti (segni_di, migrazione 20261229160000)
 const segniVisti = () => (!guardoUno() ? leggiSegni() : AL.altrui && AL.altrui.di === visto().id ? AL.altrui.voci : {});
 async function leggiSegniDiAltri() {
-  const di = visto().id, prima = AL.altrui && AL.altrui.di === di ? JSON.stringify(AL.altrui.voci) : null;
+  const di = visto().id, prima = AL.altrui && AL.altrui.di === di ? AL.altrui.voci : {}, posti = v => JSON.stringify(v['altri-coda'] || null);
   let r = null;
   try { r = await dbq('i segni di chi guardo', supa.rpc('segni_di', { p_utente: di })); } catch (e) { /* senza rete */ }
   if (!r || r.error || !Array.isArray(r.data) || visto().id !== di) return false;
   AL.altrui = { di, voci: Object.fromEntries(r.data.map(x => [x.chiave, { g: x.giorno, v: x.valore === undefined ? null : x.valore }])) };
-  return prima !== null && JSON.stringify(AL.altrui.voci) !== prima;
+  return posti(prima) !== posti(AL.altrui.voci) ? 'coda' : JSON.stringify(AL.altrui.voci) !== JSON.stringify(prima);   // 'coda': «Carica altri 5», la coda si rifà
 }
 function salvaSegni() {
   const voci = leggiSegni(), oggi = MB21Coda.oggiRoma(), vecchio = new Date(Date.parse(oggi + 'T12:00:00Z') - 60 * 86400000).toISOString().slice(0, 10);
@@ -82,8 +82,8 @@ async function chiediAllinea() {
   if (mosso) prendiAzioni(data.cambiati, prima, data.impronta);
   const suoi = guardoUno() && await leggiSegniDiAltri();
   if (segni || suoi) AL.segnato = true;
-  if (segni === 'coda') scade();   // «Carica altri 5»: la coda si rifà
-  return !!segni || suoi || mosso;
+  if (segni === 'coda' || suoi === 'coda') scade();   // «Carica altri 5»: la coda si rifà
+  return !!segni || !!suoi || mosso;
 }
 // I segni arrivati: un tocco di qui non ancora mandato, o rifatto mentre la richiesta era in viaggio, resta com'è
 function prendiSegni(arrivati, mandati) {

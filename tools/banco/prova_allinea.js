@@ -136,7 +136,7 @@ function dispositivo(S, { memoria = {}, tab = 'oggi' } = {}) {
   });
   await prova('i pezzi collegati: apertura, scritture, pagine; la tabella è chiusa e la funzione non è per chi non è entrato', () => {
     const I = leggi('index.html'), D = leggi('pagina-dashboard.js'), M = leggi('supabase/migrations/20261225203229_allinea_dispositivi.sql');
-    assert.match(I, /leggiPercorso\(\), allineaApertura\(\)\]/); assert.match(I, /!u\.includes\('\/rpc\/allinea'\)/); assert.match(I, /src="pagina-allinea\.js\?v=/);
+    assert.match(I, /leggiPercorso\(\), allineaApertura\(\)\]/); assert.match(I, /!\/\\\/rpc\\\/\(allinea\|segni_di\)\/\.test\(u\)/); assert.match(I, /src="pagina-allinea\.js\?v=/);
     assert.match(D, /segniDi\('risposta\|'\)/); assert.match(D, /mettiSegni\(chiavi\.map\(k => 'risposta\|' \+ k\)/); assert.match(D, /segno\('riquadro\|' \+ chiave\)/);
     assert.match(M, /enable row level security/); assert.match(M, /revoke all on public\.segni from public, anon, authenticated/); assert.match(M, /from public, anon;/);
     for (const f of ['pagina-rotta.js', 'pagina-agenda.js', 'pagina-dashboard.js']) assert.doesNotMatch(leggi(f), /mb21_rotta_saltate|mb21_compleanni_scritti|mb21_altri_coda/);

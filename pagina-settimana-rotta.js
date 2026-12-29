@@ -14,7 +14,7 @@ async function caricaSettimana(oggi) {
   const letta = !r.error && !!r.data, dati = letta && r.data.obiettivi ? r.data : null;
   Object.assign(ST7, { di, giorno: oggi, letta, dati, vendite: null, promo: null, consegne: null, riepilogo: null, prima: null });
   await Promise.all([stCaricaVendite(di, oggi), stCaricaPromo(di), typeof caricaTecnica === 'function' ? caricaTecnica(di, letta, !!dati) : null]);   // la tecnica della settimana (pagina-tecnica.js): si legge solo per chi ha gli obiettivi
-  if (!letta || guardoAltri()) return;
+  if (!letta || guardoAltri() || visto().id !== di) return;   // intanto si è tornati a sé: sul dispositivo resta solo il proprio
   try { if (dati) localStorage.setItem(CHIAVE_SETTIMANA, di); else if (localStorage.getItem(CHIAVE_SETTIMANA) === di) localStorage.removeItem(CHIAVE_SETTIMANA); } catch (e) { /* vale finché l'app è aperta */ }
 }
 function stStato() {
@@ -95,7 +95,7 @@ async function stFoglioPrima() {
     mostraToast(`Domani si parte da ${x.nome}`);
     if (ST.tab === 'oggi' && LV.vista === 'home') disegnaOggi();
   };
-  velo.querySelector('#st-altra').onclick = async () => { const x = await stAltraPersona(di, 'Chi seguire per primo?', true); if (x && velo.isConnected) scegli(x); };
+  velo.querySelector('#st-altra').onclick = async () => { if (mentreGuardo()) return; const x = await stAltraPersona(di, 'Chi seguire per primo?', true); if (x && velo.isConnected) scegli(x); };
   const chi = await stConsigliati(di);
   if (!velo.isConnected) return;
   box().innerHTML = !chi ? '<p class="rt-spiega">I nomi ora non si leggono: tornano con la rete.</p>' : chi.map((x, i) =>

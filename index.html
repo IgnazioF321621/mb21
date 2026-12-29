@@ -3980,7 +3980,7 @@ const SCRITTURE = { ultima: 0 };
 const supa = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: (...a) => {
   try {
     const m = String((a[1] && a[1].method) || (a[0] && a[0].method) || 'GET').toUpperCase(), u = String((a[0] && a[0].url) || a[0]);
-    if (m !== 'GET' && m !== 'HEAD' && u.includes('/rest/v1/') && !u.includes('/rpc/allinea')) SCRITTURE.ultima = Date.now();
+    if (m !== 'GET' && m !== 'HEAD' && u.includes('/rest/v1/') && !/\/rpc\/(allinea|segni_di)/.test(u)) SCRITTURE.ultima = Date.now();
   } catch (e) {}
   return fetch(...a);
 } } });
@@ -4365,8 +4365,11 @@ async function scegliPartner() {
   CK.giorni = null; SL.chi = null; SL.segniAl = undefined; RP.azioni = null; RP.vista = 'report'; LS.contatto = null; LS.ritorno = null; LS.ultimaScheda = null; ST.aperta = null;
   ST.catalogo = null; ST.catalogoDi = null; ST.vistaCatalogo = false;   // nota Pagine 019: «Da catalogare» della Lista mostrava i nomi del partner di prima
   MP.efficacia = null; MP.schede = null; MP.targhe = null; MP.aperti = new Set(); MP.cerca = ''; MP.completa = null;
-  if (guardoUno()) await leggiSegniDiAltri();   // quello che ha già smarcato oggi
-  if (PS.scelto !== nuovo) return;
+  if (guardoUno()) {   // quello che ha già smarcato oggi: intanto la pagina di prima non si tocca, e con la rete lenta si va avanti (arriva con allinea)
+    app.innerHTML = `<div class="vuoto">Apro l'app di ${esc(nomeDi(visto()))}…</div>`;
+    await Promise.race([leggiSegniDiAltri(), new Promise(ok => setTimeout(ok, 2500))]);
+    if (PS.scelto !== nuovo) return;
+  }
   window.scrollTo(0, 0);
   mostraTab();
 }
