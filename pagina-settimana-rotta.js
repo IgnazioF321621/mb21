@@ -33,6 +33,7 @@ function stMio() {
 
 // ── Le vendite del mese (piano vendite, Ignazio 28/12/2026): quanto resta a lui, tolti gli sconti ── Mai i conti di un altro.
 // Nessuna formula qui: `guadagno_netto` della vista vendite_conti sommato da MB21Lista.provvigioniMese, lo stesso numero della pagina Vendite
+const stEuro = x => { const v = Math.round(x * 100) / 100; return `${v % 1 ? MB21Lista.numero(v) : rtNumero(v)} €`; };   // «30 €», «30,50 €»
 async function stCaricaVendite(di, oggi) {
   if (!ST7.dati || guardoAltri()) return;
   const mese = oggi.slice(0, 8) + '01', { da, a } = ST7.dati, domenica = oggi === a, dopo = MB21Agenda.spostaGiorno(mese, 32).slice(0, 8) + '01';
@@ -65,7 +66,7 @@ async function stCaricaPrima(di, oggi, giorno, o) {
 function stRiepilogoHtml() {
   const r = ST7.riepilogo, p = ST7.prima;
   if (guardoAltri() || !r || ST.oggi !== ST7.dati.a) return '';
-  const n = x => `${rtNumero(Math.round(x * 100) / 100)} €`, voce = (nome, valore, sotto) => `<button class="rt-voce" data-st="pagina-vendite"><b>${nome}</b><strong>${valore}</strong><small>${sotto}</small></button>`;
+  const n = stEuro, voce = (nome, valore, sotto) => `<button class="rt-voce" data-st="pagina-vendite"><b>${nome}</b><strong>${valore}</strong><small>${sotto}</small></button>`;
   return `<div class="rt-capo"><h3>Il riepilogo della settimana</h3></div><div class="rt-pan">${voce('Ordini', rtNumero(r.ordini), 'vendite da lunedì a oggi')}${voce('Rimasto a te', n(r.resta), 'sconti già tolti')}${
     voce('Sconti fatti', n(r.sconti), r.provvigione > 0 ? `su ${n(r.provvigione)} di provvigione` : '')}${p ? stRigaVendite('prima', `Domani: ${esc(p.nome)}`, 'La prima vendita da seguire. Domani esce in alto in Oggi') : stRigaVendite('prima', 'Qual è la prima vendita da seguire domani?', 'Un tocco per scegliere la persona')}</div>`;
 }
@@ -91,7 +92,7 @@ async function stFoglioPrima() {
     mostraToast(`Domani si parte da ${x.nome}`);
     if (ST.tab === 'oggi' && LV.vista === 'home') disegnaOggi();
   };
-  velo.querySelector('#st-altra').onclick = async () => { const x = await stAltraPersona(di, 'Chi seguire per primo?'); if (x && velo.isConnected) scegli(x); };
+  velo.querySelector('#st-altra').onclick = async () => { const x = await stAltraPersona(di, 'Chi seguire per primo?', true); if (x && velo.isConnected) scegli(x); };
   const chi = await stConsigliati(di);
   if (!velo.isConnected) return;
   box().innerHTML = !chi ? '<p class="rt-spiega">I nomi ora non si leggono: tornano con la rete.</p>' : chi.map((x, i) =>
@@ -107,10 +108,11 @@ async function stConsigliati(di) {
     return via && voci.filter(x => !via.has(x.contatto)).map(x => ({ id: x.contatto, nome: x.nome, sotto: x.sotto }));
   } catch (e) { return null; }
 }
-// Una persona dalla lista, mai chi ha un momento delicato
-async function stAltraPersona(di, titolo) {
+// Una persona dalla lista, mai chi ha un momento delicato. `noArchiviati`: il lunedì un archiviato non uscirebbe in alto, quindi si dice subito
+async function stAltraPersona(di, titolo, noArchiviati) {
   const x = await scegliScheda({ titolo, userId: di });
   if (!x || !x.id) return null;
+  if (noArchiviati && x.categoria === 'Archiviato') { chiediConferma('È tra gli archiviati', `Per seguire ${x.nome} serve prima «Ripristina», nella scheda.`, 'Ho capito', false, '', 'Chiudi'); return null; }
   const via = await stDelicati([x.id]);
   if (!via) { mostraToast('Ora non si legge la scheda: riprova con la rete'); return null; }
   if (via.has(x.id)) { chiediConferma('Meglio aspettare', `Per ${x.nome} è segnato un momento delicato: nessuna proposta di vendita.`, 'Ho capito', false, '', 'Chiudi'); return null; }
@@ -212,7 +214,7 @@ function stFoglioConsegne() {
 }
 function stVenditeHtml() {
   if (guardoAltri()) return '';
-  const v = ST7.vendite, n = x => `${rtNumero(Math.round(x * 100) / 100)} €`, manca = v && v.su ? v.su - v.resta : 0, parte = v && v.su ? Math.max(0, Math.min(1, v.resta / v.su)) : 0;
+  const v = ST7.vendite, n = stEuro, manca = v && v.su ? v.su - v.resta : 0, parte = v && v.su ? Math.max(0, Math.min(1, v.resta / v.su)) : 0;
   return `<div class="rt-capo"><h3>Le vendite di ${MB21Dashboard.nomeMese(ST.oggi).toLowerCase()}</h3>${v ? `<button data-st="vendite">${v.su ? 'Cambia' : 'Scegli'} obiettivo ›</button>` : ''}</div><div class="rt-pan"><button class="rt-voce" data-st="pagina-vendite"><b>Quanto resta a te</b>${v ? `<strong>${n(v.resta)}${v.su ? ` <i>su ${n(v.su)}</i>` : ''}</strong><small>sconti già tolti</small><small class="rt-resta">${!v.su ? '' : manca > 0 ? `mancano ${n(manca)}` : 'obiettivo raggiunto'}</small>${v.su ? `<em aria-hidden="true">${parte ? `<u class="si" style="flex:${parte}"></u>` : ''}${parte < 1 ? `<u style="flex:${1 - parte}"></u>` : ''}</em>` : ''}`
     : '<strong></strong><small>ora non si legge</small>'}</button>${stPromoHtml()}</div>`;
 }

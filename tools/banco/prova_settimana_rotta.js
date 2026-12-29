@@ -228,7 +228,7 @@ prova('i 5 clienti nel foglio: tre tasti per persona, i messi da parte si rimett
 prova('le vendite del mese: lo stesso numero della pagina Vendite, solo sul proprio account; senza obiettivo si propone di sceglierlo', async () => {
   const W = await mondo(); assert.match(W.testo(), /Le vendite di dicembre Quanto resta a te ora non si legge/);   // mai uno zero al posto di un dato che manca
   const con = v => { W.ctx.ST7.vendite = v; W.ctx.disegnaOggiV5(); return W.testo(); };
-  assert.match(con({ resta: 180.4, su: 240 }), /Cambia obiettivo › Quanto resta a te 180,4 € su 240 € sconti già tolti mancano 59,6 €/);
+  assert.match(con({ resta: 180.4, su: 240 }), /Cambia obiettivo › Quanto resta a te 180,40 € su 240 € sconti già tolti mancano 59,60 €/);
   assert.match(con({ resta: 320, su: 240 }), /obiettivo raggiunto/); assert.match(con({ resta: 0, su: null }), /Scegli obiettivo › Quanto resta a te 0 € sconti già tolti Da seguire/); assert.match(con({ resta: -20, su: 240 }), /-20 € su 240 € sconti già tolti mancano 260 €/);
   const righe = [{ data: '2026-12-02', conta_il: '2026-12-02', provvigione: 50, guadagno_netto: 40.5 }, { data: '2026-12-10', conta_il: null, consegna: '2027-03-01', provvigione: 50, guadagno_netto: 10 }], chieste = [];
   const q = (t, data) => { const c = { select: () => c, eq: (k, v) => (chieste.push([t, k, v]), c), gte: () => c, lt: () => c, maybeSingle: () => c, data, error: null }; return c; };
@@ -308,6 +308,10 @@ prova('la persona scelta la domenica esce in alto il lunedì, con il motivo; non
   assert.deepEqual([p.titolo, p.perche, p.chiave, p.si.tel], ['Sentire Finta Persona', 'La prima vendita da seguire, scelta domenica. Ha il prodotto da 24 giorni: «Come ti trovi?»', 'seg|z', '+390000000009']);
   assert.notEqual(W.ctx.stProposta({ gruppi: [] }, ['seg|z']).chiave, 'seg|z');   // «Più tardi» e «Ignora» passano avanti
   assert.equal(W.ctx.stProposta({ gruppi: [{ righe: [{ motivo: 'conf', contatto_id: 'k', dato: {} }] }] }, []), null);   // prima ciò che ha un'ora
+});
+prova('«Un\'altra persona» per il lunedì: un archiviato si rifiuta subito, con una frase', async () => {
+  const W = await mondo(), detto = []; W.ctx.scegliScheda = async () => ({ id: 'z', nome: 'Finta', categoria: 'Archiviato' }); W.ctx.chiediConferma = (...x) => detto.push(x[0]); W.ctx.stDelicati = async () => new Set();
+  assert.equal(await W.ctx.stAltraPersona('io', 't', true), null); assert.deepEqual(detto, ['È tra gli archiviati']); assert.equal((await W.ctx.stAltraPersona('io', 't')).id, 'z');
 });
 prova('la migrazione della prima vendita: due campi facoltativi e basta', () => {
   const s = leggi('supabase/migrations/20261229051843_prima_vendita.sql').replace(/--[^\n]*/g, '');
