@@ -100,6 +100,17 @@ prova('Figli: il 2 scelto e toccato di nuovo si toglie; una scheda di prima con 
   uguale(S.scritto().at(-1), { figli: 'si' });
 });
 
+prova('Figli da tastiera: «no» e «nessuno» trovano lo 0; aperto e Invio subito, chi ha «2» o il vecchio «Sì» resta com\'era', async () => {
+  for (const t of ['no', 'Nessuno', '0']) uguale(L.figliCercati(t).map(x => x[0]), ['0']);
+  uguale(L.figliCercati('5').map(x => x[0]), ['5+']); uguale(L.figliCercati('').length, 6); uguale(L.figliCercati('z'), []);
+  for (const v of [{ figli: 'si', figli_quanti: '2' }, { figli: 'si' }]) {
+    const D = datiVeri(P, v, null);
+    D.app.clic('[data-dt-apri="figli"]');
+    await D.$('[data-dt-scrivi="figli"]').onkeydown({ key: 'Enter' });
+    uguale(D.scritto(), []);
+  }
+});
+
 prova('Cambiando il Sesso la scelta già fatta si legge col genere giusto (il dato salvato è lo stesso)', () => {
   assert.match(datiVeri(P, { famiglia_stato: 'fidanzato' }, 'F').app.innerHTML, />Fidanzata <em>▾/);
   assert.match(datiVeri(P, { famiglia_stato: 'fidanzato' }, 'M').app.innerHTML, />Fidanzato <em>▾/);
