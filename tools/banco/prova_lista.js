@@ -691,7 +691,7 @@ prova('Scheda contatto S3+S6 (Ignazio 22/10): azioni chiuse in una riga; aperta,
     FATTO_APERTO: new Set(),
     bloccoEsiti: a => (a.esito ? '<i data-apri-esiti></i>' : '<div class="bottoni">ESITI</div>'), ricordoHtml: () => '', preparaPresentazioneHtml: () => '', preparaChiamataHtml: () => '',
     rigaPortato: () => '', statoAzione: () => '', collegaEsiti: () => {}, soloGuardo: () => false, leggiNota: n => { letto = n; }, quandoNota: x => x,
-    leggiRisposte: async () => [], soloLettura: () => false };   // nota 235: nessuna risposta di Claude (le card le prova prova_prompt_235.js)
+    leggiRisposte: async () => [], soloLettura: () => false, mvScorre: () => 'smooth' };   // nota 235: nessuna risposta di Claude (le card le prova prova_prompt_235.js)
   vm.createContext(ctx); vm.runInContext(src.slice(da, a) + ';this.sez = sezioneAzioni;', ctx);
   await ctx.sez();
   let h = box.innerHTML;
@@ -736,7 +736,7 @@ prova('Nota 144: dalla scheda un PM del 2021 «Fatto» (esito Presentazione, ris
     FATTO_APERTO: new Set(), bloccoEsiti: a => `<div class="blocco-esiti" data-blocco="${a.id}">${A.esitoDaDare(a) ? 'RISULTATO' : '<i data-apri-esiti></i>'}</div>`,
     ricordoHtml: () => '', preparaPresentazioneHtml: () => '', preparaChiamataHtml: () => '', rigaPortato: () => '', statoAzione: () => '',
     collegaEsiti: (div, az, cc, dopo) => collegati.push([az.id, dopo]), soloGuardo: () => false, ricaricaERidisegna: async () => { ctx.LS.azioni = azioni; await ctx.sez(); },
-    leggiRisposte: async () => [], soloLettura: () => false };   // nota 235: nessuna risposta di Claude
+    leggiRisposte: async () => [], soloLettura: () => false, mvScorre: () => 'smooth' };   // nota 235: nessuna risposta di Claude
   vm.createContext(ctx); vm.runInContext(src.slice(da, a) + ';this.sez = sezioneAzioni;', ctx);
   await ctx.sez();
   const h = box.innerHTML;

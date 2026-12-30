@@ -364,7 +364,7 @@ function trnSeduta(modo) {
         trnCollegaFonte(corpo);
         fondo.innerHTML = `<div class="trn-chiede">Com'è andata?</div><div class="trn-risposte"><button data-e="1">Ci siamo</button><button data-e="0">Da riprovare</button></div>`;
         fondo.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { esiti.push(b.dataset.e === '1'); passo(i + 1); });
-        foglio.scrollTo({ top: foglio.scrollHeight, behavior: 'smooth' });
+        foglio.scrollTo({ top: foglio.scrollHeight, behavior: mvScorre() });
       };
       foglio.scrollTo({ top: 0 });
     };
@@ -720,7 +720,7 @@ function trnSessione(carte, modo, titolo, dopo) {
       risposto(r.giusta, { scelta: r.testo });
       fondo.hidden = false;
       avanti.focus({ preventScroll: true });
-      foglio.scrollTo({ top: foglio.scrollHeight, behavior: 'smooth' });
+      foglio.scrollTo({ top: foglio.scrollHeight, behavior: mvScorre() });
     });
   };
   avanti.onclick = () => { i++; mostra(); foglio.scrollTo({ top: 0 }); };
@@ -1214,7 +1214,7 @@ function trnConversazione(convs) {
       fondo.innerHTML = `<div class="trn-risposte">${MB21Training.rpRisposte(st).map(r => `<button data-r="${r.k}">${esc(r.testo)}</button>`).join('')}</div>`;
       fondo.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { st = MB21Training.rpScegli(st, Number(b.dataset.r)); disegna(); });
     }
-    foglio.scrollTo({ top: foglio.scrollHeight, behavior: 'smooth' });
+    foglio.scrollTo({ top: foglio.scrollHeight, behavior: mvScorre() });
   };
   scegliNome();
 }

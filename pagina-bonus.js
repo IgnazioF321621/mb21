@@ -71,7 +71,7 @@ function disegnaBonus() {
   app.querySelectorAll('[data-bo-mese]').forEach(b => { b.onclick = () => {
     const [anno, mese] = b.dataset.boMese.split('-').map(Number), cella = !!b.closest('.bo-tab');
     BO.anno = anno; BO.mese = mese; boRidisegna();
-    if (cella) document.getElementById('bo-dettaglio').scrollIntoView({ block: 'start', behavior: 'smooth' });   // il dettaglio sta più su
+    if (cella) document.getElementById('bo-dettaglio').scrollIntoView({ block: 'start', behavior: mvScorre() });   // il dettaglio sta più su
     else app.querySelector(`.bo-barre [data-bo-mese="${anno}-${mese}"]`).focus({ preventScroll: true });
   }; });
   app.querySelectorAll('[data-bo-anno]').forEach(b => { b.onclick = () => { BO.anno = Number(b.dataset.boAnno); BO.mese = undefined; disegnaBonus(); window.scrollTo(0, 0); }; });
