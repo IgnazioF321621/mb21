@@ -1,5 +1,5 @@
 // Prova di «Famiglia a scelte» (Ignazio 20/12/2026): nella sezione Dati della scheda la Famiglia non si scrive più ogni volta, si sceglie dall'elenco a
-// scendere (Sposato/a · Convivente · Fidanzato/a · Single, secondo il Sesso), con Figli Sì/No e Quanti; la riga scritta di prima resta come «Note sulla famiglia».
+// scendere (Sposato/a · Convivente · Fidanzato/a · Single, secondo il Sesso), con Figli (dal 30/12/2026 una voce sola col numero, 0 = nessuno); la riga scritta di prima resta come «Note sulla famiglia».
 // Codice vero (pagina-lista.js, lista.js, index.html) a pezzi, finto DOM (tools/design/mini_dom.js), dati finti. Uso: node tools/banco/prova_famiglia_figli.js
 const assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const L = require('../../lista.js'), E = require('../../esporta.js');
@@ -49,11 +49,10 @@ prova('Le voci: Sposato/a e Fidanzato/a seguono il Sesso; Convivente e Single re
   uguale(L.vociStatoFamiglia('F').map(x => x[1]), ['Convivente', 'Fidanzata', 'Separata', 'Single', 'Sposata', 'Vedova']);
   uguale(L.vociStatoFamiglia('M').map(x => x[1]), ['Convivente', 'Fidanzato', 'Separato', 'Single', 'Sposato', 'Vedovo']);
   uguale(L.vociStatoFamiglia(null).map(x => x[1]), ['Convivente', 'Fidanzato/a', 'Separato/a', 'Single', 'Sposato/a', 'Vedovo/a']);
-  uguale(L.FIGLI.map(x => x[1]), ['Sì', 'No']);
-  uguale(L.QUANTI_FIGLI.map(x => x[1]), ['1', '2', '3', '4', '5 o più']);
+  uguale(L.NUMERO_FIGLI.map(x => x[1]), ['0', '1', '2', '3', '4', '5 o più']);
 });
 
-prova('Nella scheda: Famiglia e Figli sono elenchi a scendere (▾), niente pastiglie in fila; Quanti compare solo con «Sì»; la riga scritta diventa «Note sulla famiglia»', () => {
+prova('Nella scheda: Famiglia e Figli sono elenchi a scendere (▾), niente pastiglie in fila; Figli è una voce sola, senza «Quanti»; la riga scritta diventa «Note sulla famiglia»', () => {
   const D = datiVeri(P, null, 'F'), h = D.app.innerHTML;
   // il blocco Famiglia dopo Professione e Tipo di lavoro, tra due linee, col titolo (Ignazio 20/12/2026)
   const ordine = ['data-dt="professione"', 'data-dt-apri="lavoro"', 'class="dt-sep"', 'data-dt-apri="fam_stato"', 'data-dt-apri="figli"', 'data-dt="so_famiglia"', 'class="dt-sep"', 'data-dt="so_interessi"'];
@@ -61,30 +60,44 @@ prova('Nella scheda: Famiglia e Figli sono elenchi a scendere (▾), niente past
   assert.ok(pos.every(p => p > 0), JSON.stringify(pos));
   assert.match(h, /<small>Relazione<\/small><button type="button" class="dt-val dt-vuota" data-dt-apri="fam_stato" tabindex="0">aggiungi <em>▾<\/em>/);
   assert.match(h, /<small>Connessione<\/small>/);   // la Relazione di prima (il legame con me) si chiama Connessione
-  assert.match(h, /data-dt-cella><div class="dt-campo" id="dt-figli"><small>Figli<\/small>/); assert.match(h, /<small>Note sulla famiglia<\/small>/);
-  assert.doesNotMatch(h, /data-dt-apri="figli_quanti"|dt-pil/);
+  assert.match(h, /<div class="dt-campo" id="dt-figli"><small>Figli<\/small>/); assert.match(h, /<small>Note sulla famiglia<\/small>/);
+  assert.doesNotMatch(h, /figli_quanti|<small>Quanti|dt-pil/);
+  uguale(nomiVoci(D, 'figli'), ['0', '1', '2', '3', '4', '5 o più']);
   uguale(nomiVoci(D, 'fam_stato'), ['Convivente', 'Fidanzata', 'Separata', 'Single', 'Sposata', 'Vedova']);
   uguale(nomiVoci(datiVeri(P, null, 'M'), 'fam_stato'), ['Convivente', 'Fidanzato', 'Separato', 'Single', 'Sposato', 'Vedovo']);
   uguale(nomiVoci(datiVeri(P, null, null), 'fam_stato'), ['Convivente', 'Fidanzato/a', 'Separato/a', 'Single', 'Sposato/a', 'Vedovo/a']);
 });
 
-prova('Un tocco e si salva in `quello_che_so`: Famiglia, Figli, Quanti; con «No» Quanti sparisce e si toglie; la voce scelta toccata di nuovo si toglie', async () => {
+prova('Un tocco e si salva in `quello_che_so`: Famiglia e Figli col numero; con 0 «nessuno» il numero di prima si toglie; la voce scelta toccata di nuovo si toglie', async () => {
   const D = datiVeri(P, { so: { famiglia: 'nota di prima' } }, 'F');
   await scelgo(D, 'fam_stato', 'Sposata');
   uguale(D.scritto().at(-1), { famiglia_stato: 'sposato', so: { famiglia: 'nota di prima' } });
   assert.match(D.app.innerHTML, /data-dt-apri="fam_stato" tabindex="0">Sposata <em>▾<\/em>/);
   assert.equal(D.avvisi.at(-1).t, 'Salvato');
-  await scelgo(D, 'figli', 'Sì');
-  assert.ok(D.$('[data-dt-apri="figli_quanti"]'), 'con «Sì» compare Quanti');
-  assert.match(D.app.innerHTML, /data-dt-cella><div class="dt-campo" id="dt-figli">[\s\S]*?<div class="dt-campo" id="dt-figli_quanti">/);   // nella stessa cella di Figli
-  await scelgo(D, 'figli_quanti', '2');
+  await scelgo(D, 'figli', '2');   // un tocco solo
   uguale(D.scritto().at(-1), { famiglia_stato: 'sposato', figli: 'si', figli_quanti: '2', so: { famiglia: 'nota di prima' } });
   assert.match(D.app.innerHTML, /data-dt="so_famiglia" value="nota di prima"/);   // la nota di prima resta lì
-  await scelgo(D, 'figli', 'No');
+  assert.match(D.app.innerHTML, /data-dt-apri="figli" tabindex="0">2 <em>/);
+  await scelgo(D, 'figli', '0');
   uguale(D.scritto().at(-1), { famiglia_stato: 'sposato', figli: 'no', so: { famiglia: 'nota di prima' } });
-  assert.doesNotMatch(D.app.innerHTML, /data-dt-apri="figli_quanti"/);
+  assert.match(D.app.innerHTML, /data-dt-apri="figli" tabindex="0">0 <em>/);
   await scelgo(D, 'fam_stato', 'Sposata');   // toccata di nuovo la voce scelta: si toglie (21/12/2026, niente più «Togli»)
   uguale(D.scritto().at(-1), { figli: 'no', so: { famiglia: 'nota di prima' } });
+});
+
+prova('Figli: il 2 scelto e toccato di nuovo si toglie; una scheda di prima con «Sì» senza numero si legge «Sì» e prende il numero; «Annulla» rimette com\'era', async () => {
+  const D = datiVeri(P, { figli: 'si', figli_quanti: '2' }, null);
+  await scelgo(D, 'figli', '2');
+  uguale(D.scritto().at(-1), null);
+  await D.avvisi.at(-1).annulla();
+  uguale(D.scritto().at(-1), { figli: 'si', figli_quanti: '2' });
+  const S = datiVeri(P, { figli: 'si' }, null);
+  assert.match(S.app.innerHTML, /data-dt-apri="figli" tabindex="0">Sì <em>/);
+  uguale(nomiVoci(S, 'figli'), ['0', '1', '2', '3', '4', '5 o più']);
+  await scelgo(S, 'figli', '5 o più');
+  uguale(S.scritto().at(-1), { figli: 'si', figli_quanti: '5+' });
+  await S.avvisi.at(-1).annulla();
+  uguale(S.scritto().at(-1), { figli: 'si' });
 });
 
 prova('Cambiando il Sesso la scelta già fatta si legge col genere giusto (il dato salvato è lo stesso)', () => {

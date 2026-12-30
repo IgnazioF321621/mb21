@@ -512,9 +512,6 @@
   .dt-sugg small, .dt-sugg-vuoto { color: var(--testo-tenue); font-size: 13px; }
   .dt-sugg-vuoto { padding: 10px 12px; }
   .dt-sep { grid-column: 1 / -1; height: 1px; background: var(--linea); margin: 2px 0; }
-  /* blocco Famiglia (Ignazio 20/12/2026: «raggruppare tutto il comparto famiglia e separarlo con una linea»; senza titolo): Figli e Quanti in una cella */
-  .dt .dt-due { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; } .dt .dt-due > .dt-campo { min-width: 0; }
-  .dt .dt-due .dt-val.dt-vuota { white-space: nowrap; }   /* vuote, «aggiungi ▾» non si spezza (la cella è larga quanto il testo) */
   .dt-carico { font-size: 13px; color: var(--testo-tenue); }
   .dt-fisso { display: block; font-size: 16px; padding: 2px 0; }
   .dt #coppia .riquadro { margin: 0; padding: 0; box-shadow: none; background: none; border: 0; }
@@ -5990,7 +5987,7 @@ async function foglioAzione(id, opz = {}) {
     : s.sottotipi.length ? `<div class="campo"><label>${esc(A.etichettaSottotipo(a.tipo_azione))}</label><div class="ag-scelte" id="fa-sottotipi">${s.sottotipi.map(x => `<button data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>` : ''}
     <div class="campo"><label id="fa-esito-titolo">Esito</label><div id="fa-esiti"></div><div class="sotto" id="fa-esito-nota" style="margin:4px 0 0"></div></div>
     </div><h4 class="mc-t">Data e note</h4><div class="riquadro mc-g">
-    <div class="campo"><label>${dallaCoda ? 'Telefonata fatta il' : senzaOra ? 'Giorno' : 'Giorno e ora'}</label><div class="ag-due-campi"><input type="date" id="fa-giorno" value="${giorno}"><input type="time" id="fa-ora" value="${ora}"${senzaOra ? ' hidden' : ''}></div>
+    <div class="campo"><label id="fa-quando-titolo">${dallaCoda ? esc(A.contattoDiModo(a.modalita).fatto) : senzaOra ? 'Giorno' : 'Giorno e ora'}</label><div class="ag-due-campi"><input type="date" id="fa-giorno" value="${giorno}"><input type="time" id="fa-ora" value="${ora}"${senzaOra ? ' hidden' : ''}></div>
       ${senzaOra ? `<div class="sotto" style="margin:4px 0 0">Senza orario: sta nei Contatti del giorno. <button type="button" class="link" id="fa-metti-ora">Metti un orario</button></div>` : ''}</div>
     ${dallaCoda ? `<div class="campo"><label id="fa-scelta-titolo"></label><div class="ag-due-campi"><input type="date" id="fa-scelta-giorno" value="${scelta.giorno}"><input type="time" id="fa-scelta-ora" value="${scelta.ora}"></div><div class="sotto" style="margin:4px 0 0">È il giorno in cui lo vedi in Agenda.</div></div>` : ''}
     ${duraOra ? `<div class="campo" id="fa-fine-campo"${senzaOra ? ' style="display:none"' : ''}><label>Finisce alle</label><input type="time" id="fa-fine" value="${A.daMinuti(Math.min(1440, A.inMinuti(ora) + duraOra))}"></div>` : ''}
@@ -6072,7 +6069,10 @@ async function foglioAzione(id, opz = {}) {
       $('fa-sottotipi').innerHTML = tendinaModoHtml(s.sottotipi, st.sottotipo, k => `data-v="${esc(k)}"`);   // nota 192: la stessa tendina del modo di Contatti del giorno
       collegaTendine5($('fa-sottotipi'));
       $('fa-sottotipi').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { st.sottotipo = b.dataset.v; disegnaScelte(); });
-      if (dallaCoda) $('fa-scelta-titolo').textContent = st.esito === 'Richiamare' ? 'Da richiamare il' : A.ESITI_CON_GIORNO.includes(st.esito) ? 'Appuntamento il' : 'Giorno scelto';
+      if (dallaCoda) {
+        $('fa-quando-titolo').textContent = A.contattoDiModo(st.sottotipo).fatto;   // segue il modo scelto (Ignazio 26/12/2026: era «Telefonata fatta il» anche per un messaggio)
+        $('fa-scelta-titolo').textContent = st.esito === 'Richiamare' ? 'Da richiamare il' : A.ESITI_CON_GIORNO.includes(st.esito) ? 'Appuntamento il' : 'Giorno scelto';
+      }
       return;
     }
     // nota 192: «È avvenuto?» / «Com'è andata?» e la tendina degli esiti (tendinaEsitiHtml), come in scheda e Agenda; prima file di tasti (bottoniEsiti)
@@ -6164,7 +6164,7 @@ async function foglioAzione(id, opz = {}) {
     // la telefonata senza orario che prende un'ora, o un esito da qui, non è più «senza orario» (nota 012): da ora si vede in Agenda
     if (senzaOra && (st.conOra || st.esito)) {
       const { error: e4 } = await dbq('orario messo', supa.from('azioni').update({ senza_ora: false }).eq('id', a.id));
-      if (e4) mostraToast('Salvato, ma la telefonata resta «senza orario»: riprova da Modifica.');
+      if (e4) mostraToast('Salvato, ma resta «senza orario»: riprova da Modifica.');
     }
     chiudi();
     if (st.contatto.id === a.contatto_id) await allineaRigaCoda(a, a.inizio, inizio);   // la riga «PM Fissato» dalla coda segue l'appuntamento spostato (nota 035)

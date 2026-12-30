@@ -1771,7 +1771,7 @@ function disegnaDati(c, extra) {
       ${pastiglie('lavoro', 'Tipo di lavoro', L.LAVORI, extra && extra.lavoro, !extra)}
       <div class="dt-sep"></div>
       ${pastiglie('fam_stato', 'Relazione', L.vociStatoFamiglia(extra && extra.sesso), q.famiglia_stato, !extra)}
-      <div class="dt-campo dt-due" data-dt-cella>${pastiglie('figli', 'Figli', L.FIGLI, q.figli, !extra)}${q.figli === 'si' ? pastiglie('figli_quanti', 'Quanti', L.QUANTI_FIGLI, q.figli_quanti) : ''}</div>
+      ${pastiglie('figli', 'Figli', [...L.NUMERO_FIGLI, ['si', 'Sì']], L.figliScelti(q), !extra)}
       ${!extra ? '<div class="dt-campo dt-pieno"><small>Note sulla famiglia</small><span class="dt-carico">Carico…</span></div>' : testo('so_famiglia', 'Note sulla famiglia', q.so.famiglia || '', { max: L.MAX_COSA_SO, pieno: true })}
       <div class="dt-sep"></div>
       ${sa('interessi')}
@@ -1851,10 +1851,9 @@ function collegaDati(c, extra) {
       vuote: 'Scrivi la data: «12/3» o «12/3/2000»', sceglie: v => salvaDato(c, { compleanno: v || null }) },
     // nota 253: «Quello che so di lui/lei»
     relazione: { voci: () => L.vociRelazione(extra && extra.sesso, qcs.relazione), v: qcs.relazione, sceglie: v => salvaQuelloCheSo(c, { relazione: v }) },
-    // Famiglia a scelte (Ignazio 20/12/2026): Sposato/a · Convivente · Fidanzato/a · Single · Separato/a · Vedovo/a secondo il Sesso; Figli Sì/No; Quanti solo con «Sì»
+    // Famiglia a scelte (Ignazio 20/12/2026): Sposato/a · Convivente · Fidanzato/a · Single · Separato/a · Vedovo/a secondo il Sesso; Figli: il numero, 0 = nessuno (30/12/2026)
     fam_stato: { voci: () => L.vociStatoFamiglia(extra && extra.sesso), v: qcs.famiglia_stato, sceglie: v => salvaQuelloCheSo(c, { famiglia_stato: v }) },
-    figli: { voci: () => L.FIGLI, v: qcs.figli, sceglie: v => salvaQuelloCheSo(c, { figli: v }) },
-    figli_quanti: { voci: () => L.QUANTI_FIGLI, v: qcs.figli_quanti, sceglie: v => salvaQuelloCheSo(c, { figli_quanti: v }) },
+    figli: { voci: () => L.NUMERO_FIGLI, v: L.figliScelti(qcs), sceglie: v => salvaQuelloCheSo(c, L.cambioFigli(v)) },
     parla: { voci: () => L.PARLARE_LAVORO, v: qcs.lavoro, sceglie: v => salvaQuelloCheSo(c, { lavoro: v }) },
     pers: { voci: () => L.PERSONALITA.map(([k]) => [k, L.nomePersonalita(k, extra && extra.sesso), qcs.personalita.includes(k) ? (qcs.personalita[0] === k ? 'scelta · principale' : 'scelta') : '']),
       v: null, togli: false, sceglie: v => v && salvaQuelloCheSo(c, { personalita: L.sceltaPersonalita(qcs.personalita, v) }) },
@@ -1864,9 +1863,8 @@ function collegaDati(c, extra) {
       sceglie: async v => salvaDato(c, { citta: v ? L.cittaConProvincia(v, await leggiComuni()) : null }) },
   };
   if (q('[data-dt-scrivi="citta"]')) leggiComuni().then(cc => { comuniPronti = cc; });   // l'elenco dei comuni (~150 kB), una volta, per i suggerimenti della Località
-  // la tendina aperta prende tutta la riga: la sua casella, e la cella che la contiene quando sono due voci in una (Figli e Quanti, `data-dt-cella`)
-  const allarga = (f, si) => { const p = f.parentElement; if (!p) return; p.style.gridColumn = si ? '1 / -1' : ''; p.style.flexBasis = si ? '100%' : '';
-    const cella = p.parentElement; if (cella && cella.hasAttribute && cella.hasAttribute('data-dt-cella')) cella.style.gridColumn = si ? '1 / -1' : ''; };
+  // la tendina aperta prende tutta la riga: la sua casella
+  const allarga = (f, si) => { const p = f.parentElement; if (!p) return; p.style.gridColumn = si ? '1 / -1' : ''; };
   const chiudiTutti = () => radice.querySelectorAll('[data-dt-fila]').forEach(f => { f.hidden = true; allarga(f, false); });
   radice.querySelectorAll('[data-dt-scrivi]').forEach(inp => {
     const k = inp.dataset.dtScrivi, campo = CAMPI[k], fila = q(`[data-dt-fila="${k}"]`), lista = q(`[data-dt-sugg="${k}"]`);

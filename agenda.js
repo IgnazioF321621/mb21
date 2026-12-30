@@ -850,8 +850,8 @@
   // Nota Pagine 225 (Ignazio 30/11/2026: «Se anche scelgo messaggio, devo avere la possibilità di scegliere senza orario»; «A»): «Senza orario · solo in coda»
   // per tutti i modi di un Contatto (Telefonata, Messaggio, Di persona). Il segno e le parole secondo il modo, una regola sola per Agenda, Oggi e fogli.
   const MODI_SENZA_ORA = ['Telefonata', 'Messaggio', 'Presenza'];
-  const CONTATTI_DI_MODO = { Telefonata: { segno: '✆', nome: 'Telefonata', questo: 'questa telefonata' }, Messaggio: { segno: '✉', nome: 'Messaggio', questo: 'questo messaggio' },
-    Presenza: { segno: '🗣️', nome: 'Di persona', questo: 'questo contatto di persona' } };
+  const CONTATTI_DI_MODO = { Telefonata: { segno: '✆', nome: 'Telefonata', questo: 'questa telefonata', fatto: 'Telefonata fatta il' }, Messaggio: { segno: '✉', nome: 'Messaggio', questo: 'questo messaggio', fatto: 'Messaggio mandato il' },
+    Presenza: { segno: '🗣️', nome: 'Di persona', questo: 'questo contatto di persona', fatto: 'Incontro di persona il' } };
   const contattoDiModo = m => CONTATTI_DI_MODO[m] || CONTATTI_DI_MODO.Telefonata;
   const avvisoFissato = a => (a && a.scelta_a_mano ? (a.senza_ora ? `${contattoDiModo(a.modalita).nome} in coda: la trovi in Oggi, nei Contatti del giorno` : 'Telefonata fissata: in Agenda e in coda') : 'Appuntamento fissato');
 
