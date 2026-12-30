@@ -1302,7 +1302,7 @@
   // «Figli», col numero; 0 = nessuno. Nel database restano `figli` e `figli_quanti`: niente da spostare. Chi aveva «Sì» senza numero si legge «Sì» finché non si sceglie
   const NUMERO_FIGLI = [['0', '0', 'nessuno'], ...QUANTI_FIGLI];
   const figliScelti = q => (q.figli === 'no' ? '0' : q.figli === 'si' ? q.figli_quanti || 'si' : null);
-  const figliCercati = t => (piano(t) && 'nessuno'.startsWith(piano(t)) ? [NUMERO_FIGLI[0]] : vociScritte(NUMERO_FIGLI, t));   // «no», «nessuno» → 0
+  const figliCercati = t => (piano(t) && ['no', 'nessuno'].some(x => x.startsWith(piano(t))) ? [NUMERO_FIGLI[0]] : vociScritte(NUMERO_FIGLI, t));   // «no», «nessuno» → 0
   const cambioFigli = v => ({ figli: v === '0' ? 'no' : v ? 'si' : null, figli_quanti: v && v !== '0' ? v : null });
   // il valore letto dal database → sempre un oggetto pulito (voci sconosciute fuori, al massimo 2 personalità, righe senza spazi in più)
   function quelloCheSo(v) {
