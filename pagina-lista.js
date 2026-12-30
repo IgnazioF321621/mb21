@@ -1657,7 +1657,7 @@ function sezioneDati() {
 // blocco {{note_persona}} dei prompt (MB21Lista.testoQuelloCheSo). Le sue voci stanno nella seconda parte dei Dati, ognuna una riga sempre in vista,
 // mescolate ai dati personali nell'ordine deciso con Ignazio (disegnaDati). Dal 20/12/2026 (Ignazio: «raggruppare tutto il comparto famiglia e separarlo
 // con una linea»; «al posto di "famiglia" metti "relazione"… al posto di "relazione" metti "connessione"»): Connessione · Sesso · Età · Compleanno ·
-// Località · Professione e Tipo di lavoro — linea (senza titolo: Ignazio 20/12, «altrimenti dovremmo mettere la spiegazione in ogni blocco»): Relazione (Sposato/a…) · Figli e Quanti nella stessa cella · Note sulla famiglia — linea —
+// Località · Professione e Tipo di lavoro — linea (senza titolo: Ignazio 20/12, «altrimenti dovremmo mettere la spiegazione in ogni blocco»): Relazione (Sposato/a…) · Figli (il numero) · Note sulla famiglia — linea —
 // Interessi / Hobby · Sogno / Motivazione · Personalità · Orari · Freno / Dubbio · Altro · Momento delicato · Parlare di lavoro. Niente contatore.
 // La riga di una voce scritta (Famiglia, Interessi…) vuota = voce non saputa: nel prompt diventa una domanda suggerita.
 // Un cambio di «Quello che so» si salva come gli altri dati (salvaDato: «Salvato · Annulla»); il prompt della scheda si rilegge
@@ -1771,7 +1771,7 @@ function disegnaDati(c, extra) {
       ${pastiglie('lavoro', 'Tipo di lavoro', L.LAVORI, extra && extra.lavoro, !extra)}
       <div class="dt-sep"></div>
       ${pastiglie('fam_stato', 'Relazione', L.vociStatoFamiglia(extra && extra.sesso), q.famiglia_stato, !extra)}
-      <div class="dt-campo dt-due" data-dt-cella>${pastiglie('figli', 'Figli', L.FIGLI, q.figli, !extra)}${q.figli === 'si' ? pastiglie('figli_quanti', 'Quanti', L.QUANTI_FIGLI, q.figli_quanti) : ''}</div>
+      ${pastiglie('figli', 'Figli', [...L.NUMERO_FIGLI, ['si', 'Sì']], L.figliScelti(q), !extra)}
       ${!extra ? '<div class="dt-campo dt-pieno"><small>Note sulla famiglia</small><span class="dt-carico">Carico…</span></div>' : testo('so_famiglia', 'Note sulla famiglia', q.so.famiglia || '', { max: L.MAX_COSA_SO, pieno: true })}
       <div class="dt-sep"></div>
       ${sa('interessi')}
@@ -1851,10 +1851,10 @@ function collegaDati(c, extra) {
       vuote: 'Scrivi la data: «12/3» o «12/3/2000»', sceglie: v => salvaDato(c, { compleanno: v || null }) },
     // nota 253: «Quello che so di lui/lei»
     relazione: { voci: () => L.vociRelazione(extra && extra.sesso, qcs.relazione), v: qcs.relazione, sceglie: v => salvaQuelloCheSo(c, { relazione: v }) },
-    // Famiglia a scelte (Ignazio 20/12/2026): Sposato/a · Convivente · Fidanzato/a · Single · Separato/a · Vedovo/a secondo il Sesso; Figli Sì/No; Quanti solo con «Sì»
+    // Famiglia a scelte (Ignazio 20/12/2026): Sposato/a · Convivente · Fidanzato/a · Single · Separato/a · Vedovo/a secondo il Sesso; Figli: il numero, 0 = nessuno (30/12/2026)
     fam_stato: { voci: () => L.vociStatoFamiglia(extra && extra.sesso), v: qcs.famiglia_stato, sceglie: v => salvaQuelloCheSo(c, { famiglia_stato: v }) },
-    figli: { voci: () => L.FIGLI, v: qcs.figli, sceglie: v => salvaQuelloCheSo(c, { figli: v }) },
-    figli_quanti: { voci: () => L.QUANTI_FIGLI, v: qcs.figli_quanti, sceglie: v => salvaQuelloCheSo(c, { figli_quanti: v }) },
+    figli: { voci: t => L.figliCercati(t), v: L.figliScelti(qcs), daScelta: true,   // un Invio di troppo non deve scrivere «0» a chi ha figli
+      sceglie: v => salvaQuelloCheSo(c, L.cambioFigli(v)) },
     parla: { voci: () => L.PARLARE_LAVORO, v: qcs.lavoro, sceglie: v => salvaQuelloCheSo(c, { lavoro: v }) },
     pers: { voci: () => L.PERSONALITA.map(([k]) => [k, L.nomePersonalita(k, extra && extra.sesso), qcs.personalita.includes(k) ? (qcs.personalita[0] === k ? 'scelta · principale' : 'scelta') : '']),
       v: null, togli: false, sceglie: v => v && salvaQuelloCheSo(c, { personalita: L.sceltaPersonalita(qcs.personalita, v) }) },
@@ -1864,9 +1864,8 @@ function collegaDati(c, extra) {
       sceglie: async v => salvaDato(c, { citta: v ? L.cittaConProvincia(v, await leggiComuni()) : null }) },
   };
   if (q('[data-dt-scrivi="citta"]')) leggiComuni().then(cc => { comuniPronti = cc; });   // l'elenco dei comuni (~150 kB), una volta, per i suggerimenti della Località
-  // la tendina aperta prende tutta la riga: la sua casella, e la cella che la contiene quando sono due voci in una (Figli e Quanti, `data-dt-cella`)
-  const allarga = (f, si) => { const p = f.parentElement; if (!p) return; p.style.gridColumn = si ? '1 / -1' : ''; p.style.flexBasis = si ? '100%' : '';
-    const cella = p.parentElement; if (cella && cella.hasAttribute && cella.hasAttribute('data-dt-cella')) cella.style.gridColumn = si ? '1 / -1' : ''; };
+  // la tendina aperta prende tutta la riga: la sua casella
+  const allarga = (f, si) => { const p = f.parentElement; if (!p) return; p.style.gridColumn = si ? '1 / -1' : ''; };
   const chiudiTutti = () => radice.querySelectorAll('[data-dt-fila]').forEach(f => { f.hidden = true; allarga(f, false); });
   radice.querySelectorAll('[data-dt-scrivi]').forEach(inp => {
     const k = inp.dataset.dtScrivi, campo = CAMPI[k], fila = q(`[data-dt-fila="${k}"]`), lista = q(`[data-dt-sugg="${k}"]`);
@@ -1901,7 +1900,9 @@ function collegaDati(c, extra) {
       if (era) return;
       fila.hidden = false;
       allarga(fila, true);
-      inp.value = ''; acceso = 0; disegna(); inp.focus();
+      inp.value = ''; acceso = 0; disegna();
+      if (campo.daScelta && campo.v) { acceso = voci.findIndex(y => y[0] === campo.v); disegna(); }   // accesa la voce già scelta (nessuna, se non è nell'elenco)
+      inp.focus();
     };
     // Nota Pagine 175 (Ignazio 02/11: «se attraverso la tab si arrivava alla voce e si iniziava a scrivere, iniziava la tendina»): sulla scelta raggiunta col
     // Tab basta scrivere: si apre il campo con quel tasto già scritto e le voci; le voci non prendono il Tab (tabindex -1), quindi un altro Tab passa al campo dopo

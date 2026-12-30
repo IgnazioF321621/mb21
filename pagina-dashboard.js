@@ -222,7 +222,7 @@ const COSA_FA_ESITO = {
   'Riconnessione': { rientro: true },                            // «Quando risentirlo?» con 20 giorni proposti (Ignazio 25/09)
   'Ordine': { classe: 'ordine', vendita: true },              // propone di registrare la vendita (cantiere 27)
   'Ordina da solo': { account: true },                       // segna il cliente «Cliente con account» (V4 Vendite, 22/10; prima l'attesa): niente vendita; dal 24/10 (nota 079) rientro a 90 giorni come «Ordine», dal database
-  'No Interesse': { classe: 'no', rientro: true },           // poi «Quando risentirlo?» (17/09)
+  'No Interesse': { rientro: true },                         // poi «Quando risentirlo?» (17/09); scritto come gli altri esiti, non più in rosso (Ignazio 26/12/2026)
 };
 function bottoniPer(categoria) {
   const cat = categoria === 'Partner' || categoria === 'Cliente' ? categoria : 'Prospect';   // Referral, Ex, senza categoria: fasi del Prospect
@@ -1826,7 +1826,7 @@ function riordiniHtml(solo) {
           ...fasi.filter(f => !MB21Agenda.ESITI_NON_ANDATI.includes(f) && f !== 'Appuntamento').map(f => `<button type="button"${f === 'Ordine' ? ' class="appuntamento"' : ''} data-riordino-esito="${esc(f)}" ${spento}><span>${esc(f)}</span></button>`),
           `<button type="button" data-riordino-nr="${esc(a.id)}"><span>Non risponde</span></button>`,
           `<button type="button" data-riordino-spento="${esc(a.id)}"><span>Telefono spento</span></button>`,
-          fasi.includes('No Interesse') ? `<button type="button" class="no" data-riordino-esito="No Interesse" ${spento}><span>Nessun ordine</span></button>` : ''].join(''))}
+          fasi.includes('No Interesse') ? `<button type="button" data-riordino-esito="No Interesse" ${spento}><span>Nessun ordine</span></button>` : ''].join(''))}
         <button class="link" data-scheda="${esc(a.contatto_id)}">${ic('persona')} Apri contatto</button>
       </div></div>`;
   }).join('');

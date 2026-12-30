@@ -42,10 +42,21 @@ prova('il Modifica di una telefonata: «Com\'è andata?», i tasti del modo nell
   assert.deepEqual([...v.querySelector('#fa-sottotipi').innerHTML.matchAll(/data-v="(\w+)"/g)].map(m => m[1]), ['Telefonata', 'Messaggio', 'Presenza']);
   const esiti = v.querySelector('#fa-esiti').innerHTML;
   assert.match(esiti, /<div class="tnd5"><button type="button" class="sel5" data-tnd5><b>No Interesse<\/b><em>▾<\/em><\/button><div class="ag-scelte tendina5" data-passo="cambia">/);
-  assert.match(esiti, /class="no scelto" data-v="No Interesse"><span>No Interesse<\/span><b>✓<\/b>/);
+  assert.match(esiti, /class="scelto" data-v="No Interesse"><span>No Interesse<\/span><b>✓<\/b>/);
   assert.doesNotMatch(esiti, /esito-btn|class="buoni"|nonandati/);
   assert.match(v.querySelector('#fa-sottotipi').innerHTML, /data-v="Telefonata" class="scelto"><span>📞 Telefonata<\/span><b>✓<\/b>/);
   assert.equal(v.querySelector('#fa-esito-titolo').style.display, 'none');   // niente «Esito» sopra la tendina: il titolo è «Com'è andata?»
+});
+
+prova('un esito dato dalla coda: il titolo della data dice il modo vero, e segue la tendina (Ignazio 26/12/2026: «gli ho mandato un messaggio»)', async () => {
+  const titolo = async m => (await apri(tel({ esito: 'Richiamare', modalita: m, data_scelta: '2026-11-20T09:00:00Z' }))).v;
+  assert.equal((await titolo('Messaggio')).querySelector('#fa-quando-titolo').textContent, 'Messaggio mandato il');
+  assert.equal((await titolo('Presenza')).querySelector('#fa-quando-titolo').textContent, 'Incontro di persona il');
+  const v = await titolo('Telefonata');
+  assert.match(v.innerHTML, /<label id="fa-quando-titolo">Telefonata fatta il<\/label>/);
+  v.querySelector('#fa-sottotipi [data-v="Messaggio"]').onclick();
+  assert.equal(v.querySelector('#fa-quando-titolo').textContent, 'Messaggio mandato il');
+  assert.match((await apri(tel({ modalita: 'Messaggio' }))).v.innerHTML, /<label id="fa-quando-titolo">Giorno e ora<\/label>/);   // senza giorno scelto, come prima
 });
 
 prova('scelgo 💬 Messaggio e «Riconnessione», Salva: modifica_azione con modalità ed esito nuovi, come prima', async () => {

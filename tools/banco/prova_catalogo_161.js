@@ -55,7 +55,7 @@ prova('dopo Prospect: gli esiti nella tendina «Scegli», stessi indici di botto
   const tutti = ctx.bottoniPer('Prospect');
   assert.equal((h.match(/data-contatto="c1"/g) || []).length, tutti.length);
   tutti.forEach((b, i) => assert.ok(h.includes(`data-contatto="c1" data-bottone="${i}"><span>${b.etichetta}</span>`), b.etichetta));
-  assert.match(h, /class="no" data-contatto="c1" data-bottone="\d+"><span>No Interesse/);
+  assert.match(h, /<button type="button" data-contatto="c1" data-bottone="\d+"><span>No Interesse/);
   assert.doesNotMatch(h, /data-cataloga=|Che categoria/);
 });
 prova('guardando un altro partner le scelte sono spente', () => {
