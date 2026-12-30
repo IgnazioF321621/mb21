@@ -115,7 +115,7 @@ function recitaCoach(e, esito, passi, opz = {}) {
     const foglio = velo.querySelector('.foglio');
     const { stato, fine } = MB21Coach.chat(velo.querySelector('.cch-corpo'), passi, {
       icona: ic, fonti: 'consigliabili',
-      correggi: eAdmin() ? (frase, bottone) => foglioCorreggiCoach({ situazione: opz.situazione || 'coach', esito, categoria: (e.contatti && e.contatti.categoria) || e.categoria, frase }, bottone) : undefined, scorri: () => foglio.scrollTo({ top: foglio.scrollHeight, behavior: 'smooth' }) });
+      correggi: eAdmin() ? (frase, bottone) => foglioCorreggiCoach({ situazione: opz.situazione || 'coach', esito, categoria: (e.contatti && e.contatti.categoria) || e.categoria, frase }, bottone) : undefined, scorri: () => foglio.scrollTo({ top: foglio.scrollHeight, behavior: mvScorre() }) });
     // salva: la riflessione scritta · null se non c'è niente da salvare · false se non è riuscito
     const salva = async () => {
       const riflessione = MB21Coach.riflessioneDa(stato.risposte);
@@ -130,7 +130,7 @@ function recitaCoach(e, esito, passi, opz = {}) {
       if (chiusa) return;
       if (opz.daSola) return setTimeout(chiudi, 700);
       velo.querySelector('#cch-fondo').hidden = false;
-      foglio.scrollTo({ top: foglio.scrollHeight, behavior: 'smooth' });
+      foglio.scrollTo({ top: foglio.scrollHeight, behavior: mvScorre() });
     });
     const chiudi = async () => {
       if (chiusa) return;

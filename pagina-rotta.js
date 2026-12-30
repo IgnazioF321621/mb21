@@ -286,6 +286,15 @@ function rtDipingi(f) {
   const W = s.clientWidth || 390, H = s.clientHeight || 376, m = RT.mete.find(x => x.k === RT.meta) || RT.mete[0] || null;
   s.setAttribute('viewBox', `0 0 ${W} ${H}`);
   s.innerHTML = rtScena(m, f, m ? MB21Dashboard.fraseMeta(m, rtPianiOggi()) : '', W, H);
+  rtRiempi(m, f);
+}
+// L'anello si riempie insieme alla cometa: gli spicchi si accendono uno a uno, il cerchio pieno si allunga
+function rtRiempi(m, f) {
+  const segni = m && m.t ? app.querySelectorAll('.rt-centro .rt-anello :is(path.rt-pieno, path.rt-vuoto, circle.rt-pieno)') : [];
+  segni.forEach((x, i) => {
+    if (x.tagName === 'circle') { const giro = 2 * Math.PI * x.getAttribute('r'); return x.setAttribute('stroke-dasharray', `${(giro * f).toFixed(1)} ${giro.toFixed(1)}`); }
+    x.setAttribute('class', i < Math.round(f * m.t) ? 'rt-pieno' : 'rt-vuoto');
+  });
 }
 // La cometa va dal punto dov'è a quello nuovo in poco più di mezzo secondo; con «Riduci movimento» ci sta subito
 function rtMuovi() {

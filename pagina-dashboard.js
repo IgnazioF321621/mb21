@@ -2420,7 +2420,7 @@ function apriObiettivi() {
   };
   barra.onclick = barra.oninput;   // un tocco sulla posizione di partenza (0%) vale anche senza spostarla: tiene la scelta com'è
   // L'errore sta in fondo al foglio: chi tocca «Salva» da in alto non lo vedeva e credeva di aver salvato (Ignazio 01/10, il 600 di una linea tornava 400), quindi ci si porta lì
-  const mostraErrore = t => { const el = velo.querySelector('#ob-errore'); el.textContent = t; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  const mostraErrore = t => { const el = velo.querySelector('#ob-errore'); el.textContent = t; el.scrollIntoView({ block: 'center', behavior: mvScorre() }); };
   velo.querySelector('#ob-si').onclick = async () => {
     const letti = {};
     for (const [, , campi] of D.CAMPI_OBIETTIVI) for (const [k] of campi) letti[k] = velo.querySelector('#ob-' + k).value;

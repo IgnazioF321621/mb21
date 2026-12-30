@@ -2179,7 +2179,7 @@ async function sezioneAzioni() {
   if (LS.azScorri) {   // nota 144: l'azione appena toccata, se aspetta ancora il risultato, si porta in vista
     const az = LS.azioni.find(x => x.id === LS.azScorri), qui = az && daDare(az) ? box.querySelector(`.blocco-esiti[data-blocco="${az.id}"]`) : null;
     LS.azScorri = null;
-    if (qui && qui.scrollIntoView) qui.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (qui && qui.scrollIntoView) qui.scrollIntoView({ block: 'center', behavior: mvScorre() });
   }
 }
 

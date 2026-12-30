@@ -155,7 +155,7 @@
   .riga-coda .rc-freccia { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 20px; color: var(--grigio-chiaro); }
   .card.aperta .rc-coach { white-space: normal; }
   .card.aperta .corpo { padding-top: 0; }
-  .card.via { opacity: 0; transform: translateX(40px); transition: all .25s ease; }
+  .card.via { opacity: 0; transform: translateX(32px); transition: opacity .2s cubic-bezier(.25, 0, .5, 1), transform .25s cubic-bezier(.25, 0, .5, 1); }
 
   .testa-coda { display: flex; align-items: center; justify-content: space-between; margin: 22px 4px 8px; }
   .testa-coda h2 { margin: 0; }
@@ -3782,6 +3782,15 @@
   .rf .sp-comandi button { border: 0; border-radius: 12px; min-height: 44px; padding: 0 14px; } .rf .foglio textarea { width: 100%; } .rf .mc-testa { margin-bottom: 8px; } .rf .trn-corr .trn-chiede { margin-top: 4px; }
   .rf.pn-fantasma { background: var(--rt-pan); color: var(--rt-testo); border-color: #FFC94A; }   /* il nome che si trascina nell'Agenda */
   @media (max-width: 360px) { .rf .foglio h3 { font-size: 20px; } .rf .mc-testa b { font-size: 18px; } }
+  /* ── Il movimento (Ignazio 30/12/2026, pagina-movimento.js): qui solo l'ombra che si chiude dopo un foglio (i colori di .velo), la risposta al dito e
+     la regola unica di «Riduci movimento»: con l'impostazione del dispositivo accesa non si muove niente, in nessuna pagina. ── */
+  .mv-ombra { position: fixed; inset: 0; z-index: 20; pointer-events: none; background: rgba(16,21,31,.4); } .mv-ombra.scuro { background: rgba(5,9,28,.72); } .mv-ombra.chiaro { background: rgba(12,20,48,.5); }
+  [data-mv-via] { pointer-events: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    #tab button { transition: background-color .2s cubic-bezier(0, 0, .3, 1), color .2s cubic-bezier(0, 0, .3, 1); }
+    :is(.primario, .rt-mete button, .rt-azione :is(button, a)) { transition: scale .16s cubic-bezier(0, 0, .3, 1); } :is(.primario, .rt-mete button, .rt-azione :is(button, a)):active:not(:disabled) { scale: .97; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
 </style>
 </head>
 <body>
@@ -3841,6 +3850,7 @@
 <script src="pagina-check-rotta.js?v=202612301143"></script>   <!-- le altre pagine del Check con la veste de «La rotta» (25/12/2026): solo definizioni -->
 <script src="pagina-scheda-rotta.js?v=202612301143"></script>   <!-- la scheda della persona con la veste de «La rotta» (25/12/2026): solo definizioni -->
 <script src="pagina-veste-rotta.js?v=202612301143"></script>   <!-- la veste de «La rotta» per tutte le altre pagine (25/12/2026): definizioni e un ascolto -->
+<script src="pagina-movimento.js?v=202612301143"></script>   <!-- il movimento dell'app (30/12/2026): definizioni e pochi ascolti, dopo le pagine che vestono -->
 <script src="pagina-libri.js?v=202612301143"></script>   <!-- pagina «I miei libri» (cantiere 40): solo definizioni -->
 <script src="pagina-mappa.js?v=202612301143"></script>   <!-- pagina Mappa: solo definizioni -->
 <script src="admin.js?v=202612301143"></script>   <!-- pagina Admin: solo definizioni, partono quando l'Admin apre la tab -->
