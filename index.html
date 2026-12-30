@@ -3788,9 +3788,9 @@
   [data-mv-via] { pointer-events: none; }
   @media (prefers-reduced-motion: no-preference) {
     #tab button { transition: background-color .2s cubic-bezier(0, 0, .3, 1), color .2s cubic-bezier(0, 0, .3, 1); }
-    :is(.primario, .rt-mete button, .rt-azione :is(button, a)) { transition: scale .16s cubic-bezier(0, 0, .3, 1); } :is(.primario, .rt-mete button, .rt-azione :is(button, a)):active:not(:disabled) { scale: .97; }
+    :is(.primario, .rt-mete button, .rt-azione :is(button, a)) { transition: opacity .16s cubic-bezier(0, 0, .3, 1); } :is(.primario, .rt-mete button, .rt-azione :is(button, a)):active:not(:disabled) { opacity: .8; }   /* mai la misura: col mouse il bordo del tasto si sposta da sotto la freccia e il clic si perde */
   }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } }   /* `none`, non una durata minima: chi cambia una misura e la rilegge subito avrebbe quella vecchia */
 </style>
 </head>
 <body>

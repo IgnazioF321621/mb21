@@ -36,7 +36,7 @@ prova('la pagina nuova affiora, ciò che contiene pezzi fissati allo schermo non
 prova('«Carico…» compare subito e il movimento è uno solo, quando arriva il contenuto', () => {
   const b = banco({ attesa: true });
   assert.equal(b.pagina(), ''); b.stato.attesa = false;
-  assert.equal(b.pagina(), 'app testata elenco'); assert.equal(b.pagina(), '');
+  assert.equal(b.pagina(), 'elenco elenco coda'); assert.equal(b.pagina(), '');   // il titolo, già in vista, non lampeggia
 });
 prova('nella scheda, da una linguetta all\'altra si muove solo la sezione', () => {
   const b = banco(); b.pagina(); b.stato.scheda = true; b.ctx.LS.contatto = { id: 'c1' };
@@ -58,7 +58,8 @@ prova('un avviso entra ed esce; uno nuovo prende il posto di quello di prima; la
 prova('con «Riduci movimento» non si muove niente, in nessuna pagina', () => {
   const b = banco({ riduci: true }), v = new b.Element('velo', 'velo', [new b.Element('foglio')]);
   assert.equal(b.pagina(), ''); assert.equal(b.corpo([v]), ''); assert.equal(b.corpo([], [v]), ''); assert.equal(b.ctx.mvScorre(), 'auto'); assert.equal(banco().ctx.mvScorre(), 'smooth');
-  assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{ \*, \*::before, \*::after \{ animation-duration: \.01ms !important/);
+  assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{ \*, \*::before, \*::after \{ animation-duration: \.01ms !important[^}]*transition: none !important/);
+  assert.doesNotMatch(html.slice(html.indexOf('── Il movimento')), /:active[^}]*scale/);   // un tasto che si stringe sotto la freccia perde il clic
   for (const f of fs.readdirSync(path.join(__dirname, '../..')).filter(x => /\.js$/.test(x)).concat('index.html')) assert.doesNotMatch(leggi(f), /behavior: ?'smooth'/, f);
 });
 prova('si muovono solo opacità e posizione; si carica dopo le pagine che vestono; le ombre che si chiudono hanno i colori dei fogli', () => {

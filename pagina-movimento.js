@@ -38,11 +38,14 @@ function mvPagina() {
   if (!ora || attesa || (ora === prima && !eraAttesa)) return;   // «Carico…» compare subito; si muove una volta sola, quando c'è il contenuto
   const linguetta = prima && /^scheda/.test(ora) && ora.split('|')[1] === prima.split('|')[1];   // Dati, Azioni… della stessa persona: la testata sta ferma
   const pezzo = linguetta ? app.querySelector('#sezione') : app;
-  mvMuovi(pezzo, [{ opacity: 0 }, { opacity: 1 }], 200);
+  const seguito = ora === prima;   // c'era «Carico…»: il titolo si vede già e resta fermo, affiora quello che c'è sotto
+  if (!seguito) mvMuovi(pezzo, [{ opacity: 0 }, { opacity: 1 }], 200);
   // Sale solo ciò che non contiene pezzi fissati allo schermo: dentro un elemento che si sposta perderebbero il posto
-  const dentro = linguetta ? [pezzo] : [...(app.querySelector(':scope > .rt') || app).children].slice(0, 12);
-  dentro.filter(x => x && !x.matches('.ls-giro, .mb-linguetta') && !x.querySelector('.ls-giro, .mb-linguetta'))
-    .forEach(x => mvMuovi(x, [{ transform: 'translateY(8px)' }, { transform: 'none' }], 280));
+  const dentro = linguetta ? [pezzo] : [...(app.querySelector(':scope > .rt') || app).children].slice(seguito ? 1 : 0, 12);
+  dentro.filter(Boolean).forEach(x => {
+    if (seguito) mvMuovi(x, [{ opacity: 0 }, { opacity: 1 }], 200);
+    if (!x.matches('.ls-giro, .mb-linguetta') && !x.querySelector('.ls-giro, .mb-linguetta')) mvMuovi(x, [{ transform: 'translateY(8px)' }, { transform: 'none' }], 280);
+  });
 }
 
 // ── I fogli e gli avvisi ──
