@@ -38,10 +38,13 @@ Salva il risultato della seconda in `temi_capitoli.json`.
 
 **4. Cosa c'è adesso in Evernote** (solo titoli e date, niente testi).
 - Tracce: taccuino «N21 - BSM Audio» (trovalo con `search_notebooks`), note con il titolo «[BSM] Oratore - Titolo [IF]»: `search_notes` con `nbGuid:"<id>" intitle:"[IF]"`, 100 per pagina finché ce ne sono. Tieni solo i titoli che iniziano con «[BSM]» e finiscono con «[IF]».
-- Libri: `search_notes` con `intitle:"[PLAT]"`; tieni solo le note «[PLAT] Autore» il cui guid è già nel database (passo 3, `libro` vero). Un libro nuovo non entra da solo: le parole MB21 dei suoi capitoli le approva Ignazio in una sessione.
+- Libri, formato nuovo (dal 01/01/2027: una nota sola per libro, col PLAT sotto il titolo PLAT): taccuino «N21 - BSM Book», `search_notes` con `nbGuid:"<id>" intitle:"[IF]"`; tieni solo i titoli che iniziano con «[BSM]» e finiscono con «[IF]» (restano fuori copie e prove). I loro guid vanno tutti in `guid_tutti.txt`. Poi la stessa ricerca con in più la parola `MB21`: sono i libri finiti, gli unici da guardare al passo 5.
+- Libri, formato di prima (note per autore): `search_notes` con `intitle:"[PLAT]"`; tieni solo le note «[PLAT] Autore» il cui guid è già nel database (passo 3, `libro` vero). Un libro nuovo non entra da solo: le parole MB21 dei suoi capitoli le approva Ignazio in una sessione.
+I due formati convivono: un libro presente in tutti e due entra una volta sola, dalla nota del libro (ci pensa lo script).
 Scrivi in `guid_tutti.txt` i guid di tutte queste note, uno per riga.
 
 **5. Le note da ricaricare:** quelle nuove (guid non nel database), quelle con `updatedAt` più recente di `aggiornata_il` del database e quelle con `senza_intero` vero (il PLAT intero non ancora caricato: la prima volta sono tutte).
+Per le note del taccuino «N21 - BSM Book» solo quelle trovate con la parola `MB21` e con `updatedAt` dal 01/01/2027 in poi (quelle più vecchie hanno ancora il PLAT nella nota dell'autore).
 Se non ce n'è nessuna e nessuna nota del database manca da Evernote:
 `update public.plat_richieste set fatta_il = now(), riuscita = true, esito = 'Niente di nuovo da caricare' where id = '<id>';` e fermati.
 
@@ -49,7 +52,8 @@ Se non ce n'è nessuna e nessuna nota del database manca da Evernote:
 ```
 python3 ~/"Progetto MB21"/mb21/tools/plat/plat_sql.py note temi_capitoli.json carica.sql --parziale guid_tutti.txt
 ```
-L'ultima riga stampata è un JSON con i conti (`tracce`, `capitoli`, `note`, `saltate`).
+L'ultima riga stampata è un JSON con i conti (`tracce`, `capitoli`, `note`, `saltate`, `libri_in_attesa`).
+`libri_in_attesa` sono note di libri non caricate, e nel database per quei libri non cambia niente: «non finito» (non si dice), «da approvare» (libro nuovo: le parole MB21 dei capitoli le approva Ignazio in una sessione) e «capitoli che mancano o senza PLAT» (un titolo cambiato). Gli ultimi due si dicono nell'esito del passo 8 e a Ignazio.
 
 **7. Carica.** Applica `carica.sql` con `execute_sql` (se supera 1,5 MB, dividilo in pezzi tra `begin;` e `commit;`, uno per nota). Poi ricontrolla:
 `select tipo, count(*) from public.n21_plat where attivo group by tipo;`

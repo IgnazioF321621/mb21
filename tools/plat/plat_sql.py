@@ -12,6 +12,9 @@ ricaricano le cambiate; le righe senza PLAT o senza temi non fermano tutto: si s
 - traccia «[BSM] Oratore - Titolo [IF]»: una riga; temi dalla riga «MB21:» in fondo, categoria dalla riga «BSM:»
 - nota «[PLAT] Autore»: una riga per capitolo (h2) dei libri elencati in temi_capitoli.json
   ({"<titolo del libro come nell'h1>": {"<titolo del capitolo come nell'h2>": ["Tema", ...]}}); i capitoli non elencati restano fuori
+- nota del libro «[BSM] Autore - Titolo [IF]» (formato nuovo, Ignazio 01/01/2027: una nota sola per libro, con l'h1 LIBRO, l'h1 PLAT e in fondo la riga «MB21:»):
+  una riga per capitolo, presa solo da sotto l'h1 PLAT; il testo di LIBRO non entra mai. Vedi libro_nuovo(). I due formati convivono: se un libro c'è
+  in tutti e due vale la nota del libro (id «guid#1001», «guid#1002»…: l'app ordina i capitoli col numero dopo «#»), le righe della nota dell'autore si spengono in fondo all'SQL.
 PLAT corto = Punti (titoli h3) · Principi (riquadri colorati, o le frasi evidenziate se non ci sono riquadri) · Azioni (elenco sotto «Azioni»); niente Termini, niente paragrafi.
 PLAT intero (nota Pagine 247, Ignazio 07/12/2026, «A»; colonna plat_intero) = tutta la sezione PLAT pulita: «## » h2, «### » h3, «#### » h4, paragrafi,
 «> » riquadri, «- » elenchi (Azioni), Termini; niente trascrizione (sta prima dell'h1 PLAT), niente riga «MB21:» in fondo. Al massimo 20.000 caratteri:
@@ -113,14 +116,95 @@ def libri(n, temi_capitoli):
                               temi=temi, plat=corto(cap), plat_intero=intero(cap), aggiornata_il=n['updated']))
     return righe
 
+# ── Formato nuovo: una nota sola per libro ──
+chiave = lambda s: re.sub(r'\s+', ' ', s.replace('’', "'").replace('“', '"').replace('”', '"')).strip(' .').casefold()
+TITOLO = re.compile(r'<h([1-4])(?:\s[^>]*)?>(.*?)</h\1>', re.S)
+SERVIZIO = re.compile(r'(Azioni|Termini)\b')
+
+def nota_di_libro(n):
+    """Le note dei libri hanno lo stesso titolo delle tracce, «[BSM] Autore - Titolo [IF]»: le distinguono l'h1 LIBRO o la riga «BSM: Libro consigliato»."""
+    c = n['content']
+    return any(t.group(1) == '1' and pul(t.group(2)) == 'LIBRO' for t in TITOLO.finditer(c)) or bool(re.search(r'<b>BSM:\s*</b>\s*Libro\b', c))
+
+def parte_plat(c):
+    """(pezzi sotto l'h1 PLAT, parole della riga «MB21:» in fondo). Dopo PLAT le Parti e un «Bonus Book» in h1 sono ancora PLAT; un altro h1 LIBRO
+    la chiude fino al PLAT seguente. Senza la riga «MB21:» dopo il PLAT il libro non è finito: parole vuote."""
+    h1 = [t for t in TITOLO.finditer(c) if t.group(1) == '1']
+    segni = [(t, pul(t.group(2))) for t in h1 if pul(t.group(2)) in ('LIBRO', 'PLAT')]
+    plat = [t.end() for t, nome in segni if nome == 'PLAT']
+    if not plat: return [], []
+    righe = [m for m in re.finditer(r'MB21:\s*(?:<[^>]+>\s*)*([^<]*)', c) if m.start() >= plat[-1]]
+    fine = righe[-1].start() if righe else len(c)
+    parole = [t.strip() for t in html.unescape(righe[-1].group(1)).split('·') if t.strip() in PAROLE] if righe else []
+    pezzi = []
+    for k, (t, nome) in enumerate(segni):
+        if nome == 'PLAT': pezzi.append(c[t.end():min(fine, segni[k + 1][0].start() if k + 1 < len(segni) else len(c))])
+    return pezzi, parole
+
+def _capitolo(pezzo, titoli, k):
+    """Il capitolo che comincia al titolo k, fino al titolo dopo dello stesso livello o più alto, coi livelli spostati come se il capitolo fosse un h2."""
+    liv = int(titoli[k].group(1))
+    fine = next((t.start() for t in titoli[k + 1:] if int(t.group(1)) <= liv), len(pezzo))
+    return fine, re.sub(r'(</?h)([1-6])\b', lambda m: m.group(1) + str(min(6, int(m.group(2)) + 2 - liv)), pezzo[titoli[k].start():fine])
+
+def capitoli_visti(pezzi):
+    """I titoli dei capitoli di un libro ancora senza parole approvate: stanno un livello sopra «Azioni» e «Termini» (h2 o h3; senza, h2)."""
+    tutti = [list(TITOLO.finditer(p)) for p in pezzi]
+    liv = [int(t.group(1)) - 1 for tt in tutti for t in tt if SERVIZIO.match(pul(t.group(2)))]
+    l = max(set(liv), key=liv.count) if liv else 2
+    fuori = []
+    for p, tt in zip(pezzi, tutti):
+        for k, t in enumerate(tt):
+            testo = pul(p[t.end():tt[k + 1].start() if k + 1 < len(tt) else len(p)])
+            if not SERVIZIO.match(pul(t.group(2))) and (int(t.group(1)) == l or int(t.group(1)) < l and testo): fuori.append(pul(t.group(2)))
+    return fuori
+
+def libro_nuovo(n, temi_capitoli):
+    """(righe, motivo). Le righe solo se il libro è finito (riga «MB21:» in fondo) e ci sono tutti i capitoli già approvati; altrimenti nessuna riga e
+    il motivo: chi chiama lascia nel database quello che c'è. Le parole di un libro nuovo le approva Ignazio, come per le note dell'autore."""
+    m = re.match(r'\[BSM\]\s*(.+?)\s+-\s+(.+?)\s*\[IF\]\s*$', n['title'])
+    if not m: return [], None
+    autore, libro = m.groups()
+    pezzi, parole = parte_plat(n['content'])
+    if not pezzi: return [], None   # nota ancora senza PLAT: il suo PLAT, se c'è, sta nella nota dell'autore
+    if not parole: return [], dict(libro=libro, motivo='non finito: manca la riga MB21')
+    noto = next((t for t in temi_capitoli if chiave(t) == chiave(libro)), None)
+    if noto is None: return [], dict(libro=libro, motivo='da approvare', parole=parole, capitoli=capitoli_visti(pezzi))
+    approvati = {chiave(k): (k, v) for k, v in temi_capitoli[noto].items() if v}
+    righe, trovati, senza = [], set(), []
+    for pezzo in pezzi:
+        titoli, fino = list(TITOLO.finditer(pezzo)), 0
+        for k, t in enumerate(titoli):
+            nome = chiave(pul(t.group(2)))
+            if t.start() < fino or nome not in approvati: continue
+            fino, cap = _capitolo(pezzo, titoli, k)
+            titolo_cap, temi = approvati[nome]
+            assert all(x in PAROLE for x in temi), (libro, titolo_cap, temi)
+            if not corto(cap): senza.append(titolo_cap); continue
+            trovati.add(nome)
+            righe.append(dict(id=f"{n['id']}#{1001 + len(righe)}", guid=n['id'], tipo='libro', oratore=autore, titolo=noto, capitolo=titolo_cap, bsm=None,
+                              temi=temi, plat=corto(cap), plat_intero=intero(cap), aggiornata_il=n['updated']))
+    mancano = [approvati[k][0] for k in approvati if k not in trovati]
+    if mancano: return [], dict(libro=libro, motivo='capitoli che mancano o senza PLAT', capitoli=mancano)
+    return righe, None
+
+# Niente doppioni: un libro che c'è nella nota del libro (id «…#1001» e seguenti) spegne le righe dello stesso libro prese dalla nota dell'autore.
+UNA_VOLTA = ("update public.n21_plat a set attivo = false where a.attivo and a.tipo = 'libro' and a.id !~ '#1[0-9]{3}$' and exists (select 1 from public.n21_plat b"
+             " where b.attivo and b.tipo = 'libro' and b.id ~ '#1[0-9]{3}$' and b.titolo = a.titolo);")
+
 def main(cartella, file_temi, uscita, parziale=None):
     temi_capitoli = json.load(open(file_temi, encoding='utf-8'))
-    righe, guid_cambiati = [], []
+    righe, guid_cambiati, in_attesa = [], [], []
     for f in sorted(Path(cartella).glob('*.json')):
         n = json.load(open(f, encoding='utf-8'))
         if isinstance(n, list):   # righe già pronte (per le note che il collegamento a Evernote mostra senza salvarle in un file)
             for r in n: assert all(t in PAROLE for t in r['temi']), (r['id'], r['temi'])
             righe += n
+            continue
+        if not n['title'].startswith('[PLAT]') and nota_di_libro(n):
+            nuove, motivo = libro_nuovo(n, temi_capitoli)
+            if motivo: in_attesa.append(motivo)
+            if nuove: guid_cambiati.append(n['id']); righe += nuove   # se non è pronto, le righe che ci sono restano come sono
             continue
         guid_cambiati.append(n['id'])
         righe += libri(n, temi_capitoli) if n['title'].startswith('[PLAT]') else [r for r in [traccia(n)] if r]
@@ -142,13 +226,15 @@ def main(cartella, file_temi, uscita, parziale=None):
                    + ') on conflict (id) do update set guid = excluded.guid, tipo = excluded.tipo, oratore = excluded.oratore, titolo = excluded.titolo,'
                    ' capitolo = excluded.capitolo, bsm = excluded.bsm, temi = excluded.temi, plat = excluded.plat, plat_intero = excluded.plat_intero, aggiornata_il = excluded.aggiornata_il,'
                    ' caricata_il = now(), attivo = true;')
-    sql.append('commit;')
+    sql += [UNA_VOLTA, 'commit;']
     Path(uscita).write_text('\n'.join(sql) + '\n', encoding='utf-8')
     tr = sum(r['tipo'] == 'traccia' for r in righe)
     print(f'{len(righe)} righe: {tr} tracce, {len(righe) - tr} capitoli → {uscita}')
+    if parziale is None and in_attesa: print('libri in attesa: ' + json.dumps(in_attesa, ensure_ascii=False))
     if parziale is not None:   # per la routine: i conti e le righe saltate (senza parole MB21 o senza PLAT)
         print(json.dumps({'tracce': tr, 'capitoli': len(righe) - tr, 'note': len(guid_cambiati),
-                          'saltate': [(r['titolo'] + (' › ' + r['capitolo'] if r['capitolo'] else '')) for r in vuote]}, ensure_ascii=False))
+                          'saltate': [(r['titolo'] + (' › ' + r['capitolo'] if r['capitolo'] else '')) for r in vuote],
+                          'libri_in_attesa': in_attesa}, ensure_ascii=False))
 
 if __name__ == '__main__':
     a = sys.argv[1:]
