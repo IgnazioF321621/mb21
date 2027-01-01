@@ -32,24 +32,35 @@ select guid, max(aggiornata_il) as aggiornata_il, bool_or(tipo = 'libro') as lib
 e le parole MB21 dei capitoli già approvati (servono al passo 6):
 ```
 select coalesce(json_object_agg(titolo, capitoli), '{}') from (select titolo, json_object_agg(capitolo, temi) as capitoli
-  from public.n21_plat where tipo = 'libro' and attivo group by titolo) x;
+  from (select *, bool_or(attivo) over (partition by titolo) as vivo, max(caricata_il) over (partition by titolo) as ultimo
+    from public.n21_plat where tipo = 'libro') r
+  where attivo or (not vivo and caricata_il = ultimo) group by titolo) x;
 ```
-Salva il risultato della seconda in `temi_capitoli.json`.
+(un libro spento per intero, per esempio mentre passa da una nota all'altra, tiene le parole dell'ultimo caricamento: non si riapprova.)
+Salva il risultato della seconda in `temi_capitoli.json`. Infine i libri accesi sotto ogni nota, da salvare in `libri_attivi.json`:
+```
+select coalesce(json_object_agg(guid, titoli), '{}') from (select guid, json_agg(distinct titolo) as titoli from public.n21_plat where tipo = 'libro' and attivo group by guid) x;
+```
 
 **4. Cosa c'è adesso in Evernote** (solo titoli e date, niente testi).
 - Tracce: taccuino «N21 - BSM Audio» (trovalo con `search_notebooks`), note con il titolo «[BSM] Oratore - Titolo [IF]»: `search_notes` con `nbGuid:"<id>" intitle:"[IF]"`, 100 per pagina finché ce ne sono. Tieni solo i titoli che iniziano con «[BSM]» e finiscono con «[IF]».
-- Libri: `search_notes` con `intitle:"[PLAT]"`; tieni solo le note «[PLAT] Autore» il cui guid è già nel database (passo 3, `libro` vero). Un libro nuovo non entra da solo: le parole MB21 dei suoi capitoli le approva Ignazio in una sessione.
+- Libri, formato nuovo (dal 01/01/2027: una nota sola per libro, col PLAT sotto il titolo PLAT): taccuino «N21 - BSM Book», `search_notes` con `nbGuid:"<id>" intitle:"[IF]"`; tieni solo i titoli che iniziano con «[BSM]» e finiscono con «[IF]» (restano fuori copie e prove). I loro guid vanno tutti in `guid_tutti.txt`. Poi la stessa ricerca con in più la parola `MB21`: sono i libri finiti, gli unici da guardare al passo 5.
+- Libri, formato di prima (note per autore): `search_notes` con `intitle:"[PLAT]"`; tieni solo le note «[PLAT] Autore» il cui guid è già nel database (passo 3, `libro` vero). Un libro nuovo non entra da solo: le parole MB21 dei suoi capitoli le approva Ignazio in una sessione.
+I due formati convivono: un libro presente in tutti e due entra una volta sola, dalla nota del libro (ci pensa lo script).
 Scrivi in `guid_tutti.txt` i guid di tutte queste note, uno per riga.
 
 **5. Le note da ricaricare:** quelle nuove (guid non nel database), quelle con `updatedAt` più recente di `aggiornata_il` del database e quelle con `senza_intero` vero (il PLAT intero non ancora caricato: la prima volta sono tutte).
+Per le note del taccuino «N21 - BSM Book» solo quelle trovate con la parola `MB21` e con `updatedAt` dal 01/01/2027 in poi (quelle più vecchie hanno ancora il PLAT nella nota dell'autore).
 Se non ce n'è nessuna e nessuna nota del database manca da Evernote:
 `update public.plat_richieste set fatta_il = now(), riuscita = true, esito = 'Niente di nuovo da caricare' where id = '<id>';` e fermati.
 
 **6. Prepara il caricamento.** Per ogni nota da ricaricare: `get_note`, e salva la risposta (id, title, content, updated) in un file `.json` in una cartella `note/` della sessione. Poi:
 ```
-python3 ~/"Progetto MB21"/mb21/tools/plat/plat_sql.py note temi_capitoli.json carica.sql --parziale guid_tutti.txt
+python3 ~/"Progetto MB21"/mb21/tools/plat/plat_sql.py note temi_capitoli.json carica.sql --parziale guid_tutti.txt --libri libri_attivi.json
 ```
-L'ultima riga stampata è un JSON con i conti (`tracce`, `capitoli`, `note`, `saltate`).
+L'ultima riga stampata è un JSON con i conti (`tracce`, `capitoli`, `note`, `saltate`, `libri_in_attesa`).
+`libri_in_attesa` sono note non caricate, e per quei libri nel database non cambia niente. Quelle «non finito» senza `gia_nel_database` non si dicono (Ignazio ci sta lavorando). Tutte le altre si dicono nell'esito del passo 8 e a Ignazio: «da approvare» (libro nuovo: le parole MB21 dei capitoli le approva lui in una sessione), «riga MB21 senza parole conosciute», «capitoli che mancano o senza PLAT» (un titolo cambiato), «rimandata» (un libro è stato tolto dalla nota dell'autore e la sua nota non è ancora pronta: la nota dell'autore si rilegge quando lo sarà).
+Attenzione: togliere un libro da una nota per autore che ne ha più d'uno cambia i numeri degli altri capitoli (`guid#3`), che «La tecnica della settimana» può avere salvati: prima si controlla `tecnica_settimana.capitolo`.
 
 **7. Carica.** Applica `carica.sql` con `execute_sql` (se supera 1,5 MB, dividilo in pezzi tra `begin;` e `commit;`, uno per nota). Poi ricontrolla:
 `select tipo, count(*) from public.n21_plat where attivo group by tipo;`
