@@ -9,7 +9,7 @@ const auTempo = () => ST.oggi >= AU.da && ST.oggi <= AU.a;
 const auScritti = () => segniDi(AU.segno, AU.a);   // { id: 1 }; il giorno del segno è l'ultimo giorno, così non scade a mezzanotte
 function auTesto(nome) {
   const n = String(nome || '').trim().split(/\s+/)[0];
-  return `Buon 2027${n ? ', ' + n : ''}! ✨🥂 Che sia un anno pieno di luce, di persone care e di sogni che prendono forma. Un abbraccio grande! 🤗`;
+  return `Buon 2027${n ? ', ' + n : ''}! ✨🥂 Che sia un anno pieno di visione, direzione, di persone care e di sogni che prendono forma. Un abbraccio grande! 🤗`;
 }
 const auMessaggio = nome => `${auTesto(nome)}\n\n${AU.link}`;
 
