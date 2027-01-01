@@ -1,9 +1,10 @@
 // MB21 · gli auguri di buon 2027 (Ignazio 01/01/2027: «un post unico di buon 2027… cliccare sulla persona, WhatsApp, Telegram, messaggio e mandare gli auguri»).
 // Una riga in Oggi, dal 1° al 10 gennaio 2027, poi sparisce da sola. Al tocco il foglio: la cartolina, il messaggio (uguale per tutti, col nome) e le persone
-// con i tre tasti di sempre (contattaHtml). I link che aprono la chat di una persona portano solo testo, mai un'immagine: per questo il messaggio finisce con
-// l'indirizzo della cartolina (2027/index.html, pagina pubblica senza nomi), e la chat ne mostra da sola l'immagine (2027/cartolina.jpg).
+// con i tre tasti di sempre (contattaHtml), col nome scritto. I link che aprono la chat di una persona portano solo testo, mai un video: il video dell'animazione
+// (2027/buon-2027.mp4) si salva una volta e si incolla nella chat già aperta (Ignazio 01/01/2027: «mandare l'animazione senza cliccare su GitHub»: niente più
+// indirizzo nel messaggio). La pagina 2027/ resta per i messaggi mandati prima.
 // Le chat già aperte restano segnate fino al 10 gennaio su tutti i dispositivi (segni, pagina-allinea.js: solo i codici). Solo definizioni.
-const AU = { da: '2027-01-01', a: '2027-01-10', segno: 'auguri2027|', link: 'https://ignaziof321621.github.io/mb21/2027/', passo: 40 };
+const AU = { da: '2027-01-01', a: '2027-01-10', segno: 'auguri2027|', video: '2027/buon-2027.mp4', passo: 40 };
 const AU_CHI = { lista: 'Tutti', partner: 'Partner', clienti: 'Clienti', prospect: 'Prospect', ex: 'Ex Partner/Cliente' };
 const auTempo = () => ST.oggi >= AU.da && ST.oggi <= AU.a;
 const auScritti = () => segniDi(AU.segno, AU.a);   // { id: 1 }; il giorno del segno è l'ultimo giorno, così non scade a mezzanotte
@@ -11,7 +12,17 @@ function auTesto(nome) {
   const n = String(nome || '').trim().split(/\s+/)[0];
   return `Buon 2027${n ? ', ' + n : ''}! ✨🥂 Che sia un anno pieno di visione, direzione, di persone care e di sogni che prendono forma. Un abbraccio grande! 🤗`;
 }
-const auMessaggio = nome => `${auTesto(nome)}\n\n${AU.link}`;
+// Il video sul dispositivo: sul computer si scarica, sul telefono si apre la condivisione («Salva video», o subito una chat)
+async function auVideo() {
+  if (!sulComputer() && navigator.canShare) {
+    try {
+      const f = new File([await (await fetch(AU.video)).blob()], 'buon-2027.mp4', { type: 'video/mp4' });
+      if (navigator.canShare({ files: [f] })) return await navigator.share({ files: [f] });
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = Object.assign(document.createElement('a'), { href: AU.video, download: 'buon-2027.mp4' });
+  document.body.appendChild(a); a.click(); a.remove();
+}
 
 function auRigaHtml() {
   if (ST.offline || vediTutti() || !auTempo()) return '';
@@ -28,7 +39,7 @@ function auPersone(righe, { testo, chi, utenteId, codici }) {
 }
 function auUnoHtml(r, scritto) {
   const sotto = !numeroDaChiamare(r.telefono) ? 'Manca il numero col prefisso' : scritto ? '✓ Chat già aperta' : r.categoria ? MB21Lista.nomeCategoria(r.categoria) : '';
-  return `<div class="au-uno${scritto ? ' scritto' : ''}" data-au="${esc(r.id)}"><span><b>${esc(r.nome)}</b><small>${esc(sotto)}</small></span>${contattaHtml(r.telefono, true, auMessaggio(r.nome))}</div>`;
+  return `<div class="au-uno${scritto ? ' scritto' : ''}" data-au="${esc(r.id)}"><span><b>${esc(r.nome)}</b><small>${esc(sotto)}</small></span>${contattaHtml(r.telefono, true, auTesto(r.nome))}</div>`;
 }
 async function auFoglio() {
   const di = visto().id, velo = document.createElement('div');
@@ -36,6 +47,8 @@ async function auFoglio() {
   velo.className = 'velo';
   velo.innerHTML = `<div class="foglio alto"><div class="testa-foglio"><h3>Auguri di buon 2027</h3><button id="au-x" aria-label="Chiudi">${ic('chiudi')}</button></div>
     <div class="au-carta"><img src="2027/cartolina.jpg" alt="La cartolina: una stella cometa e la scritta Buon 2027"><p>${esc(auTesto('').replace('Buon 2027', 'Buon 2027, [nome]'))}</p></div>
+    <button type="button" class="primario" id="au-video">${ic('condividi')} Salva il video</button>
+    <p class="au-nota">${sulComputer() ? 'Basta una volta: si copia il video scaricato (⌘C) e in ogni chat si incolla (⌘V).' : 'Basta una volta: poi in ogni chat si aggiunge dalle foto, col tasto «+».'}</p>
     <div class="au-cerca"><input id="au-testo" type="search" placeholder="Cerca un nome" aria-label="Cerca un nome" autocomplete="off"><select id="au-chi" aria-label="Chi vedere">${Object.entries(AU_CHI).map(([k, nome]) => `<option value="${k}">${nome}</option>`).join('')}</select></div>
     <p class="au-conto" role="status">Leggo i nomi…</p><div id="au-elenco"></div></div>`;
   document.body.appendChild(velo);
@@ -43,7 +56,8 @@ async function auFoglio() {
   const chiudi = () => { velo.remove(); if (ST.tab === 'oggi' && LV.vista === 'home') disegnaOggi(); };   // la riga in Oggi col conto nuovo
   velo.onclick = ev => { if (ev.target === velo) chiudi(); };
   el('#au-x').onclick = chiudi;
-  const conto = n => { const s = Object.keys(auScritti()).length; el('.au-conto').textContent = `${n === 1 ? '1 persona' : `${n.toLocaleString('it-IT')} persone`}${s ? ` · chat già aperte: ${s}` : ''}. L'immagine compare nella chat dopo un attimo.`; };
+  el('#au-video').onclick = auVideo;
+  const conto = n => { const s = Object.keys(auScritti()).length; el('.au-conto').textContent = `${n === 1 ? '1 persona' : `${n.toLocaleString('it-IT')} persone`}${s ? ` · chat già aperte: ${s}` : ''}`; };
   const disegna = () => {
     if (!righe) return;
     const l = auPersone(righe, { testo: el('#au-testo').value.trim(), chi: el('#au-chi').value, utenteId: di, codici: codiciQui() }), gia = auScritti();
