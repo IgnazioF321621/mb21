@@ -748,14 +748,13 @@
     return x.secondo ? null : entro('il secondo ordine', 30);
   }
   function fraseRinnovo(x, oggi) {
-    const g = x.giorni, il = giornoEsteso(x.scade), anno = piuGiorni(x.scade, -31).slice(0, 4);   // lo stesso anno di `ordinato`: quello prima della scadenza, anche se scade a gennaio
-    // scaduto: finché il file è di prima della scadenza non si sa se nel frattempo ha rinnovato
-    const quando = g > 1 ? `Il rinnovo scade tra ${g} giorni` : g === 1 ? 'Il rinnovo scade domani' : g === 0 ? 'Il rinnovo scade oggi'
-      : x.file > x.scade ? `Il rinnovo è scaduto ${il}` : `Il rinnovo scadeva ${il}, dal file Amway ${delGiorno(x.file)}`;
+    const g = x.giorni, anno = piuGiorni(x.scade, -31).slice(0, 4);   // lo stesso anno di `ordinato`: quello prima della scadenza, anche se scade a gennaio
+    const quando = g > 1 ? `Il rinnovo scade tra ${g} giorni` : g === 1 ? 'Il rinnovo scade domani' : 'Il rinnovo scade oggi';
     return `${quando}.${x.ordinato ? (anno === oggi.slice(0, 4) ? ' Quest\'anno ha ordinato.' : ` Nel ${anno} ha ordinato.`) : ''}`;
   }
   // L'elenco «Da seguire»: prima i nuovi iscritti con un passo da fare, poi i rinnovi (chi ha ordinato davanti: l'ordine arriva dal database), poi i nuovi di
-  // cui il secondo ordine non è ancora noto; in fondo chi ha già un contatto segnato questa settimana. `proponi` = può stare nella card in alto («Chi sentire adesso»).
+  // cui il secondo ordine non è ancora noto; in fondo chi ha già un contatto segnato questa settimana. Passata la scadenza i rinnovi escono (Ignazio 1/1/2027: avvertiti tutti).
+  // `proponi` = può stare nella card in alto («Chi sentire adesso»).
   function daSeguire({ nuovi, rinnovi, da }, oggi) {
     const voce = (x, perche, noto) => {
       const gia = !!x.sentito_il && x.sentito_il >= da;
@@ -766,7 +765,7 @@
       const p = passoDelNuovo(x, oggi), da0 = `Nel team da ${x.giorni === 0 ? 'oggi' : x.giorni === 1 ? '1 giorno' : `${x.giorni} giorni`}.`;
       if (p) (p.testo ? primi : ultimi).push(voce(x, p.testo ? `${da0} Prossimo passo: ${p.testo}.` : `${da0} Secondo ordine: non ancora noto.`, !!p.testo));
     }
-    const tutti = [...primi, ...(rinnovi || []).map(x => voce(x, fraseRinnovo(x, oggi), true)), ...ultimi];
+    const tutti = [...primi, ...(rinnovi || []).filter(x => x.giorni >= 0).map(x => voce(x, fraseRinnovo(x, oggi), true)), ...ultimi];
     return [...tutti.filter(x => !x.gia), ...tutti.filter(x => x.gia)];
   }
 
