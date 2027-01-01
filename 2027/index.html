@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="it" prefix="og: https://ogp.me/ns#">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buon 2027 ✨</title>
+<meta name="description" content="Che sia un anno pieno di visione e direzione.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0B1233">
+<!-- La cartolina di buon 2027 (Ignazio 01/01/2027): il link negli auguri mandati da Oggi. Queste righe fanno comparire l'immagine nella chat.
+     Pagina pubblica e a sé: niente accesso, nessun nome, nessun dato, nessuno script dell'app. L'immagine si rifà con tools/cartolina_2027.js -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="it_IT">
+<meta property="og:url" content="https://ignaziof321621.github.io/mb21/2027/">
+<meta property="og:title" content="Buon 2027 ✨">
+<meta property="og:description" content="Che sia un anno pieno di visione e direzione.">
+<meta property="og:image" content="https://ignaziof321621.github.io/mb21/2027/cartolina.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Una stella cometa d'oro nel cielo di notte e la scritta Buon 2027">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23FFC94A' d='M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z'/%3E%3C/svg%3E">
+<style>
+  @font-face { font-family: 'Archivo MB21'; src: url('../caratteri/archivo-titoli.woff2') format('woff2'); font-weight: 800; font-display: block; }
+  @font-face { font-family: 'Figtree MB21'; src: url('../caratteri/figtree.woff2') format('woff2'); font-weight: 300 900; font-display: swap; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #0B1233; }
+  body { position: relative; overflow: hidden; color: #fff; font-family: 'Figtree MB21', system-ui, sans-serif;
+    background: radial-gradient(90vmax 60vmax at 78% 18%, #34418F 0%, rgba(52,65,143,0) 62%), radial-gradient(80vmax 50vmax at 12% 108%, #5A3A7A 0%, rgba(90,58,122,0) 60%), linear-gradient(#0A1030, #151F52); }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .testo { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-46%); text-align: center; padding: 0 24px; }
+  h1 { font-family: 'Archivo MB21', system-ui, sans-serif; font-weight: 800; letter-spacing: -.045em; line-height: .86; }
+  h1 span { display: block; font-size: min(13vw, 15vh); letter-spacing: -.03em; margin-bottom: .1em; }
+  h1 b { display: block; font-size: min(31vw, 46vh); font-weight: 800; padding: 0 .04em 0 0; background: linear-gradient(100deg, #FFE9AE 8%, #FFC94A 45%, #FF9D5C 96%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  p { max-width: 21em; margin: 1.5em auto 0; font-size: clamp(18px, 2.9vmin, 30px); line-height: 1.4; color: #DCE2FA; text-wrap: balance; }
+  @media (prefers-reduced-motion: no-preference) {
+    .scia { stroke-dasharray: 1; stroke-dashoffset: 1; animation: scia 1.7s .2s cubic-bezier(.3,.1,.2,1) forwards; }
+    .testa { opacity: 0; transform-box: fill-box; transform-origin: center; animation: nasce .7s 1.45s cubic-bezier(.2,1.4,.4,1) forwards, pulsa 3.6s 2.2s ease-in-out infinite; }
+    h1 span, h1 b, p { opacity: 0; animation: sale .9s .7s cubic-bezier(.2,.8,.2,1) forwards; } h1 b { animation-delay: .9s; } p { animation-delay: 1.6s; }
+    .brilla { animation: brilla 3.4s ease-in-out infinite; }
+  }
+  @keyframes scia { to { stroke-dashoffset: 0; } }
+  @keyframes nasce { from { opacity: 0; transform: scale(.2) rotate(-40deg); } to { opacity: 1; transform: none; } }
+  @keyframes pulsa { 50% { transform: scale(1.12); } }
+  @keyframes sale { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  @keyframes brilla { 50% { opacity: .2; } }
+</style>
+</head>
+<body>
+<svg id="cielo" aria-hidden="true"></svg>
+<div class="testo"><h1><span>Buon</span><b>2027</b></h1><p>Che sia un anno pieno di visione, direzione, di persone care e di sogni che prendono forma.</p></div>
+<script>
+  // Il cielo si disegna sulla misura dello schermo: le stelle sempre allo stesso posto, la cometa che sale da sinistra e si ferma in alto a destra
+  const cielo = document.getElementById('cielo'), STELLA = 'M0-1C.09-.3.3-.09 1 0 .3.09.09.3 0 1-.09.3-.3.09-1 0-.3-.09-.09-.3 0-1z';
+  function disegna() {
+    const L = innerWidth, A = innerHeight, m = Math.min(L, A), largo = L > A;
+    let s = 2027;
+    const caso = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const x = L * (largo ? .87 : .8), y = A * (largo ? .2 : .17), r = m * (largo ? .085 : .1), w = m * .05;
+    const linea = d => `M${-L * .05} ${A * (largo ? .93 : .5) + d * 2.2}C${L * .25} ${A * (largo ? .86 : .44) + d * 1.6} ${L * .62} ${A * (largo ? .2 : .2) + d} ${x} ${y}`;
+    const scia = (d, spessore, forza) => `<path class="scia" pathLength="1" d="${linea(d)}" fill="none" stroke="url(#g)" stroke-width="${spessore}" stroke-linecap="round" opacity="${forza}"/>`;
+    cielo.setAttribute('viewBox', `0 0 ${L} ${A}`);
+    cielo.innerHTML = `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="${A * .6}" x2="${x}" y2="${y}"><stop offset="0" stop-color="#FFC94A" stop-opacity="0"/><stop offset=".6" stop-color="#FFC94A" stop-opacity=".45"/><stop offset="1" stop-color="#FFF3D0"/></linearGradient>
+      <radialGradient id="a"><stop offset="0" stop-color="#FFE9AE" stop-opacity=".75"/><stop offset=".35" stop-color="#FFC94A" stop-opacity=".25"/><stop offset="1" stop-color="#FFC94A" stop-opacity="0"/></radialGradient></defs>
+      ${Array.from({ length: 110 }, () => { const g = caso(), c = caso(); return `<circle${g > .7 ? ` class="brilla" style="animation-delay:${(-3.4 * c).toFixed(2)}s"` : ''} cx="${(caso() * L).toFixed(1)}" cy="${(caso() * A).toFixed(1)}" r="${(m * (.0009 + g * g * .0026)).toFixed(2)}" fill="${c > .75 ? '#FFE0A0' : '#fff'}" opacity="${(.35 + g * .6).toFixed(2)}"/>`; }).join('')}
+      ${[[.1, .2, .022], [.3, .1, .013], [.93, .69, .018], [.07, .7, .012], [.7, .9, .016]].map(([a, b, q], i) => `<path class="brilla" style="animation-delay:${-i * .8}s" d="${STELLA}" transform="translate(${L * a} ${A * b}) scale(${m * q})" fill="#FFE9AE"/>`).join('')}
+      ${scia(w, w * .9, .16)}${scia(w * .45, w * .5, .35)}${scia(0, w * .2, 1)}
+      <g transform="translate(${x} ${y})"><g class="testa"><circle r="${r * 2.1}" fill="url(#a)"/><path d="${STELLA}" transform="scale(${r})" fill="#FFF3D0"/><path d="${STELLA}" transform="rotate(45) scale(${r * .3})" fill="#FFC94A"/></g></g>`;
+  }
+  disegna();
+  addEventListener('resize', disegna);
+</script>
+</body>
+</html>

@@ -271,7 +271,7 @@ function disegnaRotta() {
   app.innerHTML = `<div class="rt ${aspettoAdesso()}">${rtTestata()}${rtSett() === 'no' ? '' : stTraguardoHtml()}
     ${d ? dashboardTesta(true, true) : ''}${ST.offline ? `<div class="avviso">Sei offline: è la coda salvata. Solo lettura.${percheHtml('offline')}</div>` : ''}${rigaTelefonoHtml()}${daScrivere ? o5Sera() : ''}
     <div class="rt-su"><div><div class="rt-cielo${m ? '' : ' corto'}"><svg class="rt-scena" aria-hidden="true"></svg><div class="rt-centro">${rtCentro(m)}</div></div>${mete ? rtBottoni(mete) : ''}</div>
-      <div class="rt-fare"><div class="rt-azione" aria-live="polite">${rtAzione(m)}</div>${typeof tcRigaHtml === 'function' ? tcRigaHtml() : ''}${nuovoInAvvio() ? o5Traguardo() : ''}${rtRapide()}</div></div>
+      <div class="rt-fare"><div class="rt-azione" aria-live="polite">${rtAzione(m)}</div>${typeof tcRigaHtml === 'function' ? tcRigaHtml() : ''}${typeof auRigaHtml === 'function' ? auRigaHtml() : ''}${nuovoInAvvio() ? o5Traguardo() : ''}${rtRapide()}</div></div>
     <div class="rt-giu">${rtGiornata()}${rtSettimana()}${rtApprofondire()}</div></div>` + versione();
   coloreBarra();
   collegaRotta();
@@ -337,6 +337,7 @@ function collegaRotta() {
   su('[data-rt-claude]', b => { if (b.dataset.rtClaude === 'esporta') foglioEsporta(); else foglioImporta(); });
   if (typeof stCollega === 'function') stCollega(su);
   if (typeof tcCollega === 'function') tcCollega(su);
+  if (typeof auCollega === 'function') auCollega(su);
   su('[data-rt-chiama]', b => { const chi = b.dataset.rtChiama; setTimeout(() => rtVai('persona', chi), 400); });
 }
 async function rtVai(go, chi) {
