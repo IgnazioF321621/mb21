@@ -42,4 +42,7 @@ prova('la cartolina: l\'immagine che la chat mostra c\'è, è leggera e sta allo
 prova('si carica in index.html dopo la tecnica, e Oggi la disegna e la collega', () => {
   assert.match(I, /pagina-tecnica\.js[^\n]*\n<script src="pagina-auguri\.js\?v=\d{12}"/); const R = leggi('pagina-rotta.js'); assert.match(R, /auRigaHtml\(\)/); assert.match(R, /auCollega\(su\)/);
 });
+prova('Partner Select: se in memoria ci sono i nomi della persona guardata prima, si rileggono', () => {
+  assert.match(leggi('pagina-auguri.js'), /if \(LS\.chiave !== chiaveLettura\(\)\) await leggiTuttaLaLista\(\); righe = await nomiDellaLista\(\)/);
+});
 console.log(`\n${ok} prove riuscite`);

@@ -59,6 +59,7 @@ async function auFoglio() {
     if (altri) altri.onclick = () => { quanti += AU.passo; disegna(); };
   };
   el('#au-testo').oninput = el('#au-chi').onchange = () => { quanti = AU.passo; disegna(); };
-  try { righe = await nomiDellaLista(); } catch (e) { el('.au-conto').textContent = 'I nomi non si leggono: con la rete tornano.'; return; }
+  // in memoria possono esserci i nomi della persona guardata prima (Partner Select): allora si rileggono
+  try { if (LS.chiave !== chiaveLettura()) await leggiTuttaLaLista(); righe = await nomiDellaLista(); } catch (e) { el('.au-conto').textContent = 'I nomi non si leggono: con la rete tornano.'; return; }
   disegna();
 }
