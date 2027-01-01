@@ -32,8 +32,11 @@ select guid, max(aggiornata_il) as aggiornata_il, bool_or(tipo = 'libro') as lib
 e le parole MB21 dei capitoli già approvati (servono al passo 6):
 ```
 select coalesce(json_object_agg(titolo, capitoli), '{}') from (select titolo, json_object_agg(capitolo, temi) as capitoli
-  from public.n21_plat where tipo = 'libro' and attivo group by titolo) x;
+  from (select *, bool_or(attivo) over (partition by titolo) as vivo, max(caricata_il) over (partition by titolo) as ultimo
+    from public.n21_plat where tipo = 'libro') r
+  where attivo or (not vivo and caricata_il = ultimo) group by titolo) x;
 ```
+(un libro spento per intero, per esempio mentre passa da una nota all'altra, tiene le parole dell'ultimo caricamento: non si riapprova.)
 Salva il risultato della seconda in `temi_capitoli.json`.
 
 **4. Cosa c'è adesso in Evernote** (solo titoli e date, niente testi).
@@ -53,7 +56,8 @@ Se non ce n'è nessuna e nessuna nota del database manca da Evernote:
 python3 ~/"Progetto MB21"/mb21/tools/plat/plat_sql.py note temi_capitoli.json carica.sql --parziale guid_tutti.txt
 ```
 L'ultima riga stampata è un JSON con i conti (`tracce`, `capitoli`, `note`, `saltate`, `libri_in_attesa`).
-`libri_in_attesa` sono note di libri non caricate, e nel database per quei libri non cambia niente: «non finito» (non si dice), «da approvare» (libro nuovo: le parole MB21 dei capitoli le approva Ignazio in una sessione) e «capitoli che mancano o senza PLAT» (un titolo cambiato). Gli ultimi due si dicono nell'esito del passo 8 e a Ignazio.
+`libri_in_attesa` sono note non caricate, e per quei libri nel database non cambia niente. Quelle «non finito» senza `gia_nel_database` non si dicono (Ignazio ci sta lavorando). Tutte le altre si dicono nell'esito del passo 8 e a Ignazio: «da approvare» (libro nuovo: le parole MB21 dei capitoli le approva lui in una sessione), «riga MB21 senza parole conosciute», «capitoli che mancano o senza PLAT» (un titolo cambiato), «rimandata» (la nota dell'autore aspetta un libro spostato e non ancora pronto).
+Attenzione: togliere un libro da una nota per autore che ne ha più d'uno cambia i numeri degli altri capitoli (`guid#3`), che «La tecnica della settimana» può avere salvati: prima si controlla `tecnica_settimana.capitolo`.
 
 **7. Carica.** Applica `carica.sql` con `execute_sql` (se supera 1,5 MB, dividilo in pezzi tra `begin;` e `commit;`, uno per nota). Poi ricontrolla:
 `select tipo, count(*) from public.n21_plat where attivo group by tipo;`

@@ -80,10 +80,33 @@ prova('I due formati insieme: la nota per autore si legge come prima e in fondo 
   const autore = nota('<en-note>' + h(1, '[BSM] Autore Finto - Libro finto [IF]') + caps + '</en-note>', '[PLAT] Autore Finto', 'autore1');
   const traccia = nota('<en-note><div><b>BSM:</b> Dare Seguito · 12 min</div>' + h(1, 'PLAT') + h(2, 'Punti') + h(3, 'Un punto') + MB + '</en-note>', '[BSM] Oratore Finto - Traccia finta [IF]', 'traccia1');
   const r = carica([autore, nota(libro(PIENO, caps)), traccia], TEMI);
-  assert.deepEqual(r.id, ['autore1#1', 'autore1#2', 'libro1#1001', 'libro1#1002', 'traccia1']);
+  assert.deepEqual(r.id, ['libro1#1001', 'libro1#1002', 'autore1#1', 'autore1#2', 'traccia1']);
   const righe = r.sql.trim().split('\n');
   assert.equal(righe.at(-1), 'commit;');
   assert.match(righe.at(-2), /^update public\.n21_plat a set attivo = false where a\.attivo and a\.tipo = 'libro' and a\.id !~ '#1\[0-9\]\{3\}\$' and exists .*b\.attivo.*b\.id ~ '#1\[0-9\]\{3\}\$' and b\.titolo = a\.titolo\);$/);
+});
+
+const DUE = capPlat(2, 'Capitolo 1. L\'inizio', 'Uno') + capPlat(2, 'Capitolo 2', 'Due');
+prova('La riga MB21 scritta in altri modi vale; senza parole conosciute si dice; in cima al PLAT non vuol dire finito', () => {
+  for (const m of ['<b>MB21:&nbsp;</b>Tempo · Soldi', '<b>MB21:</b>&nbsp;<i>Tempo</i> · <i>Soldi</i>', '<b>MB21</b>: Tempo, Soldi', 'MB21 : Tempo · Soldi'])
+    assert.deepEqual(carica([nota(libro(PIENO, DUE, `<hr/><div>${m}</div><div><br/></div>`))], {}).conti.libri_in_attesa[0].parole, ['Tempo', 'Soldi'], m);
+  assert.match(carica([nota(libro(PIENO, DUE, '<div>MB21: Boh</div>'))], TEMI).conti.libri_in_attesa[0].motivo, /senza parole conosciute/);
+  assert.match(carica([nota(libro(PIENO, '<div>MB21: Tempo</div>' + DUE, ''))], TEMI).conti.libri_in_attesa[0].motivo, /non finito/);
+});
+
+prova('Bonus Book in h1 coi punti in h3; un punto e una Parte con lo stesso titolo di un capitolo non lo sostituiscono', () => {
+  const t = { 'Libro finto': { ...TEMI['Libro finto'], 'Bonus Book': ['Costanza'] } };
+  const r = carica([nota(libro(PIENO, h(1, 'Capitolo 1. L\'inizio') + h(2, 'Intro') + h(3, 'Capitolo 2') + p('SBAGLIATO') + DUE + h(1, 'Bonus Book') + h(3, 'Un punto') + p('Tre')))], t);
+  assert.deepEqual(r.id, ['libro1#1001', 'libro1#1002', 'libro1#1003']);
+  assert.doesNotMatch(r.sql, /SBAGLIATO/); assert.match(r.sql, /Punti: Un punto'/);
+});
+
+prova('Libro tolto dalla nota dell\'autore mentre la sua nota non è finita: la nota dell\'autore aspetta, niente si spegne', () => {
+  const t = { ...TEMI, 'Altro libro': { 'Capitolo A': ['Tempo'] } };
+  const autore = nota('<en-note>' + h(1, '[BSM] Autore Finto - Altro libro [IF]') + capPlat(2, 'Capitolo A', 'A') + '</en-note>', '[PLAT] Autore Finto', 'autore1');
+  const r = carica([autore, nota(libro(PIENO, DUE, ''))], t);
+  assert.deepEqual(r.id, []); assert.ok(!spegne(r.sql, 'autore1')); assert.match(r.conti.libri_in_attesa[1].motivo, /rimandata: aspetta Libro finto/);
+  assert.deepEqual(carica([autore, nota(libro(PIENO, DUE))], t).id, ['libro1#1001', 'libro1#1002', 'autore1#1']);
 });
 
 console.log(`${ok} prove superate`);

@@ -127,25 +127,31 @@ def nota_di_libro(n):
     return any(t.group(1) == '1' and pul(t.group(2)) == 'LIBRO' for t in TITOLO.finditer(c)) or bool(re.search(r'<b>BSM:\s*</b>\s*Libro\b', c))
 
 def parte_plat(c):
-    """(pezzi sotto l'h1 PLAT, parole della riga «MB21:» in fondo). Dopo PLAT le Parti e un «Bonus Book» in h1 sono ancora PLAT; un altro h1 LIBRO
-    la chiude fino al PLAT seguente. Senza la riga «MB21:» dopo il PLAT il libro non è finito: parole vuote."""
+    """(pezzi sotto l'h1 PLAT, parole della riga «MB21:» in fondo; None se la riga non c'è). Dopo PLAT le Parti e un «Bonus Book» in h1 sono ancora PLAT; un altro h1 LIBRO
+    la chiude fino al PLAT seguente. La riga vale solo in fondo: se dopo c'è ancora un titolo, il libro non è finito."""
     h1 = [t for t in TITOLO.finditer(c) if t.group(1) == '1']
     segni = [(t, pul(t.group(2))) for t in h1 if pul(t.group(2)) in ('LIBRO', 'PLAT')]
     plat = [t.end() for t, nome in segni if nome == 'PLAT']
-    if not plat: return [], []
-    righe = [m for m in re.finditer(r'MB21:\s*(?:<[^>]+>\s*)*([^<]*)', c) if m.start() >= plat[-1]]
-    fine = righe[-1].start() if righe else len(c)
-    parole = [t.strip() for t in html.unescape(righe[-1].group(1)).split('·') if t.strip() in PAROLE] if righe else []
+    if not plat: return [], None
+    ultimo = max(t.end() for t in TITOLO.finditer(c))
+    riga = next((m for m in re.finditer(r'MB21(?:\s|&nbsp;|<[^>]+>)*:(.*?)(?=</div>|</p>|<br|$)', c, re.S) if m.start() >= ultimo), None)
+    fine = riga.start() if riga else len(c)
+    parole = [t.strip() for t in re.split('[·,]', pul(riga.group(1))) if t.strip() in PAROLE] if riga else None
     pezzi = []
     for k, (t, nome) in enumerate(segni):
         if nome == 'PLAT': pezzi.append(c[t.end():min(fine, segni[k + 1][0].start() if k + 1 < len(segni) else len(c))])
     return pezzi, parole
 
 def _capitolo(pezzo, titoli, k):
-    """Il capitolo che comincia al titolo k, fino al titolo dopo dello stesso livello o più alto, coi livelli spostati come se il capitolo fosse un h2."""
+    """Il capitolo che comincia al titolo k, fino al titolo dopo dello stesso livello o più alto, coi livelli spostati come se il capitolo fosse un h2
+    e i suoi punti h3 (un «Bonus Book» in h1 può avere i punti in h2 o in h3)."""
     liv = int(titoli[k].group(1))
     fine = next((t.start() for t in titoli[k + 1:] if int(t.group(1)) <= liv), len(pezzo))
-    return fine, re.sub(r'(</?h)([1-6])\b', lambda m: m.group(1) + str(min(6, int(m.group(2)) + 2 - liv)), pezzo[titoli[k].start():fine])
+    testa, resto = titoli[k].group(0), pezzo[titoli[k].end():fine]
+    livelli = [int(x) for x in re.findall(r'<h([1-6])\b', resto)]
+    su = 3 - min(livelli) if livelli and liv != 2 else 0
+    sposta = lambda t, f: re.sub(r'(</?h)([1-6])\b', lambda m: m.group(1) + str(min(6, f(int(m.group(2))))), t)
+    return fine, sposta(testa, lambda x: 2) + sposta(resto, lambda x: x + su)
 
 def capitoli_visti(pezzi):
     """I titoli dei capitoli di un libro ancora senza parole approvate: stanno un livello sopra «Azioni» e «Termini» (h2 o h3; senza, h2)."""
@@ -167,25 +173,31 @@ def libro_nuovo(n, temi_capitoli):
     autore, libro = m.groups()
     pezzi, parole = parte_plat(n['content'])
     if not pezzi: return [], None   # nota ancora senza PLAT: il suo PLAT, se c'è, sta nella nota dell'autore
-    if not parole: return [], dict(libro=libro, motivo='non finito: manca la riga MB21')
     noto = next((t for t in temi_capitoli if chiave(t) == chiave(libro)), None)
+    if not parole:
+        return [], dict(libro=libro, autore=autore, gia_nel_database=noto, motivo='non finito: manca la riga MB21 in fondo' if parole is None else 'riga MB21 senza parole conosciute')
     if noto is None: return [], dict(libro=libro, motivo='da approvare', parole=parole, capitoli=capitoli_visti(pezzi))
     approvati = {chiave(k): (k, v) for k, v in temi_capitoli[noto].items() if v}
-    righe, trovati, senza = [], set(), []
+    righe, trovati = [], set()
+    # un punto o una Parte possono avere lo stesso titolo di un capitolo: vale quello al livello dei capitoli
+    posti = [(chiave(pul(t.group(2))), t.group(1)) for p in pezzi for t in TITOLO.finditer(p) if chiave(pul(t.group(2))) in approvati]
+    livelli = [l for _, l in posti]
+    liv = max(set(livelli), key=lambda l: (livelli.count(l), l in '23', l == '2')) if livelli else '2'   # a pari conto, h2 poi h3
+    al_livello = {nome for nome, l in posti if l == liv}
     for pezzo in pezzi:
         titoli, fino = list(TITOLO.finditer(pezzo)), 0
         for k, t in enumerate(titoli):
             nome = chiave(pul(t.group(2)))
-            if t.start() < fino or nome not in approvati: continue
+            if t.start() < fino or nome not in approvati or (nome in al_livello and t.group(1) != liv): continue
             fino, cap = _capitolo(pezzo, titoli, k)
             titolo_cap, temi = approvati[nome]
             assert all(x in PAROLE for x in temi), (libro, titolo_cap, temi)
-            if not corto(cap): senza.append(titolo_cap); continue
+            if not corto(cap): continue
             trovati.add(nome)
             righe.append(dict(id=f"{n['id']}#{1001 + len(righe)}", guid=n['id'], tipo='libro', oratore=autore, titolo=noto, capitolo=titolo_cap, bsm=None,
                               temi=temi, plat=corto(cap), plat_intero=intero(cap), aggiornata_il=n['updated']))
     mancano = [approvati[k][0] for k in approvati if k not in trovati]
-    if mancano: return [], dict(libro=libro, motivo='capitoli che mancano o senza PLAT', capitoli=mancano)
+    if mancano: return [], dict(libro=libro, autore=autore, gia_nel_database=noto, motivo='capitoli che mancano o senza PLAT', capitoli=mancano)
     return righe, None
 
 # Niente doppioni: un libro che c'è nella nota del libro (id «…#1001» e seguenti) spegne le righe dello stesso libro prese dalla nota dell'autore.
@@ -195,22 +207,30 @@ UNA_VOLTA = ("update public.n21_plat a set attivo = false where a.attivo and a.t
 def main(cartella, file_temi, uscita, parziale=None):
     temi_capitoli = json.load(open(file_temi, encoding='utf-8'))
     righe, guid_cambiati, in_attesa = [], [], []
-    for f in sorted(Path(cartella).glob('*.json')):
-        n = json.load(open(f, encoding='utf-8'))
+    note = [json.load(open(f, encoding='utf-8')) for f in sorted(Path(cartella).glob('*.json'))]
+    di_libro = lambda n: isinstance(n, dict) and not n['title'].startswith('[PLAT]') and nota_di_libro(n)
+    for n in sorted(note, key=lambda n: not di_libro(n)):   # prima le note dei libri: le note per autore devono sapere quali libri aspettano
         if isinstance(n, list):   # righe già pronte (per le note che il collegamento a Evernote mostra senza salvarle in un file)
             for r in n: assert all(t in PAROLE for t in r['temi']), (r['id'], r['temi'])
             righe += n
             continue
-        if not n['title'].startswith('[PLAT]') and nota_di_libro(n):
+        if di_libro(n):
             nuove, motivo = libro_nuovo(n, temi_capitoli)
             if motivo: in_attesa.append(motivo)
             if nuove: guid_cambiati.append(n['id']); righe += nuove   # se non è pronto, le righe che ci sono restano come sono
             continue
+        if n['title'].startswith('[PLAT]'):
+            dentro = {r['titolo'] for r in libri(n, temi_capitoli)}
+            tolti = [a['libro'] for a in in_attesa if a.get('gia_nel_database') and a['gia_nel_database'] not in dentro and n['title'] == '[PLAT] ' + a['autore']]
+            if tolti:   # il libro è già stato tolto da qui ma la sua nota non è pronta: la nota dell'autore si rilegge quando lo sarà, così non sparisce
+                in_attesa.append(dict(libro=n['title'], motivo='rimandata: aspetta ' + ', '.join(tolti))); continue
         guid_cambiati.append(n['id'])
         righe += libri(n, temi_capitoli) if n['title'].startswith('[PLAT]') else [r for r in [traccia(n)] if r]
     vuote = [r for r in righe if not r['plat'] or not r['temi']]
     if parziale is None:
         assert not vuote, 'righe senza PLAT o senza temi: ' + ', '.join(r['id'] for r in vuote)
+        fermi = [a['libro'] for a in in_attesa if a.get('gia_nel_database')]
+        assert not fermi, 'libri già nel database ma non pronti, non spengo tutto: ' + ', '.join(fermi)
         sql = ['begin;', 'update public.n21_plat set attivo = false;']
     else:
         tutti = [g.strip() for g in Path(parziale).read_text(encoding='utf-8').split() if g.strip()]
