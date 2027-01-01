@@ -147,7 +147,7 @@ prova('Al caricamento subito la testata v5 con «…», mai il titolo vecchio', 
 
 prova('Nota 186: sotto la ricerca «Mappa caricata il … alle …», dall\'ora del caricamento già letta con i volumi (nessuna lettura in più)', () => {
   const W = mondo();
-  W.ctx.MP.volumi = W.ctx.MP.volumi.map(v => ({ ...v, aggiornato_il: '2026-11-02T20:40:12.474+00:00' }));
+  W.ctx.MP.volumi = W.ctx.MP.volumi.map(v => ({ ...v, aggiornato_il: `${new Date().getFullYear()}-11-02T20:40:12.474+00:00` }));
   W.ctx.disegna();
   const h = W.app.innerHTML;
   assert.match(h, /id="mp-cerca"[^>]*><div class="mp-caricata">Mappa caricata il 2 novembre alle 21:40<\/div>/);   // ora di Roma
