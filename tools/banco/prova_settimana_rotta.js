@@ -39,13 +39,13 @@ prova('nuovi iscritti: un passo solo, in ordine; le date sono un\'indicazione e 
   const v = D.daSeguire(SETT({ nuovi: [nuovo(1, { lista: true, piano: true })] }), OGGI);
   assert.match(v.at(-1).perche, /^Nel team da 12 giorni\. Secondo ordine: non ancora noto\.$/); assert.equal(v.at(-1).proponi, false);
 });
-prova('rinnovi: la frase dice il perché; dopo la scadenza non si dà per scaduto quello che il file non può sapere', () => {
+prova('rinnovi: la frase dice il perché; passata la scadenza escono da «Da seguire» e dalla card in alto (Ignazio 1/1/2027)', () => {
   const f = (g, x, oggi = OGGI) => D.fraseRinnovo(rinnovo(1, { giorni: g, ...x }), oggi);
   assert.equal(f(6), 'Il rinnovo scade tra 6 giorni.'); assert.equal(f(1), 'Il rinnovo scade domani.'); assert.equal(f(0), 'Il rinnovo scade oggi.');
   assert.equal(f(6, { ordinato: true }), 'Il rinnovo scade tra 6 giorni. Quest\'anno ha ordinato.');
-  assert.equal(f(-4, { ordinato: true, file: '2026-12-27' }, '2027-01-04'), 'Il rinnovo scadeva il 31 dicembre, dal file Amway del 27 dicembre. Nel 2026 ha ordinato.');
   assert.equal(f(29, { ordinato: true, scade: '2027-01-15' }, '2026-12-17'), 'Il rinnovo scade tra 29 giorni. Quest\'anno ha ordinato.');   // l'anno è quello prima della scadenza
-  assert.equal(f(-4, { file: '2027-01-03' }, '2027-01-04'), 'Il rinnovo è scaduto il 31 dicembre.');
+  const v = D.daSeguire(SETT({ rinnovi: [rinnovo(2, { giorni: 0 }), rinnovo(3, { giorni: -1 })] }), OGGI); assert.deepEqual(v.map(x => x.partner_id), ['P1', 'P2']);
+  assert.deepEqual(D.daSeguire(SETT({ nuovi: [], rinnovi: [rinnovo(3, { giorni: -1, ordinato: true })] }), '2027-01-01'), []);
 });
 prova('l\'ordine: nuovi, rinnovi, in fondo chi ha già un contatto questa settimana; si propone solo chi ha la scheda', () => {
   const v = D.daSeguire(SETT({ rinnovi: [rinnovo(2, { sentito_il: '2026-12-14' }), rinnovo(3, { sentito_il: '2026-12-13' }), rinnovo(5, { contatto_id: null })] }), OGGI);
@@ -105,6 +105,30 @@ prova('la prossima mossa resta una: prima ciò che è da chiudere, poi «Da segu
   for (let i = 0; i < 3; i++) W.app.clic('[data-rt-salta]', 1);
   assert.match(W.testo(), /Sentire Persona A/); assert.doesNotMatch(JSON.stringify(W.memoria), /Finto|Persona/i);
   const P = await mondo({ stato: { contatti_al_giorno: 0 }, coda: [] }); assert.match(P.testo(), /Sei in pausa/);
+});
+prova('finiti i rinnovi, in alto passano i clienti della settimana col loro motivo; prima i nuovi iscritti, dopo i contatti normali', async () => {
+  const scaduti = [rinnovo(2, { giorni: -1 }), rinnovo(3, { giorni: -1 })], cl = [{ contatto_id: 'k1', nome: 'Finta Uno', telefono: '+390000000001', sotto: 'Ha solo Home: possibile un secondo prodotto.' }, { contatto_id: 'k2', nome: 'Finta Due', telefono: null, sotto: '' }];
+  const con = async o => { const W = await mondo(o); W.ctx.ST7.clienti = cl; W.ctx.disegnaOggiV5(); return W; };
+  const W = await con({ sett: SETT({ nuovi: [], rinnovi: scaduti }) });
+  for (const k of ['piani', 'contatti', 'iscritti', 'punti']) { W.app.clic(`[data-rt-meta="${k}"]`); assert.match(W.testo(), /Chi sentire adesso Sentire Finta Uno › Da sentire questa settimana\. Ha solo Home: possibile un secondo prodotto\. \[telefonate\]Chiama/); }
+  assert.doesNotMatch(W.testo(), /Da seguire|rinnovo|Finto/);
+  W.app.clic('[data-rt-salta]', 1); assert.match(W.testo(), /Sentire Finta Due › Da sentire questa settimana\. Apri la scheda/); W.app.clic('[data-rt-salta]', 1); assert.match(W.testo(), /Sentire Persona A/);
+  const N = await con({ sett: SETT({ rinnovi: scaduti }) }); assert.match(N.testo(), /Chi sentire adesso Sentire Uno Finto1/); assert.doesNotMatch(N.testo(), /Da seguire/);
+  N.app.clic('[data-rt-salta]', 1); assert.match(N.testo(), /Sentire Finta Uno/); assert.match(N.testo(), /Da seguire I nuovi iscritti dei primi 30 giorni Uno Finto1/);
+  assert.match((await con({ sett: SETT({ nuovi: [], rinnovi: [] }), coda: [riga('H', 'Prospect', { richiamo: '17:00' })] })).testo(), /Chi sentire adesso Richiamare Persona H/);
+});
+prova('i clienti per la card: telefono dalla scheda, fuori chi ha già un tentativo di questa settimana; a obiettivo raggiunto nessuna lettura', async () => {
+  const W = await mondo(), chieste = [], q = (t, data) => { const c = {}; for (const k of ['select', 'in', 'eq', 'not', 'gte']) c[k] = (...a) => (chieste.push([t, k, ...a]), c); return Object.assign(c, { data, error: null }); };
+  W.ctx.supa.from = t => q(t, t === 'contatti' ? [{ id: 'k1', telefono: '+390000000001' }, { id: 'k2', telefono: '+390000000002' }] : [{ contatto_id: 'k2' }]);
+  W.ctx.supa.rpc = () => q('rpc', { voci: ['k1', 'k2'].map(id => ({ contatto_id: id, nome: 'Finta ' + id, motivo: 'linea', cosa: 'Home' })) }); W.ctx.dbq = async (_, r) => r;
+  W.ctx.ST7.clienti = [{ contatto_id: 'k9' }]; await W.ctx.stCaricaClienti('io'); assert.deepEqual([chieste, piano(W.ctx.ST7.clienti)], [[], []]);   // 7 su 5: già fatto, e in alto non resta nessuno
+  W.ctx.ST7.dati.conti.clienti = 1; await W.ctx.stCaricaClienti('io');
+  assert.deepEqual(piano(W.ctx.ST7.clienti), [{ contatto_id: 'k1', nome: 'Finta k1', telefono: '+390000000001', sotto: 'Ha solo Home: possibile un secondo prodotto.' }]);
+  // «Togli» a foglio già chiuso, con la rilettura che non riesce: la persona sparisce comunque dalla card
+  const b = { dataset: { stVia: 'togli', chi: 'k1' } }, box = { querySelectorAll: q0 => (q0 === '[data-st-via]' ? [b] : []) }; let letti = 0;
+  Object.assign(W.ctx, { dbqAvvisa: async () => ({ error: null }) }); W.ctx.supa.from = () => ({ upsert: () => ({}) }); W.ctx.supa.rpc = () => { letti++; throw new Error('rete'); };
+  W.ctx.stCollegaProposti({ isConnected: false, querySelector: () => box }, 'io'); await b.onclick(); assert.deepEqual(piano(W.ctx.ST7.clienti), []); assert.equal(letti, 1); assert.doesNotMatch(W.testo(), /Finta k1/);
+  assert.ok(chieste.some(x => x.join() === 'azioni,eq,user_id,io') && chieste.some(x => x.join() === 'azioni,gte,esito_il,2026-12-14'));
 });
 prova('una telefonata fissata per oggi a un\'ora viene prima di «Da seguire» e dei contatti normali; senza orario, o rimasta da ieri, no', async () => {
   const tel = x => ({ id: 'T', contatto_id: 'cT', contatti: { nome: 'Finta Telefonata', categoria: 'Prospect' }, modalita: 'Telefonata', inizio: '2026-12-18T12:30:00Z', giorno: OGGI, ritardo: 0, senza_ora: false, ...x });

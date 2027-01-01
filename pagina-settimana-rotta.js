@@ -2,7 +2,7 @@
 // giorni» e «Da seguire» (nuovi iscritti e rinnovi). La vede chi ha i suoi obiettivi della settimana (tabella obiettivi_settimana);
 // per gli altri Oggi resta com'era. Una lettura sola, rotta_settimana() (migrazione 20261228203626): niente si scrive a mano, tranne i quattro obiettivi.
 // Parole e ordine sono in dashboard.js (traguardo, righeSettimana, daSeguire), lo stile in index.html. Si carica dopo pagina-rotta.js: solo definizioni.
-const ST7 = { di: null, giorno: null, dati: null, letta: false, primo: null, vendite: null, promo: null, consegne: null, riepilogo: null, prima: null };
+const ST7 = { di: null, giorno: null, dati: null, letta: false, primo: null, vendite: null, promo: null, consegne: null, riepilogo: null, prima: null, clienti: [] };
 // Chi ha gli obiettivi si ricorda qui (solo il codice), così senza rete la pagina dice che la settimana ora non si legge e non torna a quella di prima
 const CHIAVE_SETTIMANA = 'mb21_settimana';
 async function caricaSettimana(oggi) {
@@ -12,8 +12,8 @@ async function caricaSettimana(oggi) {
   try { r = await dbq('Oggi: la settimana', supa.rpc('rotta_settimana', { p_utente: di, p_giorno: oggi })); } catch (e) { /* senza rete */ }
   if (visto().id !== di) return;   // intanto si è scelto un altro partner
   const letta = !r.error && !!r.data, dati = letta && r.data.obiettivi ? r.data : null;
-  Object.assign(ST7, { di, giorno: oggi, letta, dati, vendite: null, promo: null, consegne: null, riepilogo: null, prima: null });
-  await Promise.all([stCaricaVendite(di, oggi), stCaricaPromo(di), typeof caricaTecnica === 'function' ? caricaTecnica(di, letta, !!dati) : null]);   // la tecnica della settimana (pagina-tecnica.js): si legge solo per chi ha gli obiettivi
+  Object.assign(ST7, { di, giorno: oggi, letta, dati, vendite: null, promo: null, consegne: null, riepilogo: null, prima: null, clienti: [] });
+  await Promise.all([stCaricaVendite(di, oggi), stCaricaPromo(di), stCaricaClienti(di), typeof caricaTecnica === 'function' ? caricaTecnica(di, letta, !!dati) : null]);   // la tecnica della settimana (pagina-tecnica.js): si legge solo per chi ha gli obiettivi
   if (!letta || guardoAltri() || visto().id !== di) return;   // intanto si è tornati a sé: sul dispositivo resta solo il proprio
   try { if (dati) localStorage.setItem(CHIAVE_SETTIMANA, di); else if (localStorage.getItem(CHIAVE_SETTIMANA) === di) localStorage.removeItem(CHIAVE_SETTIMANA); } catch (e) { /* vale finché l'app è aperta */ }
 }
@@ -295,6 +295,24 @@ const stProssime = di => dbq('La settimana: clienti da sentire', supa.from('azio
   .eq('tipo_azione', 'Contatto').eq('modalita', 'Telefonata').not('completata', 'is', true).or('esito.is.null,esito.eq.Riordino').gte('inizio', MB21Agenda.isoDaRoma(MB21Agenda.spostaGiorno(ST.oggi, 1), '00:00')).order('inizio').limit(500));
 // I 5 della settimana (piano vendite, 28/12/2026): li sceglie clienti_settimana() nel database, con il motivo. Tolti o rimandati stanno in clienti_da_parte
 const stProposti = di => dbq('La settimana: i clienti proposti', supa.rpc('clienti_settimana', { p_utente: di }));
+// Gli stessi 5 per la card in alto (Ignazio 1/1/2027: «passare allo step successivo»), col telefono; fuori chi ha già un tentativo segnato questa settimana, anche a vuoto
+// `letti` = la risposta di stProposti, se c'è già
+async function stCaricaClienti(di, letti) {
+  if (!ST7.dati || ST7.di !== di) return;
+  const { obiettivi, conti, da } = ST7.dati, oggi = ST7.giorno;
+  if (conti.clienti >= Math.min(5, obiettivi.clienti)) { ST7.clienti = []; return; }
+  try {
+    const r = letti ? { data: letti } : await stProposti(di);
+    if (r.error || !r.data) return;
+    const voci = MB21Dashboard.clientiProposti(r.data.voci, { quanti: obiettivi.clienti, sentiti: conti.clienti, oggi }), chi = voci.map(x => x.contatto);
+    if (!chi.length) { if (ST7.di === di) ST7.clienti = []; return; }
+    const [c, z] = await Promise.all([dbq('Oggi: i telefoni dei clienti', supa.from('contatti').select('id, telefono').in('id', chi)),
+      dbq('Oggi: clienti già provati', supa.from('azioni').select('contatto_id').eq('user_id', di).in('contatto_id', chi).eq('tipo_azione', 'Contatto').not('esito', 'is', null).gte('esito_il', da))]);
+    if (ST7.di !== di || c.error || z.error || !Array.isArray(c.data) || !Array.isArray(z.data)) return;
+    ST7.clienti = voci.filter(x => !z.data.some(a => a.contatto_id === x.contatto)).map(x => ({ contatto_id: x.contatto, nome: x.nome, telefono: (c.data.find(t => t.id === x.contatto) || {}).telefono || null, sotto: x.sotto }));
+  } catch (e) { /* senza rete */ }
+}
+const stRidisegna = di => { if (ST7.di === di && ST.tab === 'oggi' && LV.vista === 'home') disegnaOggi(); };
 const ST_DA_PARTE = {   // [tasto, fino a quando, cosa si legge dopo]
   altro: ['Un altro', () => MB21Agenda.spostaGiorno(ST7.dati.a, 1), 'torna dalla prossima settimana'],
   avanti: ['Più avanti', () => MB21Agenda.spostaGiorno(ST.oggi, 30), 'torna tra 30 giorni'],
@@ -320,10 +338,12 @@ function stCollegaProposti(velo, di) {
       : t.upsert({ user_id: di, contatto_id: chi, fino: ST_DA_PARTE[k][1](), creato_il: new Date().toISOString() }, { onConflict: 'user_id,contatto_id' }));
     if (error) { tasti.forEach(x => { x.disabled = false; }); return; }
     mostraToast(k === 'rimetti' ? 'Rimesso tra i clienti da proporre' : `Fatto: ${ST_DA_PARTE[k][2]}`);
+    if (k !== 'rimetti' && ST7.di === di) { ST7.clienti = ST7.clienti.filter(x => x.contatto_id !== chi); stRidisegna(di); }   // via subito anche dalla card in alto, pure a foglio chiuso o senza rete
     let p = null;
     try { const r = await stProposti(di); if (!r.error) p = r.data; } catch (e) { /* senza rete */ }
-    if (!velo.isConnected || ST7.di !== di) return;
-    box.innerHTML = stPropostiHtml(p); stCollegaProposti(velo, di);
+    if (ST7.di !== di) return;
+    if (velo.isConnected) { box.innerHTML = stPropostiHtml(p); stCollegaProposti(velo, di); }
+    if (p) { await stCaricaClienti(di, p); stRidisegna(di); }
   }; });
 }
 async function stFoglioRiga(k) {
@@ -389,6 +409,7 @@ function stFoglioObiettivi() {
     velo.remove();
     if (ST7.di === di && ST7.dati) ST7.dati.obiettivi = nuovi;
     if (ST.tab === 'oggi' && LV.vista === 'home') disegnaOggi();
+    await stCaricaClienti(di); stRidisegna(di);   // quanti clienti in alto dipende dall'obiettivo
   };
 }
 
@@ -396,7 +417,7 @@ function stFoglioObiettivi() {
 const stVoci = () => (stStato() === 'si' ? MB21Dashboard.daSeguire(ST7.dati, ST.oggi) : []);
 const stNome = x => MB21Mappa.nomeLeggibile(x.nome);
 // Chi sta in alto (Ignazio 28/12/2026: finché c'è qualcuno da seguire non esce un contatto fermo da anni). Prima ciò che ha un'ora: conferme, «Richiamare»
-// di oggi e telefonate fissate per oggi; la persona scelta il giorno prima (stFoglioPrima); poi le persone di «Da seguire», nello stesso ordine del riquadro; poi il resto dell'elenco di oggi
+// di oggi e telefonate fissate per oggi; la persona scelta il giorno prima (stFoglioPrima); poi le persone di «Da seguire», nello stesso ordine del riquadro; poi i 5 clienti della settimana (ST7.clienti); poi il resto dell'elenco di oggi
 const stAllOra = r => r.motivo === 'conf' || !!(r.dato && (r.dato.richiamo || (r.motivo === 'scelta' && !r.dato.senza_ora && !r.dato.ritardo)));
 function stElenco(e, via) {
   const ore = (e.gruppi || []).flatMap(g => g.righe).filter(r => stAllOra(r) && !via.includes(MB21Dashboard.chiaveRiga(r)));
@@ -409,14 +430,14 @@ function stProposta(e, via) {
   if ((ST.stato || {}).contatti_al_giorno === 0 || righe.some(r => stAllOra(r) && !via.includes(chiave(r)))) return null;
   const riga = x => righe.find(r => r.contatto_id === x.contatto_id), sua = x => (riga(x) ? chiave(riga(x)) : `seg|${x.contatto_id}`);
   const libera = v => !via.includes(`seg|${v.contatto_id}`) && !via.includes(sua(v)), pv = ST7.prima && ST7.prima.giorno === ST.oggi ? ST7.prima : null, prima = pv && libera(pv);
-  const x = prima ? pv : stVoci().find(v => v.proponi && libera(v));
+  const seguire = prima ? null : stVoci().find(v => v.proponi && libera(v)), cliente = prima || seguire ? null : ST7.clienti.find(libera), x = prima ? pv : seguire || cliente;
   if (!x) return null;
   ST7.primo = x.contatto_id;
   const tel = numeroDaChiamare(x.telefono);
-  return { chiave: sua(x), prepara: x.contatto_id, titolo: `Sentire ${prima ? x.nome : stNome(x)}`, perche: prima ? `La prima vendita da seguire, scelta ieri. ${x.sotto}`.trim() : x.perche, si: tel ? { testo: 'Chiama', tel } : { testo: 'Apri la scheda', go: 'persona' } };
+  return { chiave: sua(x), prepara: x.contatto_id, titolo: `Sentire ${seguire ? stNome(x) : x.nome}`, perche: prima ? `La prima vendita da seguire, scelta ieri. ${x.sotto}`.trim() : cliente ? `Da sentire questa settimana. ${x.sotto}`.trim() : x.perche, si: tel ? { testo: 'Chiama', tel } : { testo: 'Apri la scheda', go: 'persona' } };
 }
 function stSpiega() {
-  const nuovi = (ST7.dati.nuovi || []).length, rinnovi = (ST7.dati.rinnovi || []).length;
+  const nuovi = (ST7.dati.nuovi || []).length, rinnovi = (ST7.dati.rinnovi || []).filter(x => x.giorni >= 0).length;
   return nuovi && rinnovi ? 'Nuovi iscritti e partner con il rinnovo in scadenza' : nuovi ? 'I nuovi iscritti dei primi 30 giorni' : 'Partner con il rinnovo in scadenza';
 }
 // Al massimo tre, senza chi è già in primo piano; nessuno = niente riquadro
