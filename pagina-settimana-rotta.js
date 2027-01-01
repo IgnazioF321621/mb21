@@ -296,12 +296,13 @@ const stProssime = di => dbq('La settimana: clienti da sentire', supa.from('azio
 // I 5 della settimana (piano vendite, 28/12/2026): li sceglie clienti_settimana() nel database, con il motivo. Tolti o rimandati stanno in clienti_da_parte
 const stProposti = di => dbq('La settimana: i clienti proposti', supa.rpc('clienti_settimana', { p_utente: di }));
 // Gli stessi 5 per la card in alto (Ignazio 1/1/2027: «passare allo step successivo»), col telefono; fuori chi ha già un tentativo segnato questa settimana, anche a vuoto
-async function stCaricaClienti(di) {
-  if (!ST7.dati) return;
+// `letti` = la risposta di stProposti, se c'è già
+async function stCaricaClienti(di, letti) {
+  if (!ST7.dati || ST7.di !== di) return;
   const { obiettivi, conti, da } = ST7.dati, oggi = ST7.giorno;
-  if (conti.clienti >= Math.min(5, obiettivi.clienti)) return;
+  if (conti.clienti >= Math.min(5, obiettivi.clienti)) { ST7.clienti = []; return; }
   try {
-    const r = await stProposti(di);
+    const r = letti ? { data: letti } : await stProposti(di);
     if (r.error || !r.data) return;
     const voci = MB21Dashboard.clientiProposti(r.data.voci, { quanti: obiettivi.clienti, sentiti: conti.clienti, oggi }), chi = voci.map(x => x.contatto);
     if (!chi.length) { if (ST7.di === di) ST7.clienti = []; return; }
@@ -311,6 +312,7 @@ async function stCaricaClienti(di) {
     ST7.clienti = voci.filter(x => !z.data.some(a => a.contatto_id === x.contatto)).map(x => ({ contatto_id: x.contatto, nome: x.nome, telefono: (c.data.find(t => t.id === x.contatto) || {}).telefono || null, sotto: x.sotto }));
   } catch (e) { /* senza rete */ }
 }
+const stRidisegna = di => { if (ST7.di === di && ST.tab === 'oggi' && LV.vista === 'home') disegnaOggi(); };
 const ST_DA_PARTE = {   // [tasto, fino a quando, cosa si legge dopo]
   altro: ['Un altro', () => MB21Agenda.spostaGiorno(ST7.dati.a, 1), 'torna dalla prossima settimana'],
   avanti: ['Più avanti', () => MB21Agenda.spostaGiorno(ST.oggi, 30), 'torna tra 30 giorni'],
@@ -336,12 +338,12 @@ function stCollegaProposti(velo, di) {
       : t.upsert({ user_id: di, contatto_id: chi, fino: ST_DA_PARTE[k][1](), creato_il: new Date().toISOString() }, { onConflict: 'user_id,contatto_id' }));
     if (error) { tasti.forEach(x => { x.disabled = false; }); return; }
     mostraToast(k === 'rimetti' ? 'Rimesso tra i clienti da proporre' : `Fatto: ${ST_DA_PARTE[k][2]}`);
+    if (k !== 'rimetti' && ST7.di === di) { ST7.clienti = ST7.clienti.filter(x => x.contatto_id !== chi); stRidisegna(di); }   // via subito anche dalla card in alto, pure a foglio chiuso o senza rete
     let p = null;
     try { const r = await stProposti(di); if (!r.error) p = r.data; } catch (e) { /* senza rete */ }
-    if (!velo.isConnected || ST7.di !== di) return;
-    box.innerHTML = stPropostiHtml(p); stCollegaProposti(velo, di);
-    await stCaricaClienti(di);   // la card in alto segue la scelta
-    if (ST7.di === di && ST.tab === 'oggi' && LV.vista === 'home') disegnaOggi();
+    if (ST7.di !== di) return;
+    if (velo.isConnected) { box.innerHTML = stPropostiHtml(p); stCollegaProposti(velo, di); }
+    if (p) { await stCaricaClienti(di, p); stRidisegna(di); }
   }; });
 }
 async function stFoglioRiga(k) {
@@ -407,6 +409,7 @@ function stFoglioObiettivi() {
     velo.remove();
     if (ST7.di === di && ST7.dati) ST7.dati.obiettivi = nuovi;
     if (ST.tab === 'oggi' && LV.vista === 'home') disegnaOggi();
+    await stCaricaClienti(di); stRidisegna(di);   // quanti clienti in alto dipende dall'obiettivo
   };
 }
 

@@ -121,9 +121,13 @@ prova('i clienti per la card: telefono dalla scheda, fuori chi ha già un tentat
   const W = await mondo(), chieste = [], q = (t, data) => { const c = {}; for (const k of ['select', 'in', 'eq', 'not', 'gte']) c[k] = (...a) => (chieste.push([t, k, ...a]), c); return Object.assign(c, { data, error: null }); };
   W.ctx.supa.from = t => q(t, t === 'contatti' ? [{ id: 'k1', telefono: '+390000000001' }, { id: 'k2', telefono: '+390000000002' }] : [{ contatto_id: 'k2' }]);
   W.ctx.supa.rpc = () => q('rpc', { voci: ['k1', 'k2'].map(id => ({ contatto_id: id, nome: 'Finta ' + id, motivo: 'linea', cosa: 'Home' })) }); W.ctx.dbq = async (_, r) => r;
-  await W.ctx.stCaricaClienti('io'); assert.deepEqual(chieste, []);   // 7 su 5: già fatto
+  W.ctx.ST7.clienti = [{ contatto_id: 'k9' }]; await W.ctx.stCaricaClienti('io'); assert.deepEqual([chieste, piano(W.ctx.ST7.clienti)], [[], []]);   // 7 su 5: già fatto, e in alto non resta nessuno
   W.ctx.ST7.dati.conti.clienti = 1; await W.ctx.stCaricaClienti('io');
   assert.deepEqual(piano(W.ctx.ST7.clienti), [{ contatto_id: 'k1', nome: 'Finta k1', telefono: '+390000000001', sotto: 'Ha solo Home: possibile un secondo prodotto.' }]);
+  // «Togli» a foglio già chiuso, con la rilettura che non riesce: la persona sparisce comunque dalla card
+  const b = { dataset: { stVia: 'togli', chi: 'k1' } }, box = { querySelectorAll: q0 => (q0 === '[data-st-via]' ? [b] : []) }; let letti = 0;
+  Object.assign(W.ctx, { dbqAvvisa: async () => ({ error: null }) }); W.ctx.supa.from = () => ({ upsert: () => ({}) }); W.ctx.supa.rpc = () => { letti++; throw new Error('rete'); };
+  W.ctx.stCollegaProposti({ isConnected: false, querySelector: () => box }, 'io'); await b.onclick(); assert.deepEqual(piano(W.ctx.ST7.clienti), []); assert.equal(letti, 1); assert.doesNotMatch(W.testo(), /Finta k1/);
   assert.ok(chieste.some(x => x.join() === 'azioni,eq,user_id,io') && chieste.some(x => x.join() === 'azioni,gte,esito_il,2026-12-14'));
 });
 prova('una telefonata fissata per oggi a un\'ora viene prima di «Da seguire» e dei contatti normali; senza orario, o rimasta da ieri, no', async () => {
