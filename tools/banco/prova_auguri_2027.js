@@ -27,10 +27,10 @@ prova('SMS, WhatsApp e Telegram: lo stesso messaggio col nome di battesimo, senz
     for (const n of ['SMS', 'WhatsApp', 'Telegram']) assert.ok(F.auUnoHtml(r(1, 'Nora Bellini')).includes(`<span>${n}</span>`)); }
   assert.ok(mondo().auTesto(' Nora  Bellini').startsWith('Buon 2027, Nora! ')); assert.ok(mondo().auTesto(null).startsWith('Buon 2027! ')); assert.ok(!/https?:/.test(mondo().auTesto('Nora')));
 });
-prova('le persone: in ordine alfabetico, solo le proprie, senza archiviati e con un numero; cercando esce anche chi non ce l\'ha, coi tasti spenti', () => {
+prova('le persone: in ordine alfabetico, solo le proprie, archiviati compresi e con un numero; cercando esce anche chi non ce l\'ha, coi tasti spenti', () => {
   const F = mondo(), righe = [r(1, 'Zeno Alti'), r(2, 'àlba Corti', { categoria: 'Cliente' }), r(3, 'Bruno Senza', { telefono: null }), r(4, 'Carla Via', { categoria: 'Archiviato' }), r(5, 'Dario Suo', { user_id: 'due' })];
   const nomi = o => [...F.auPersone(righe, { testo: '', chi: 'lista', utenteId: 'io', codici: null, ...o })].map(x => x.id);
-  assert.deepEqual(nomi(), [2, 1]); assert.deepEqual(nomi({ chi: 'clienti' }), [2]); assert.deepEqual(nomi({ testo: 'bruno' }), [3]); assert.deepEqual(nomi({ testo: 'carla' }), []);
+  assert.deepEqual(nomi(), [2, 4, 1]); assert.deepEqual(nomi({ chi: 'archiviati' }), [4]); assert.deepEqual(nomi({ chi: 'clienti' }), [2]); assert.deepEqual(nomi({ testo: 'bruno' }), [3]); assert.deepEqual(nomi({ testo: 'carla' }), [4]);
   assert.equal((F.auUnoHtml(righe[2]).match(/ spento"/g) || []).length, 3);
   assert.match(F.auUnoHtml(righe[0], true), /au-uno scritto.*✓ Chat già aperta/s);
 });
