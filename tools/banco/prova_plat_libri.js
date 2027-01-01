@@ -8,14 +8,15 @@ let ok = 0;
 const prova = (nome, fn) => { try { fn(); ok++; console.log('OK  ' + nome); } catch (e) { console.error('NO  ' + nome); console.error(e); process.exit(1); } };
 
 // lo script vero, come lo lancia la routine: note → { sql, conti }
-function carica(note, temi, tutti) {
+function carica(note, temi, tutti, attivi = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'provalibri-'));
   try {
     fs.mkdirSync(path.join(dir, 'note'));
     note.forEach((n, i) => fs.writeFileSync(path.join(dir, `note/${i}.json`), JSON.stringify({ updated: '2027-01-02T10:00:00Z', ...n })));
     fs.writeFileSync(path.join(dir, 't.json'), JSON.stringify(temi)); fs.writeFileSync(path.join(dir, 'g.txt'), (tutti || note.map(n => n.id)).join('\n'));
+    fs.writeFileSync(path.join(dir, 'a.json'), JSON.stringify(attivi));
     const out = execFileSync('python3', ['-I', path.join(radice, 'tools/plat/plat_sql.py'), path.join(dir, 'note'), path.join(dir, 't.json'), path.join(dir, 'o.sql'),
-      '--parziale', path.join(dir, 'g.txt')], { encoding: 'utf8' });
+      '--parziale', path.join(dir, 'g.txt'), '--libri', path.join(dir, 'a.json')], { encoding: 'utf8' });
     const sql = fs.readFileSync(path.join(dir, 'o.sql'), 'utf8');
     return { sql, conti: JSON.parse(out.trim().split('\n').at(-1)), id: [...sql.matchAll(/values \('([^']+)'/g)].map(m => m[1]) };
   } finally { fs.rmSync(dir, { recursive: true }); }
@@ -104,9 +105,14 @@ prova('Bonus Book in h1 coi punti in h3; un punto e una Parte con lo stesso tito
 prova('Libro tolto dalla nota dell\'autore mentre la sua nota non è finita: la nota dell\'autore aspetta, niente si spegne', () => {
   const t = { ...TEMI, 'Altro libro': { 'Capitolo A': ['Tempo'] } };
   const autore = nota('<en-note>' + h(1, '[BSM] Autore Finto - Altro libro [IF]') + capPlat(2, 'Capitolo A', 'A') + '</en-note>', '[PLAT] Autore Finto', 'autore1');
-  const r = carica([autore, nota(libro(PIENO, DUE, ''))], t);
-  assert.deepEqual(r.id, []); assert.ok(!spegne(r.sql, 'autore1')); assert.match(r.conti.libri_in_attesa[1].motivo, /rimandata: aspetta Libro finto/);
-  assert.deepEqual(carica([autore, nota(libro(PIENO, DUE))], t).id, ['libro1#1001', 'libro1#1002', 'autore1#1']);
+  const attivi = { autore1: ['Altro libro', 'Libro finto'] };
+  for (const note of [[autore], [autore, nota(libro(PIENO, DUE, ''))]]) {   // la routine non scarica nemmeno la nota non finita
+    const r = carica(note, t, ['autore1', 'libro1'], attivi);
+    assert.deepEqual(r.id, []); assert.ok(!spegne(r.sql, 'autore1')); assert.match(r.conti.libri_in_attesa.at(-1).motivo, /rimandata: non trovo più Libro finto/);
+  }
+  assert.deepEqual(carica([autore, nota(libro(PIENO, DUE))], t, null, attivi).id, ['libro1#1001', 'libro1#1002', 'autore1#1']);
+  assert.deepEqual(carica([autore], t, null, { autore1: ['Altro libro'], libro1: ['Libro finto'] }).id, ['autore1#1']);   // già passato: niente da aspettare
+  assert.equal(carica([nota(libro(PIENO, DUE + '<div>cita MB21: qualcosa</div>'))], TEMI).id.length, 2);   // vale l'ultima riga MB21
 });
 
 console.log(`${ok} prove superate`);

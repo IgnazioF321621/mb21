@@ -4,10 +4,11 @@
 Nessun testo delle note sta in questo file né nel repo: le note e l'SQL prodotto restano fuori (scratchpad), e l'SQL
 lo applica la Regia al rilascio, dopo la migrazione 20261203120000_n21_plat.sql.
 
-Uso:  python3 tools/plat/plat_sql.py <cartella con le note .json> <temi_capitoli.json> <uscita.sql> [--parziale <guid_tutti.txt>]
+Uso:  python3 tools/plat/plat_sql.py <cartella con le note .json> <temi_capitoli.json> <uscita.sql> [--parziale <guid_tutti.txt> [--libri <libri_attivi.json>]]
 Con --parziale (nota Pagine 242, la routine «MB21 aggiorna materiale N21»): nella cartella ci sono solo le note nuove o cambiate; <guid_tutti.txt> ha i guid
 di TUTTE le note che ci sono ora in Evernote (uno per riga). Si spengono le righe delle note che non ci sono più e quelle delle note cambiate, poi si
 ricaricano le cambiate; le righe senza PLAT o senza temi non fermano tutto: si saltano e si elencano. Alla fine stampa una riga JSON con i conti.
+--libri: {guid della nota: [titoli dei libri accesi nel database sotto quella nota]}; serve a non perdere un libro appena tolto dalla nota dell'autore.
 (nella cartella vanno anche file .json con una lista di righe già pronte, con gli stessi campi della tabella)
 - traccia «[BSM] Oratore - Titolo [IF]»: una riga; temi dalla riga «MB21:» in fondo, categoria dalla riga «BSM:»
 - nota «[PLAT] Autore»: una riga per capitolo (h2) dei libri elencati in temi_capitoli.json
@@ -134,7 +135,7 @@ def parte_plat(c):
     plat = [t.end() for t, nome in segni if nome == 'PLAT']
     if not plat: return [], None
     ultimo = max(t.end() for t in TITOLO.finditer(c))
-    riga = next((m for m in re.finditer(r'MB21(?:\s|&nbsp;|<[^>]+>)*:(.*?)(?=</div>|</p>|<br|$)', c, re.S) if m.start() >= ultimo), None)
+    riga = next((m for m in reversed(list(re.finditer(r'MB21(?:\s|&nbsp;|<[^>]+>)*:(.*?)(?=</div>|</p>|<br|$)', c, re.S))) if m.start() >= ultimo), None)
     fine = riga.start() if riga else len(c)
     parole = [t.strip() for t in re.split('[·,]', pul(riga.group(1))) if t.strip() in PAROLE] if riga else None
     pezzi = []
@@ -175,7 +176,7 @@ def libro_nuovo(n, temi_capitoli):
     if not pezzi: return [], None   # nota ancora senza PLAT: il suo PLAT, se c'è, sta nella nota dell'autore
     noto = next((t for t in temi_capitoli if chiave(t) == chiave(libro)), None)
     if not parole:
-        return [], dict(libro=libro, autore=autore, gia_nel_database=noto, motivo='non finito: manca la riga MB21 in fondo' if parole is None else 'riga MB21 senza parole conosciute')
+        return [], dict(libro=libro, gia_nel_database=noto, motivo='non finito: manca la riga MB21 in fondo' if parole is None else 'riga MB21 senza parole conosciute')
     if noto is None: return [], dict(libro=libro, motivo='da approvare', parole=parole, capitoli=capitoli_visti(pezzi))
     approvati = {chiave(k): (k, v) for k, v in temi_capitoli[noto].items() if v}
     righe, trovati = [], set()
@@ -197,14 +198,14 @@ def libro_nuovo(n, temi_capitoli):
             righe.append(dict(id=f"{n['id']}#{1001 + len(righe)}", guid=n['id'], tipo='libro', oratore=autore, titolo=noto, capitolo=titolo_cap, bsm=None,
                               temi=temi, plat=corto(cap), plat_intero=intero(cap), aggiornata_il=n['updated']))
     mancano = [approvati[k][0] for k in approvati if k not in trovati]
-    if mancano: return [], dict(libro=libro, autore=autore, gia_nel_database=noto, motivo='capitoli che mancano o senza PLAT', capitoli=mancano)
+    if mancano: return [], dict(libro=libro, gia_nel_database=noto, motivo='capitoli che mancano o senza PLAT', capitoli=mancano)
     return righe, None
 
 # Niente doppioni: un libro che c'è nella nota del libro (id «…#1001» e seguenti) spegne le righe dello stesso libro prese dalla nota dell'autore.
 UNA_VOLTA = ("update public.n21_plat a set attivo = false where a.attivo and a.tipo = 'libro' and a.id !~ '#1[0-9]{3}$' and exists (select 1 from public.n21_plat b"
              " where b.attivo and b.tipo = 'libro' and b.id ~ '#1[0-9]{3}$' and b.titolo = a.titolo);")
 
-def main(cartella, file_temi, uscita, parziale=None):
+def main(cartella, file_temi, uscita, parziale=None, attivi=None):
     temi_capitoli = json.load(open(file_temi, encoding='utf-8'))
     righe, guid_cambiati, in_attesa = [], [], []
     note = [json.load(open(f, encoding='utf-8')) for f in sorted(Path(cartella).glob('*.json'))]
@@ -220,10 +221,11 @@ def main(cartella, file_temi, uscita, parziale=None):
             if nuove: guid_cambiati.append(n['id']); righe += nuove   # se non è pronto, le righe che ci sono restano come sono
             continue
         if n['title'].startswith('[PLAT]'):
-            dentro = {r['titolo'] for r in libri(n, temi_capitoli)}
-            tolti = [a['libro'] for a in in_attesa if a.get('gia_nel_database') and a['gia_nel_database'] not in dentro and n['title'] == '[PLAT] ' + a['autore']]
-            if tolti:   # il libro è già stato tolto da qui ma la sua nota non è pronta: la nota dell'autore si rilegge quando lo sarà, così non sparisce
-                in_attesa.append(dict(libro=n['title'], motivo='rimandata: aspetta ' + ', '.join(tolti))); continue
+            # un libro che nel database sta sotto questa nota ma qui non c'è più, e che non arriva adesso dalla nota del libro: la nota dell'autore
+            # aspetta (le sue righe restano tutte), così il libro non sparisce e i numeri degli altri capitoli non lo sovrascrivono
+            dentro = {chiave(r['titolo']) for r in libri(n, temi_capitoli) + righe}
+            tolti = [t for t in (attivi or {}).get(n['id'], []) if chiave(t) not in dentro]
+            if tolti: in_attesa.append(dict(libro=n['title'], motivo='rimandata: non trovo più ' + ', '.join(tolti))); continue
         guid_cambiati.append(n['id'])
         righe += libri(n, temi_capitoli) if n['title'].startswith('[PLAT]') else [r for r in [traccia(n)] if r]
     vuote = [r for r in righe if not r['plat'] or not r['temi']]
@@ -258,4 +260,5 @@ def main(cartella, file_temi, uscita, parziale=None):
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    main(a[0], a[1], a[2], a[a.index('--parziale') + 1] if '--parziale' in a else None)
+    dopo = lambda nome: a[a.index(nome) + 1] if nome in a else None
+    main(a[0], a[1], a[2], dopo('--parziale'), json.load(open(dopo('--libri'), encoding='utf-8')) if dopo('--libri') else None)
