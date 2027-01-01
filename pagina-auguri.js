@@ -5,7 +5,7 @@
 // indirizzo nel messaggio). La pagina 2027/ resta per i messaggi mandati prima.
 // Le chat già aperte restano segnate fino al 10 gennaio su tutti i dispositivi (segni, pagina-allinea.js: solo i codici). Solo definizioni.
 const AU = { da: '2027-01-01', a: '2027-01-10', segno: 'auguri2027|', video: '2027/buon-2027.mp4', passo: 40 };
-const AU_CHI = { lista: 'Tutti', partner: 'Partner', clienti: 'Clienti', prospect: 'Prospect', ex: 'Ex Partner/Cliente' };
+const AU_CHI = { lista: 'Tutti', partner: 'Partner', clienti: 'Clienti', prospect: 'Prospect', ex: 'Ex Partner/Cliente', archiviati: 'Archiviati' };
 const auTempo = () => ST.oggi >= AU.da && ST.oggi <= AU.a;
 const auScritti = () => segniDi(AU.segno, AU.a);   // { id: 1 }; il giorno del segno è l'ultimo giorno, così non scade a mezzanotte
 function auTesto(nome) {
@@ -35,9 +35,9 @@ function auRigaHtml() {
 }
 function auCollega(su) { su('[data-auguri]', () => auFoglio()); }
 
-// Chi si può scrivere: i nomi di chi si guarda, senza gli archiviati e con un numero; cercando per nome escono anche quelli senza, coi tasti spenti
+// Chi si può scrivere: i nomi di chi si guarda, archiviati compresi (Ignazio 01/01/2027) e con un numero; cercando per nome escono anche quelli senza, coi tasti spenti
 function auPersone(righe, { testo, chi, utenteId, codici }) {
-  const prova = MB21Lista.FILTRI[chi].prova, mie = righe.filter(r => r.user_id === utenteId && r.categoria !== 'Archiviato' && prova(r, codici));
+  const prova = MB21Lista.FILTRI[chi].prova, mie = righe.filter(r => r.user_id === utenteId && prova(r, codici));
   return testo ? MB21Lista.cercaNomi(mie, { testo, utenteId, max: mie.length })
     : mie.filter(r => numeroDaChiamare(r.telefono)).sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'it', { sensitivity: 'base' }));
 }
