@@ -104,7 +104,7 @@ prova('collegata: tessera in Esplora, pagina, script; solo letture e i testi sol
   assert.doesNotMatch(SRC, /\.(insert|update|upsert|delete|rpc)\(/);
   assert.match(SRC, /select\('id, tipo, oratore, titolo, capitolo, bsm, temi, caricata_il'\)/);
 });
-prova('un libro dalla nota unica: Azioni e Termini sono voci del libro, non del capitolo; gli altri libri come prima', () => {
+prova('un libro dalla nota unica: Azioni e Termini alla fine del capitolo e anche voci del libro; gli altri libri come prima', () => {
   const nuovi = [1001, 1002].map(n => ({ id: 'n#' + n, tipo: 'libro', oratore: 'Autore <i>', titolo: 'Libro "nuovo"', capitolo: 'Capitolo ' + n, bsm: null, temi: [], plat: true }));
   Object.assign(MT, { righe: [...righe, ...nuovi], cerca: '', autore: '', argomento: null, parola: null, libro: 'Libro "nuovo"' });
   let h = mtCorpo(); const dove = x => h.indexOf(x);
@@ -112,9 +112,8 @@ prova('un libro dalla nota unica: Azioni e Termini sono voci del libro, non del 
   assert.match(h, /data-titolo="Libro &quot;nuovo&quot;"/);
   MT.libro = 'Un libro'; assert.doesNotMatch(mtCorpo(), /data-mt-cosa/); MT.libro = null;
   const testo = '## Capitolo\nTesto\n### Azioni\n- fare <b>\n### Termini\nParola: spiegazione';
-  h = mtTestoHtml(testo, [], true); assert.doesNotMatch(h, /fare|spiegazione|<summary>/); assert.match(h, /data-mt-cosa="azioni".*Azioni del libro.*Termini del libro/);
-  h = mtTestoHtml(testo, ['fare'], true); assert.match(h, /<mark>Azioni del libro<\/mark>/); assert.doesNotMatch(h, /<mark>Termini/);   // trovato da una ricerca: si vede dov'è
-  assert.doesNotMatch(mtTestoHtml('## Capitolo\nTesto', [], true), /data-mt-cosa/); assert.match(mtTestoHtml(testo), /<summary>Azioni<\/summary>/);
+  h = mtTestoHtml(testo, [], true); assert.ok(h.indexOf('Testo') < h.indexOf('<summary>Azioni') && h.indexOf('<summary>Azioni') < h.indexOf('<summary>Termini'));
+  h = mtTestoHtml(testo); assert.ok(h.indexOf('<summary>Azioni') < h.indexOf('Testo'));
   const c = (capitolo, plat_intero) => ({ capitolo, plat_intero });
   uguale(mtDelLibro([c('Uno', 'x'), c('Due', testo)], 'azioni'), [{ t: 'punto', x: 'fare <b>' }]);   // da un capitolo solo: niente nome sopra
   uguale(mtDelLibro([c('Uno', testo), c('Due', testo)], 'azioni').map(p => p.x), ['Uno', 'fare <b>', 'Due', 'fare <b>']); uguale(mtDelLibro([c('Uno', 'x')], 'termini'), []);

@@ -83,7 +83,8 @@ function mtParti(testo) {
   return r;
 }
 
-// Le Azioni e i Termini di un libro stanno a parte, non dentro un capitolo (Ignazio 02/01/2027: «azioni è quello su cui dobbiamo costruire poi tutto»).
+// Le Azioni e i Termini di un libro sono anche voci del libro, tutte insieme e divise per capitolo; nel capitolo stanno alla fine, dopo il testo
+// (Ignazio 02/01/2027: «azioni è quello su cui dobbiamo costruire poi tutto»).
 // Per ora vale per i libri dalla nota unica (numeri dal #1001 in poi, tools/plat/plat_sql.py); gli altri restano com'erano finché non lo decide lui
 const mtLibroNuovo = r => r.tipo === 'libro' && /#1\d{3}$/.test(r.id);
 const MT_DEL_LIBRO = { azioni: 'Azioni', termini: 'Termini' };
@@ -228,22 +229,18 @@ function mtPezzi(pezzi, parole) {
   return html;
 }
 // arrivando da una ricerca (`parole`) sono aperte solo le parti che ne parlano, con le parole evidenziate; se no le Azioni e la prima parte
-// con `aParte` (i libri nuovi) Azioni e Termini non stanno nel capitolo: in fondo i tasti che li aprono, segnati se la parola cercata è lì
-function mtTestoHtml(testo, parole = [], aParte = false) {
+// con `inFondo` (i libri nuovi) le azioni del capitolo stanno alla fine, dopo il testo e prima dei termini
+function mtTestoHtml(testo, parole = [], inFondo = false) {
   const t = mtParti(testo);
-  let tasti = '';
-  if (aParte) for (const cosa of ['azioni', 'termini']) {
-    if (t[cosa].length) tasti += `<button class="mt-voce" data-mt-cosa="${cosa}"><span><b>${mtPezzi(t[cosa], parole).includes('<mark>') ? `<mark>${MT_DEL_LIBRO[cosa]} del libro</mark>` : `${MT_DEL_LIBRO[cosa]} del libro`}</b></span><em>›</em></button>`;
-    t[cosa] = [];
-  }
   const tutti = [t.azioni, t.termini, ...t.parti.map(p => [{ x: p.titolo }, ...p.pezzi])], cerco = tutti.some(z => z.some(p => mtSegna(p.x, parole).includes('<mark>')));
   const blocco = (titolo, pezzi, aperto, fisso) => {
     const dentro = mtPezzi(pezzi, parole), testa = fisso ? titolo : mtSegna(titolo, parole);
     return `<details class="trn-capitolo"${(cerco ? (testa + dentro).includes('<mark>') : aperto) ? ' open' : ''}><summary>${testa}</summary>${dentro}</details>`;
   };
-  return (t.azioni.length ? blocco('Azioni', t.azioni, true, true) : '')
+  const azioni = t.azioni.length ? blocco('Azioni', t.azioni, true, true) : '';
+  return (inFondo ? '' : azioni)
     + t.parti.map((p, i) => (p.titolo ? blocco(p.titolo, p.pezzi, i === 0) : `<div class="trn-capitolo">${mtPezzi(p.pezzi, parole)}</div>`)).join('')
-    + (t.termini.length ? blocco('Termini', t.termini, false, true) : '') + tasti;
+    + (inFondo ? azioni : '') + (t.termini.length ? blocco('Termini', t.termini, false, true) : '');
 }
 function mtFoglio(testa, meta) {
   const velo = document.createElement('div');
@@ -255,13 +252,13 @@ function mtFoglio(testa, meta) {
   velo.querySelector('.trn-x').onclick = () => velo.remove();
   return velo;
 }
-// il foglio delle Azioni (o dei Termini) di tutto un libro; si legge dal titolo, così si apre anche da Oggi
-async function mtApriLibro(titolo, cosa, parole = []) {
+// il foglio delle Azioni (o dei Termini) di tutto un libro
+async function mtApriLibro(titolo, cosa) {
   const velo = mtFoglio(trnTesta(cosa === 'azioni' ? 'fatto' : 'libro', titolo, MT_DEL_LIBRO[cosa]), '');
   const { data, error } = await dbq('azioni e termini di un libro', supa.from('n21_plat').select('id, tipo, oratore, titolo, capitolo, plat, plat_intero').eq('attivo', true).eq('tipo', 'libro').eq('titolo', titolo));
   const libro = !error && data ? MB21Lista.gruppiTracce(data).libri[0] : null, pezzi = libro ? mtDelLibro(libro.capitoli, cosa) : [];
   if (libro) velo.querySelector('.trn-meta').textContent = libro.autore;
-  velo.querySelector('.mt-testo').innerHTML = pezzi.length ? mtPezzi(pezzi, parole)
+  velo.querySelector('.mt-testo').innerHTML = pezzi.length ? mtPezzi(pezzi, [])
     : libro ? `<div class="vuoto">In questo libro non ci sono ${cosa}.</div>` : '<div class="avviso">Non riesco a caricare il testo: controlla la connessione e riprova.</div>';
 }
 // `cerca` = le parole da evidenziare: da Oggi (pagina-tecnica.js) nessuna, anche se in «Materiale BSM» è rimasta una ricerca
@@ -275,5 +272,4 @@ async function mtApri(r, cerca = MT.cerca) {
     if (!error && data) r.testo = data.plat_intero || data.plat;   // senza il testo intero, quello corto
   }
   velo.querySelector('.mt-testo').innerHTML = r.testo ? mtTestoHtml(r.testo, parole, mtLibroNuovo(r)) : '<div class="avviso">Non riesco a caricare il testo: controlla la connessione e riprova.</div>';
-  velo.querySelectorAll('[data-mt-cosa]').forEach(b => { b.onclick = () => { velo.remove(); mtApriLibro(r.titolo, b.dataset.mtCosa, parole); }; });
 }
