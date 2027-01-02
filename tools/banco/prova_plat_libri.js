@@ -115,4 +115,13 @@ prova('Libro tolto dalla nota dell\'autore mentre la sua nota non è finita: la 
   assert.equal(carica([nota(libro(PIENO, DUE + '<div>cita MB21: qualcosa</div>'))], TEMI).id.length, 2);   // vale l'ultima riga MB21
 });
 
+prova('Un capitolo di solo testo (una prefazione) si salta e si elenca, gli altri entrano; se sono tutti così il libro aspetta', () => {
+  const testo = h(2, 'Capitolo 1. L\'inizio') + p('Solo testo, <b>in grassetto</b>.');
+  const r = carica([nota(libro(PIENO, testo + capPlat(2, 'Capitolo 2', 'Due')))], TEMI);
+  assert.deepEqual(r.id, ['libro1#1002']); assert.deepEqual(r.conti.libri_in_attesa, []);
+  assert.deepEqual(r.conti.saltate, ['Libro finto › Capitolo 1. L\'inizio']);
+  const vuoto = carica([nota(libro(PIENO, testo + h(2, 'Capitolo 2') + p('Solo testo.')))], TEMI);
+  assert.deepEqual(vuoto.id, []); assert.ok(!spegne(vuoto.sql, 'libro1')); assert.match(vuoto.conti.libri_in_attesa[0].motivo, /nessun capitolo/);
+});
+
 console.log(`${ok} prove superate`);

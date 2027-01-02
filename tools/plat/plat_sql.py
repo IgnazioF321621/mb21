@@ -193,12 +193,12 @@ def libro_nuovo(n, temi_capitoli):
             fino, cap = _capitolo(pezzo, titoli, k)
             titolo_cap, temi = approvati[nome]
             assert all(x in PAROLE for x in temi), (libro, titolo_cap, temi)
-            if not corto(cap): continue
-            trovati.add(nome)
+            trovati.add(nome)   # un capitolo di solo testo (niente punti, riquadri, evidenziature o azioni) esce con «plat» vuoto: main lo salta e lo elenca, come nelle note per autore
             righe.append(dict(id=f"{n['id']}#{1001 + len(righe)}", guid=n['id'], tipo='libro', oratore=autore, titolo=noto, capitolo=titolo_cap, bsm=None,
                               temi=temi, plat=corto(cap), plat_intero=intero(cap), aggiornata_il=n['updated']))
     mancano = [approvati[k][0] for k in approvati if k not in trovati]
-    if mancano: return [], dict(libro=libro, gia_nel_database=noto, motivo='capitoli che mancano o senza PLAT', capitoli=mancano)
+    if mancano: return [], dict(libro=libro, gia_nel_database=noto, motivo='capitoli che mancano', capitoli=mancano)
+    if not any(r['plat'] for r in righe): return [], dict(libro=libro, gia_nel_database=noto, motivo='nessun capitolo con punti, principi o azioni')
     return righe, None
 
 # Niente doppioni: un libro che c'è nella nota del libro (id «…#1001» e seguenti) spegne le righe dello stesso libro prese dalla nota dell'autore.
