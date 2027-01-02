@@ -5,8 +5,8 @@ const leggi = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
 const SRC = leggi('pagina-materiale.js'), IDX = leggi('index.html');
 const ctx = { console, MB21Lista: require('../../lista.js'), ic: n => `[${n}]`, esc: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
 vm.createContext(ctx);
-vm.runInContext(SRC + '\nthis.m = { MT, mtArgomenti, mtPerArgomento, mtPerParola, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto };', ctx);
-const { MT, mtArgomenti, mtPerArgomento, mtPerParola, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto } = ctx.m;
+vm.runInContext(SRC + '\nthis.m = { MT, mtArgomenti, mtPerArgomento, mtPerParola, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto, mtDelLibro };', ctx);
+const { MT, mtArgomenti, mtPerArgomento, mtPerParola, mtParti, mtTestoHtml, mtCorpo, mtParole, mtSchema, mtTrova, mtSegna, mtRicercaTesto, mtDelLibro } = ctx.m;
 const uguale = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 let ok = 0;
 const prova = (nome, fn) => { fn(); ok++; console.log('OK  ' + nome); };
@@ -103,5 +103,19 @@ prova('collegata: tessera in Esplora, pagina, script; solo letture e i testi sol
   assert.match(IDX, /<script src="pagina-materiale\.js\?v=\d{12}">/);
   assert.doesNotMatch(SRC, /\.(insert|update|upsert|delete|rpc)\(/);
   assert.match(SRC, /select\('id, tipo, oratore, titolo, capitolo, bsm, temi, caricata_il'\)/);
+});
+prova('un libro dalla nota unica: Azioni e Termini alla fine del capitolo e anche voci del libro; gli altri libri come prima', () => {
+  const nuovi = [1001, 1002].map(n => ({ id: 'n#' + n, tipo: 'libro', oratore: 'Autore <i>', titolo: 'Libro "nuovo"', capitolo: 'Capitolo ' + n, bsm: null, temi: [], plat: true }));
+  Object.assign(MT, { righe: [...righe, ...nuovi], cerca: '', autore: '', argomento: null, parola: null, libro: 'Libro "nuovo"' });
+  let h = mtCorpo(); const dove = x => h.indexOf(x);
+  assert.ok(dove('data-mt-cosa="azioni"') > 0 && dove('data-mt-cosa="azioni"') < dove('n#1001') && dove('n#1002') < dove('data-mt-cosa="termini"'));
+  assert.match(h, /data-titolo="Libro &quot;nuovo&quot;"/);
+  MT.libro = 'Un libro'; assert.doesNotMatch(mtCorpo(), /data-mt-cosa/); MT.libro = null;
+  const testo = '## Capitolo\nTesto\n### Azioni\n- fare <b>\n### Termini\nParola: spiegazione';
+  h = mtTestoHtml(testo, [], true); assert.ok(h.indexOf('Testo') < h.indexOf('<summary>Azioni') && h.indexOf('<summary>Azioni') < h.indexOf('<summary>Termini'));
+  h = mtTestoHtml(testo); assert.ok(h.indexOf('<summary>Azioni') < h.indexOf('Testo'));
+  const c = (capitolo, plat_intero) => ({ capitolo, plat_intero });
+  uguale(mtDelLibro([c('Uno', 'x'), c('Due', testo)], 'azioni'), [{ t: 'punto', x: 'fare <b>' }]);   // da un capitolo solo: niente nome sopra
+  uguale(mtDelLibro([c('Uno', testo), c('Due', testo)], 'azioni').map(p => p.x), ['Uno', 'fare <b>', 'Due', 'fare <b>']); uguale(mtDelLibro([c('Uno', 'x')], 'termini'), []);
 });
 console.log(`\n${ok} prove superate`);

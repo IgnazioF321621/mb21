@@ -83,6 +83,17 @@ function mtParti(testo) {
   return r;
 }
 
+// Le Azioni e i Termini di un libro sono anche voci del libro, tutte insieme e divise per capitolo; nel capitolo stanno alla fine, dopo il testo
+// (Ignazio 02/01/2027: «azioni è quello su cui dobbiamo costruire poi tutto»).
+// Per ora vale per i libri dalla nota unica (numeri dal #1001 in poi, tools/plat/plat_sql.py); gli altri restano com'erano finché non lo decide lui
+const mtLibroNuovo = r => r.tipo === 'libro' && /#1\d{3}$/.test(r.id);
+const MT_DEL_LIBRO = { azioni: 'Azioni', termini: 'Termini' };
+// i pezzi di tutto il libro, nell'ordine dei capitoli; il nome del capitolo sopra i suoi solo se vengono da più di uno
+function mtDelLibro(capitoli, cosa) {
+  const gruppi = capitoli.map(c => ({ capitolo: c.capitolo, pezzi: mtParti(c.plat_intero || c.plat)[cosa] })).filter(g => g.pezzi.length);
+  return gruppi.length > 1 ? gruppi.flatMap(g => [{ t: 'voce', x: g.capitolo }, ...g.pezzi]) : gruppi.flatMap(g => g.pezzi);
+}
+
 // ── La pagina ──
 async function apriMateriale() {
   const fresca = MT.righe && Date.now() - MT.letta < MT_DURATA;
@@ -164,11 +175,14 @@ function mtCollegaCorpo() {
       window.scrollBy(0, righe().find(x => x.dataset[dato] === nome).getBoundingClientRect().top - prima);
     }; });
   }
+  el.querySelectorAll('[data-mt-cosa]').forEach(b => { b.onclick = () => mtApriLibro(b.dataset.titolo, b.dataset.mtCosa); });
   el.querySelectorAll('[data-mt]').forEach(b => { b.onclick = () => mtApri(MT.righe.find(r => r.id === b.dataset.mt)); });
 }
 function mtVoce(r, titolo, sotto, dentro) {
   return `<button class="mt-voce${dentro ? ' dentro' : ''}" data-mt="${esc(r.id)}"><span><b>${esc(titolo)}</b>${sotto ? `<small>${esc(sotto)}</small>` : ''}</span><em>›</em></button>`;
 }
+const mtVoceLibro = (l, cosa) => (l.capitoli.some(mtLibroNuovo)
+  ? `<button class="mt-voce dentro mt-${cosa}" data-mt-cosa="${cosa}" data-titolo="${esc(l.titolo)}"><span><b>${cosa === 'azioni' ? ic('fatto') : ''}${MT_DEL_LIBRO[cosa]}</b></span><em>›</em></button>` : '');
 const mtSottoTraccia = r => [r.oratore, mtArgomenti(r.bsm).minuti].filter(Boolean).join(' · ');
 function mtCorpo() {
   const righe = MT.righe.filter(r => !MT.autore || r.oratore === MT.autore);
@@ -193,7 +207,7 @@ function mtCorpo() {
   }).join(''))}${elenco('Libri', g.libri.map(l => {
     const aperto = MT.libro === l.titolo;
     return `<button class="mt-voce" data-mt-libro="${esc(l.titolo)}" aria-expanded="${aperto}"><span><b>${esc(l.titolo)}</b><small>${esc(l.autore)} · ${l.capitoli.length === 1 ? '1 capitolo' : `${l.capitoli.length} capitoli`}</small></span><em>▾</em></button>`
-      + (aperto ? l.capitoli.map(r => mtVoce(r, r.capitolo || r.titolo, '', true)).join('') : '');
+      + (aperto ? mtVoceLibro(l, 'azioni') + l.capitoli.map(r => mtVoce(r, r.capitolo || r.titolo, '', true)).join('') + mtVoceLibro(l, 'termini') : '');
   }).join(''))}</div>${elenco('Parole chiave', parole.map(p => {
     const aperto = MT.parola === p.nome;
     return riga('parola', p.nome, p.quante, parole[0].quante, aperto)
@@ -215,30 +229,47 @@ function mtPezzi(pezzi, parole) {
   return html;
 }
 // arrivando da una ricerca (`parole`) sono aperte solo le parti che ne parlano, con le parole evidenziate; se no le Azioni e la prima parte
-function mtTestoHtml(testo, parole = []) {
-  const t = mtParti(testo), tutti = [t.azioni, t.termini, ...t.parti.map(p => [{ x: p.titolo }, ...p.pezzi])], cerco = tutti.some(z => z.some(p => mtSegna(p.x, parole).includes('<mark>')));
+// con `inFondo` (i libri nuovi) le azioni del capitolo stanno alla fine, dopo il testo e prima dei termini
+function mtTestoHtml(testo, parole = [], inFondo = false) {
+  const t = mtParti(testo);
+  const tutti = [t.azioni, t.termini, ...t.parti.map(p => [{ x: p.titolo }, ...p.pezzi])], cerco = tutti.some(z => z.some(p => mtSegna(p.x, parole).includes('<mark>')));
   const blocco = (titolo, pezzi, aperto, fisso) => {
     const dentro = mtPezzi(pezzi, parole), testa = fisso ? titolo : mtSegna(titolo, parole);
     return `<details class="trn-capitolo"${(cerco ? (testa + dentro).includes('<mark>') : aperto) ? ' open' : ''}><summary>${testa}</summary>${dentro}</details>`;
   };
-  return (t.azioni.length ? blocco('Azioni', t.azioni, true, true) : '')
+  const azioni = t.azioni.length ? blocco('Azioni', t.azioni, true, true) : '';
+  return (inFondo ? '' : azioni)
     + t.parti.map((p, i) => (p.titolo ? blocco(p.titolo, p.pezzi, i === 0) : `<div class="trn-capitolo">${mtPezzi(p.pezzi, parole)}</div>`)).join('')
-    + (t.termini.length ? blocco('Termini', t.termini, false, true) : '');
+    + (inFondo ? azioni : '') + (t.termini.length ? blocco('Termini', t.termini, false, true) : '');
+}
+function mtFoglio(testa, meta) {
+  const velo = document.createElement('div');
+  velo.className = 'velo';
+  velo.innerHTML = `<div class="foglio alto trn-foglio mt-foglio" style="--col:var(--z-materiale)">${testa}
+    <div class="trn-foglio-corpo"><div class="trn-meta">${meta}</div><div class="mt-testo"><div class="vuoto">Carico…</div></div></div></div>`;
+  document.body.appendChild(velo);
+  velo.onclick = ev => { if (ev.target === velo) velo.remove(); };
+  velo.querySelector('.trn-x').onclick = () => velo.remove();
+  return velo;
+}
+// il foglio delle Azioni (o dei Termini) di tutto un libro
+async function mtApriLibro(titolo, cosa) {
+  const velo = mtFoglio(trnTesta(cosa === 'azioni' ? 'fatto' : 'libro', titolo, MT_DEL_LIBRO[cosa]), '');
+  const { data, error } = await dbq('azioni e termini di un libro', supa.from('n21_plat').select('id, tipo, oratore, titolo, capitolo, plat, plat_intero').eq('attivo', true).eq('tipo', 'libro').eq('titolo', titolo));
+  const libro = !error && data ? MB21Lista.gruppiTracce(data).libri[0] : null, pezzi = libro ? mtDelLibro(libro.capitoli, cosa) : [];
+  if (libro) velo.querySelector('.trn-meta').textContent = libro.autore;
+  velo.querySelector('.mt-testo').innerHTML = pezzi.length ? mtPezzi(pezzi, [])
+    : libro ? `<div class="vuoto">In questo libro non ci sono ${cosa}.</div>` : '<div class="avviso">Non riesco a caricare il testo: controlla la connessione e riprova.</div>';
 }
 // `cerca` = le parole da evidenziare: da Oggi (pagina-tecnica.js) nessuna, anche se in «Materiale BSM» è rimasta una ricerca
 async function mtApri(r, cerca = MT.cerca) {
   if (!r) return;
   const libro = r.tipo === 'libro', a = mtArgomenti(r.bsm), parole = mtParole(cerca);
-  const velo = document.createElement('div');
-  velo.className = 'velo';
-  velo.innerHTML = `<div class="foglio alto trn-foglio mt-foglio" style="--col:var(--z-materiale)">${trnTesta(libro ? 'libro' : 'audio', libro ? r.titolo : 'Traccia BSM · ' + a.argomenti.join(' · '), libro ? r.capitolo || r.titolo : r.titolo)}
-    <div class="trn-foglio-corpo"><div class="trn-meta">${esc(libro ? r.oratore : mtSottoTraccia(r))}${(r.temi || []).length ? `<br>Parole chiave: ${esc(r.temi.join(' · '))}` : ''}</div><div class="mt-testo"><div class="vuoto">Carico…</div></div></div></div>`;
-  document.body.appendChild(velo);
-  velo.onclick = ev => { if (ev.target === velo) velo.remove(); };
-  velo.querySelector('.trn-x').onclick = () => velo.remove();
+  const velo = mtFoglio(trnTesta(libro ? 'libro' : 'audio', libro ? r.titolo : 'Traccia BSM · ' + a.argomenti.join(' · '), libro ? r.capitolo || r.titolo : r.titolo),
+    `${esc(libro ? r.oratore : mtSottoTraccia(r))}${(r.temi || []).length ? `<br>Parole chiave: ${esc(r.temi.join(' · '))}` : ''}`);
   if (!r.testo) {
     const { data, error } = await dbq('testo del materiale BSM', supa.from('n21_plat').select('plat, plat_intero').eq('id', r.id).maybeSingle());
     if (!error && data) r.testo = data.plat_intero || data.plat;   // senza il testo intero, quello corto
   }
-  velo.querySelector('.mt-testo').innerHTML = r.testo ? mtTestoHtml(r.testo, parole) : '<div class="avviso">Non riesco a caricare il testo: controlla la connessione e riprova.</div>';
+  velo.querySelector('.mt-testo').innerHTML = r.testo ? mtTestoHtml(r.testo, parole, mtLibroNuovo(r)) : '<div class="avviso">Non riesco a caricare il testo: controlla la connessione e riprova.</div>';
 }
