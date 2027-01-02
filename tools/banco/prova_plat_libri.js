@@ -98,7 +98,7 @@ prova('La riga MB21 scritta in altri modi vale; senza parole conosciute si dice;
 prova('Bonus Book in h1 coi punti in h3; un punto e una Parte con lo stesso titolo di un capitolo non lo sostituiscono', () => {
   const t = { 'Libro finto': { ...TEMI['Libro finto'], 'Bonus Book': ['Costanza'] } };
   const r = carica([nota(libro(PIENO, h(1, 'Capitolo 1. L\'inizio') + h(2, 'Intro') + h(3, 'Capitolo 2') + p('SBAGLIATO') + DUE + h(1, 'Bonus Book') + h(3, 'Un punto') + p('Tre')))], t);
-  assert.deepEqual(r.id, ['libro1#1001', 'libro1#1002', 'libro1#1003']);
+  assert.deepEqual(r.id, ['libro1#1002', 'libro1#1003', 'libro1#1004']);   // «Intro» tiene il suo posto
   assert.doesNotMatch(r.sql, /SBAGLIATO/); assert.match(r.sql, /Punti: Un punto'/);
 });
 
@@ -113,6 +113,20 @@ prova('Libro tolto dalla nota dell\'autore mentre la sua nota non è finita: la 
   assert.deepEqual(carica([autore, nota(libro(PIENO, DUE))], t, null, attivi).id, ['libro1#1001', 'libro1#1002', 'autore1#1']);
   assert.deepEqual(carica([autore], t, null, { autore1: ['Altro libro'], libro1: ['Libro finto'] }).id, ['autore1#1']);   // già passato: niente da aspettare
   assert.equal(carica([nota(libro(PIENO, DUE + '<div>cita MB21: qualcosa</div>'))], TEMI).id.length, 2);   // vale l'ultima riga MB21
+});
+
+prova('Un capitolo di solo testo (una prefazione) si salta e si elenca, gli altri entrano; se sono tutti così il libro aspetta', () => {
+  const testo = h(2, 'Capitolo 1. L\'inizio') + p('Solo testo, <b>in grassetto</b>.');
+  const r = carica([nota(libro(PIENO, testo + capPlat(2, 'Capitolo 2', 'Due')))], TEMI);
+  assert.deepEqual(r.id, ['libro1#1002']); assert.deepEqual(r.conti.libri_in_attesa, []);
+  assert.deepEqual(r.conti.saltate, ['Libro finto › Capitolo 1. L\'inizio']);
+  // la rilettura: il capitolo saltato non ha più parole nel database, ma il numero degli altri non cambia
+  const solo2 = { 'Libro finto': { 'Capitolo 2': ['Soldi'] } };
+  assert.deepEqual(carica([nota(libro(PIENO, testo + capPlat(2, 'Capitolo 2', 'Due')))], solo2).id, ['libro1#1002']);
+  const torna = carica([nota(libro(PIENO, DUE))], solo2);   // e quando torna coi suoi punti si dice
+  assert.deepEqual(torna.id, ['libro1#1002']); assert.deepEqual(torna.conti.capitoli_senza_parole, ['Libro finto › Capitolo 1. L\'inizio']);
+  const vuoto = carica([nota(libro(PIENO, testo + h(2, 'Capitolo 2') + p('Solo testo.')))], TEMI);
+  assert.deepEqual(vuoto.id, []); assert.ok(!spegne(vuoto.sql, 'libro1')); assert.match(vuoto.conti.libri_in_attesa[0].motivo, /nessun capitolo/);
 });
 
 console.log(`${ok} prove superate`);

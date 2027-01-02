@@ -58,8 +58,9 @@ Se non ce n'è nessuna e nessuna nota del database manca da Evernote:
 ```
 python3 ~/"Progetto MB21"/mb21/tools/plat/plat_sql.py note temi_capitoli.json carica.sql --parziale guid_tutti.txt --libri libri_attivi.json
 ```
-L'ultima riga stampata è un JSON con i conti (`tracce`, `capitoli`, `note`, `saltate`, `libri_in_attesa`).
-`libri_in_attesa` sono note non caricate, e per quei libri nel database non cambia niente. Quelle «non finito» senza `gia_nel_database` non si dicono (Ignazio ci sta lavorando). Tutte le altre si dicono nell'esito del passo 8 e a Ignazio: «da approvare» (libro nuovo: le parole MB21 dei capitoli le approva lui in una sessione), «riga MB21 senza parole conosciute», «capitoli che mancano o senza PLAT» (un titolo cambiato), «rimandata» (un libro è stato tolto dalla nota dell'autore e la sua nota non è ancora pronta: la nota dell'autore si rilegge quando lo sarà).
+L'ultima riga stampata è un JSON con i conti (`tracce`, `capitoli`, `note`, `saltate`, `libri_in_attesa`, `capitoli_senza_parole`).
+`capitoli_senza_parole`: capitoli di libri caricati che hanno un PLAT ma nessuna parola MB21 approvata (nuovi, o tornati con punti e azioni dopo essere stati saltati). Non si caricano: si dicono nell'esito e a Ignazio, che approva le parole in una sessione o li lascia fuori.
+`libri_in_attesa` sono note non caricate, e per quei libri nel database non cambia niente. Quelle «non finito» senza `gia_nel_database` non si dicono (Ignazio ci sta lavorando). Tutte le altre si dicono nell'esito del passo 8 e a Ignazio: «da approvare» (libro nuovo: le parole MB21 dei capitoli le approva lui in una sessione), «riga MB21 senza parole conosciute», «capitoli che mancano» (un titolo cambiato), «nessun capitolo con punti, principi o azioni», «rimandata» (un libro è stato tolto dalla nota dell'autore e la sua nota non è ancora pronta: la nota dell'autore si rilegge quando lo sarà).
 Attenzione: togliere un libro da una nota per autore che ne ha più d'uno cambia i numeri degli altri capitoli (`guid#3`), che «La tecnica della settimana» può avere salvati: prima si controlla `tecnica_settimana.capitolo`.
 
 **7. Carica.** Applica `carica.sql` con `execute_sql` (se supera 1,5 MB, dividilo in pezzi tra `begin;` e `commit;`, uno per nota). Poi ricontrolla:
