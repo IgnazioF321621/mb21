@@ -65,7 +65,7 @@ prova('plat_sql.py --parziale: spegne solo le note che non ci sono più e quelle
   fs.writeFileSync(path.join(dir, 'guid.txt'), 'g-a\ng-b\ng-c\n');
   const out = execFileSync('python3', [path.join(radice, 'tools/plat/plat_sql.py'), note, path.join(dir, 'temi.json'), path.join(dir, 'carica.sql'), '--parziale', path.join(dir, 'guid.txt')], { encoding: 'utf8' });
   const conti = JSON.parse(out.trim().split('\n').pop());
-  assert.deepEqual(conti, { tracce: 1, capitoli: 0, note: 2, saltate: ['Senza Parole'], libri_in_attesa: [] });
+  assert.deepEqual(conti, { tracce: 1, capitoli: 0, note: 2, saltate: ['Senza Parole'], libri_in_attesa: [], capitoli_senza_parole: [] });
   const sql = fs.readFileSync(path.join(dir, 'carica.sql'), 'utf8');
   assert.match(sql, /^begin;\nupdate public\.n21_plat set attivo = false where attivo and guid not in \('g-a', 'g-b', 'g-c'\);\nupdate public\.n21_plat set attivo = false where guid in \('g-a', 'g-b'\);\n/);
   assert.doesNotMatch(sql, /set attivo = false;/);   // mai tutto spento
